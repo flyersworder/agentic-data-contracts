@@ -494,6 +494,12 @@ Two things keep an agent's path to a definition short:
   `lookup_domain` / `lookup_metric` without browsing with `list_metrics` first.
   If you already hold a loaded source, pass it so it is not read twice; pass
   `semantic_source=None` to render without one (the pre-0.65 prompt).
+  The names are context: on an ambiguous question, a smaller model can lean
+  toward their vocabulary (see "Metric Index in the Prompt" in
+  `docs/architecture.md`). If your metric names lean on a term your users'
+  questions leave ambiguous, that opt-out, or a lower
+  `XmlPromptRenderer(metric_index_threshold=...)`, keeps them out of the
+  prompt.
 
   ```python
   source = dc.load_semantic_source()

@@ -693,6 +693,30 @@ deepseek-v4-flash):
   first query in 20 of 20 runs (18 of 20 on v0.64.0).
 - All 40 answers were correct.
 
+**Known side effect: names can steer how a smaller model reads an ambiguous
+question.** A second check ran DABStep's frozen contract at a scale closer to
+production (22 metric index entries, 22 fee tasks, two per family), comparing
+the prompt without names (`semantic_source=None`), with names, and with names
+dropped by a low `metric_index_threshold`. On glm-5.3-flash and qwen3.8-flash,
+two passes each, the names made runs cheapest (input tokens 18% and 8% below
+the no-names prompt) and all but removed `list_metrics` calls. Accuracy fell
+from 65% to 47%. Nearly all of the loss came from four questions worded "for
+the 12th of the year 2023": the gold reading is day 12, and with names listed
+the agents read December (1 of 15 correct, against 12-14 of 16 without names
+or with names dropped). On the other tasks the gap (55% against 60-62%) was not
+significant. An ablation on those four tasks located the cause in the
+vocabulary: six of the ten `fees` metrics have "month" in their names. Removing
+them from the index raised accuracy from 7 to 16 of 24, rewording the question
+to "the 12th day" raised it to 21 of 24, and swapping the hint sentence did
+nothing. The effect depends on the model. With names listed, gpt-6-luna got
+12 of 12 (12 of 12 without), claude-haiku-5.5 7 of 12 (11 of 12 without),
+qwen3.8-flash 7 of 12 and glm-5.3-flash 0 of 12. The names are kept as the
+default because the feature is for cost and the effect is confined to
+ambiguous wording on smaller models. A contract whose metric names lean on a
+term its users' questions leave ambiguous can opt out with
+`semantic_source=None`, or swap names for a count line with a lower
+`metric_index_threshold`.
+
 A measured version for the paper would run a ladder on LiveSQLBench and
 DABStep, each step adding one change: the descriptions, then the source
 passed, then the lean procedure. Its contrasts would be accuracy

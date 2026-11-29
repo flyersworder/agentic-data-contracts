@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.65.0] - Unreleased
+## [0.65.0] - 2026-11-29
 
 Shortens an agent's path to a metric definition (#139). Governed agents spent more turns than the same agent given plain SQL access, for the same accuracy: they browsed with `list_metrics` to learn metric names and inspected every query before running it. The domain and metric lookups just before a metric query are the step that earns accuracy, so they stay; the hops around them go.
 

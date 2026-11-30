@@ -2923,6 +2923,89 @@ runs at 0 with a seed and is still not deterministic. The route contrast
 still bundles the tools, the validator and the instruction; the emptied
 contracts have shorter prompts; a note makes a prompt longer.
 
+#### Sweep A, gpt-6-luna: the result (2026-11-30)
+
+Run at commit 241420c, 2026-11-27 to 2026-11-29, three repeats of 4,812
+runs, about $12.80 a repeat. The rows are the planned grid; one row was
+replaced by the retry pass (`manual_sum_only`, an errored run). The rows were
+read once, by `uv run python analysis/chain.py --sweep A`, after the three
+repeats were archived and checksummed, and before any transcript was opened.
+The official view gives the same number as the end-to-end view in every line
+of the report, so no verdict depends on the view.
+
+Accuracy, end-to-end, %:
+
+| Arm | Rule-matching | Other hard | Hard | All 401 |
+|---|---|---|---|---|
+| `schema_only` | 31.2 | 33.1 | 31.9 | 40.0 |
+| `contract_hollow` | 31.5 | 35.3 | 33.0 | 40.5 |
+| `contract_hollow_norule` | 30.3 | 37.6 | 33.2 | 40.8 |
+| `manual_prompt` | 42.5 | 27.3 | 36.4 | 45.3 |
+| `manual_neutral` | 42.9 | 26.3 | 36.2 | 45.1 |
+| `manual_resolved` | 50.9 | 55.4 | 52.7 | 58.8 |
+| `manual_sum_only` | 67.5 | 31.8 | 53.2 | 58.8 |
+| `manual_summed` | 82.6 | 59.4 | 73.3 | 76.2 |
+| `contract` | 82.2 | 69.9 | 77.3 | 79.5 |
+| `contract_text` | 81.2 | 67.7 | 75.8 | 78.1 |
+| `contract_plain_text` | 88.6 | 67.9 | 80.3 | 82.0 |
+| `contract_plain` | 88.3 | 71.7 | 81.6 | 82.8 |
+
+Eight of the nine predictions hold; (66) does not.
+
+| | Contrast, part | Estimate, pts | 90% interval | Shape p (Holm) | Verdict |
+|---|---|---|---|---|---|
+| (60) | `contract` - `manual_prompt`, hard | +40.9 | [+27.3, +53.3] | 1.0e-05 (5.0e-05) | holds |
+| (61) | `contract` - `contract_hollow`, hard | +44.3 | [+31.0, +57.1] | 1.0e-05 (5.0e-05) | holds |
+| (63) | `manual_resolved` - `manual_prompt`, other hard | +28.1 | [+1.6, +50.0] | 0.016 (0.031) | holds |
+| (64) | `manual_summed` - `manual_resolved`, rule-matching | +31.7 | [+17.6, +45.7] | 3.0e-05 (9.0e-05) | holds |
+| (66) | `contract_plain_text` - `contract_text`, rule-matching | +7.4 | [+0.7, +14.9] | 0.058 (0.058) | fails: not detectable over shapes |
+| (62) | hollow step / full step over `schema_only`, hard | 11 / 452 runs = 0.024 | | | holds |
+| (65) | `manual_summed` step / the lead, hard | 367 / 407 runs = 0.902 | | | holds |
+| (67) | `contract_plain` - `contract_plain_text`, rule-matching | -0.3 | [-3.3, +2.4] | 0.93 | holds |
+| (68) | `manual_neutral` - `manual_prompt`, hard | -0.2 | [-1.8, +1.6] | 0.93 | holds |
+
+So "one model ran every step in one sweep" is true for gpt-6-luna, and
+"every step's effect was supported" is not: the wording step (66) is
+positive in every repeat (+8.0, +7.5, +6.5) and in every leave-one-shape-out
+estimate (+3.5 to +8.4), but only 12 of the 25 shapes differ at all and its
+shape-level p is 0.058. The earlier run gave +8.5 with shape p 0.096. The claim keeps its
+exploratory label.
+
+(63), the weak spot named before the run, held: 7 of 13 shapes move, the
+leave-one-shape-out estimates run from +17.7 to +33.0, and the earlier run
+gave +27.1 with shape p 0.17. (64) holds outside the shapes of the 34
+failures read before the summing note was written, at a smaller size: +6.3
+points over 105 tasks, 90% [+2.2, +13.3], shape p 0.02.
+
+Estimates, no verdict:
+
+- The two notes on the rule-matching tasks: each note's lift is larger with
+  the other note present (wildcard note +8.4 alone, +15.1 with the summing
+  note; summing note +25.0 alone, +31.7 with the wildcard note), an
+  interaction of +6.7, 90% [-0.5, +14.8]. On the other hard tasks the
+  summing note adds +4.5 and +4.0, intervals across zero.
+- "Its own part": the summing note's lift on the rule-matching tasks minus
+  its lift on the other hard tasks is +27.6, 95% [+10.7, +44.6]; the
+  wildcard note's lift on the other hard tasks minus its lift on the
+  rule-matching tasks is +19.7, 95% [-5.3, +43.4].
+- Against `manual_neutral`, each note's lift is within a point of its lift
+  against `manual_prompt`.
+- The emptied contracts: `contract_hollow` - `schema_only` +1.1, 90%
+  [-2.7, +5.1]; `contract_hollow_norule` - `schema_only` +1.3, [-3.9, +6.4];
+  `contract` - `contract_hollow_norule` +44.1, [+31.1, +56.5].
+- `manual_summed` - `contract`: +0.3 on the rule-matching tasks, 90%
+  [-7.1, +8.5]; -10.5 on the other hard tasks, [-28.6, +11.8]; -4.0 on the
+  hard tasks, [-12.4, +5.0].
+- The route on other parts: `contract` - `contract_text` +1.0 on the
+  rule-matching tasks and +2.3 on the other hard tasks; `contract_plain` -
+  `contract_plain_text` +3.8 on the other hard tasks, 90% [-4.8, +9.6].
+- How runs ended on the hard tasks: no run hit a limit, overflowed or
+  failed. Forced answers: 7.5% of `contract_hollow` runs and 9.7% of
+  `contract_hollow_norule` runs, under 0.5% elsewhere. "Not Applicable":
+  9.6% of `contract_hollow` runs and 4.0% of `contract_hollow_norule` runs;
+  10.0% of `manual_prompt` and 8.5% of `manual_neutral`; 1.1% for
+  `contract`.
+
 ### Experiment 5e arm by arm, under both scoring views (2026-11-23)
 
 The registered analysis printed each arm's accuracy end-to-end only.

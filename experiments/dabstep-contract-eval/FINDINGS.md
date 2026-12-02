@@ -3006,6 +3006,57 @@ Estimates, no verdict:
   10.0% of `manual_prompt` and 8.5% of `manual_neutral`; 1.1% for
   `contract`.
 
+#### Sweep B, gpt-6-sol: the result (2026-12-02)
+
+Run at commit 241420c, 2026-11-29 to 2026-12-01, three repeats of 1,660
+runs. Spend $67.14, $67.24 and $67.13, $201.51 in all, under the ceiling of
+$250; each later repeat was started under the rule above. The rows are the
+planned grid and no row was replaced. Read once, by `uv run python
+analysis/chain.py --sweep B`, after the three repeats were archived and
+checksummed, before any transcript was opened. The official view again gives
+the same number as the end-to-end view in every line.
+
+Accuracy, end-to-end, %:
+
+| Arm | Rule-matching | Other hard | Hard | "Not Applicable", hard |
+|---|---|---|---|---|
+| `schema_only` | 44.1 | 25.6 | 36.6 | 0.8 |
+| `contract_hollow` | 25.5 | 26.3 | 25.8 | 45.1 |
+| `contract_hollow_norule` | 32.5 | 26.6 | 30.1 | 32.1 |
+| `contract_plain_text` | 81.9 | 81.2 | 81.6 | 0.5 |
+| `contract_plain` | 79.9 | 81.2 | 80.4 | 0.5 |
+
+- **(69S) holds.** `contract_plain` - `contract_plain_text` on the
+  rule-matching tasks: -2.0 points, 90% [-5.1, +0.6], shape p 0.38; per
+  repeat -1.5, -2.0, -2.5. Only 4 of the 25 shapes differ at all. On the
+  other hard tasks the two routes tie (+0.0, 90% [-1.1, +1.0]). With (67),
+  the route bound now holds on two models in this sweep design.
+- **(70S) fails.** Its first half is met: on the hard tasks the share of
+  runs answering "Not Applicable" falls from 45.1% in `contract_hollow` to
+  32.1% in `contract_hollow_norule`, -13.0 points, 90% [-18.6, -6.8], shape p
+  3.3e-04, lower in every repeat (-15.1, -13.9, -9.9) and with every shape
+  left out (-13.9 to -11.2). Its second half is not: 32.1% is 0.71 of 45.1%,
+  not at most half. Under the reading fixed before the run the cause of the
+  abstentions stays open. What the run shows: removing the rule removes
+  about 29% of them, and most remain. Of the 449 runs `contract_hollow`
+  abstains on, the same task and repeat without the rule is right 52 times,
+  abstains again 285 times and is wrong some other way 112 times.
+  `contract_hollow` abstained on 45.1% of hard-task runs, against 42.3% in
+  the earlier ablation, so the earlier figure was reproduced.
+
+Estimates, no verdict:
+
+- The emptied contracts score below `schema_only`: `contract_hollow` -10.8
+  points on the hard tasks, 90% [-19.0, -3.9] (earlier ablation -8.5);
+  `contract_hollow_norule` -6.5, [-11.5, -2.5]. Accuracy did not come back
+  with the rule removed.
+- `contract_plain` - `contract_hollow_norule` on the hard tasks: +50.3,
+  90% [+33.1, +66.2]. The earlier ablation's `contract` - `contract_hollow`
+  was +50.0; that comparison crosses runs and is descriptive.
+- How runs ended on the hard tasks: no run hit a limit, overflowed or
+  failed; forced answers 0.5% and 0.7% in the emptied contracts, none
+  elsewhere.
+
 ### Experiment 5e arm by arm, under both scoring views (2026-11-23)
 
 The registered analysis printed each arm's accuracy end-to-end only.

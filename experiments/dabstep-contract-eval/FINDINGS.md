@@ -3057,6 +3057,89 @@ Estimates, no verdict:
   failed; forced answers 0.5% and 0.7% in the emptied contracts, none
   elsewhere.
 
+#### Sweep C, Qwen 3.8: the result (2026-12-07)
+
+Run at commit 241420c, 2026-11-27 to 2026-12-06, three repeats of 3,208
+runs. Gateway spend $5.63, $5.72 and $5.71. The rows are the planned grid;
+101 rows were replaced by the retry pass, all after an errored run (54, 43
+and 4 by repeat; most in the manual arms, 33 in `manual_resolved_cap80`).
+Read once, by `uv run python analysis/chain.py --sweep C`, after the three
+repeats were archived and checksummed, before any transcript was opened.
+
+Serving build, dated note: the job's probe on 2026-11-27 reported
+`vllm-0.33.0-tp4-c070c3d0`, not the `vllm-0.33.0-tp2-d1d3e339` the local
+probe saw on 2026-11-26 and the registration names. Both builds answer to
+the same alias. The job logs the build once, at its start, so a change
+during the sweep would not show.
+
+Unlike the GPT-6 sweeps, the two scoring views differ here, so both are
+given where it matters.
+
+Accuracy, %, end-to-end (official in brackets):
+
+| Arm | Rule-matching | Other hard | Hard | All 401 |
+|---|---|---|---|---|
+| `manual_prompt` | 42.5 (21.6) | 33.8 (25.8) | 39.1 (23.3) | 47.5 (33.3) |
+| `manual_resolved` | 41.0 (21.9) | 59.6 (47.4) | 48.5 (32.1) | 55.6 (40.6) |
+| `manual_summed` | 86.9 (46.1) | 71.4 (57.1) | 80.7 (50.5) | 82.5 (55.9) |
+| `contract` | 78.4 (50.1) | 38.8 (35.1) | 62.6 (44.1) | 67.2 (51.0) |
+| `manual_prompt_cap80` | 46.2 (23.8) | 32.1 (26.3) | 40.6 (24.8) | 48.6 (34.4) |
+| `manual_resolved_cap80` | 42.0 (21.6) | 58.4 (46.1) | 48.6 (31.4) | 55.4 (40.0) |
+| `manual_summed_cap80` | 85.1 (46.9) | 68.9 (52.6) | 78.6 (49.2) | 80.3 (54.7) |
+| `contract_cap80` | 78.9 (49.6) | 37.1 (32.6) | 62.1 (42.8) | 66.7 (49.2) |
+
+Both predictions hold, in both views.
+
+| | Contrast, part | Estimate, pts | 90% interval | Shape p (Holm) | Official view | Verdict |
+|---|---|---|---|---|---|---|
+| (71Q) | `manual_summed_cap80` - `manual_resolved_cap80`, rule-matching | +43.0 | [+24.9, +61.0] | 1.0e-05 (2.0e-05) | +25.3, Holm p 1.4e-04 | holds |
+| (72Q) | `contract_cap80` - `manual_prompt_cap80`, hard | +21.6 | [+8.3, +35.1] | 0.0038 (0.0038) | +18.0, Holm p 0.0011 | holds |
+
+Per repeat, (71Q) +41.7, +42.2, +45.2 and (72Q) +21.7, +19.3, +23.8; with
+one shape left out, +37.6 to +48.0 and +17.4 to +24.6. Under the reading
+fixed before the run, the second note's lift and the lead do not depend on
+the cap of 40. Neither is largely the cap: the lead is +23.5 at 40 calls and
++21.6 at 80 (official +20.8 and +18.0); the second note's lift +45.9 and
++43.0 (official +24.1 and +25.3). The earlier Qwen runs at 40 calls gave
++23.2 and +21.9 for the lead and +42.7 for the second note (descriptive).
+
+No arm at 80 calls had more than 10% of its rule-matching runs ended by a
+limit or a failure, so the higher cap is read as no budget. On the hard
+tasks, 80 calls cut forced answers from 17.6% to 3.6% of `manual_prompt`
+runs and from 17.2% to 4.3% of `manual_resolved` runs. Accuracy barely
+moved.
+
+Estimates, no verdict:
+
+- Each arm at 80 calls minus the same arm at 40, hard tasks, end-to-end:
+  `manual_prompt` +1.5, 90% [-1.3, +4.4]; `manual_resolved` +0.1,
+  [-1.1, +1.4]; `manual_summed` -2.1, [-4.5, -0.0]; `contract` -0.4,
+  [-2.8, +2.1]. The only shape p under 0.05 among the cap contrasts is
+  `manual_summed` on the other hard tasks in the official view, -4.5,
+  [-8.3, -1.2], shape p 0.043, one of 28 unadjusted contrasts.
+- `manual_summed` - `contract`: on Qwen the noted manual leads in the
+  end-to-end view, +8.5 on the rule-matching tasks, 90% [-0.8, +19.6], +32.6
+  on the other hard tasks, [+6.5, +49.2], and +18.2 on the hard tasks,
+  [+6.9, +28.5]. In the official view the rule-matching tasks give -4.0,
+  [-17.6, +11.1], and the hard tasks +6.4, [-6.6, +19.2]. At 80 calls the
+  same: +16.5 end-to-end and +6.4 official on the hard tasks. On luna (sweep A) the
+  same hard-task contrast was -4.0, [-12.4, +5.0].
+- The first note on the other hard tasks: `manual_resolved` -
+  `manual_prompt` +25.8, 90% [-0.6, +48.0], shape p 0.25, at 40 calls; +26.3,
+  [+0.0, +48.6], shape p 0.12, at 80. Only 4 and 6 of the 13 shapes differ.
+- How runs ended on the hard tasks, at 40 calls: forced answers 17.6%
+  (`manual_prompt`), 17.2% (`manual_resolved`), 2.9% (`manual_summed`),
+  2.6% (`contract`); failed runs at most 0.3%. At 80: forced answers 0.9% to
+  4.3%, a limit hit in at most 0.3% of runs, failures at most 0.7% (seven
+  runs of `manual_resolved_cap80` that errored twice). One run overflowed
+  the window (`manual_resolved`, at 40).
+  "Not Applicable": 1.6% and 2.5% in the two un-noted manual arms at 40,
+  at most 0.4% elsewhere.
+
+With sweeps A, B and C, every registered sweep of experiment 8 finished its
+three repeats. Of the 13 predictions, 11 hold; (66) fails as not detectable
+over shapes and (70S) fails its halving criterion.
+
 ### Experiment 5e arm by arm, under both scoring views (2026-11-23)
 
 The registered analysis printed each arm's accuracy end-to-end only.

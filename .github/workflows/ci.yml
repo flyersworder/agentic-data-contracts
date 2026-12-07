@@ -36,7 +36,10 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "pyproject.toml"
-      - run: uv python install 3.13
+      # No version: `uv python install` reads `.python-version`, which is the
+      # interpreter `uv sync` and `uv run` will use anyway. Naming one here (it
+      # said 3.13) installs an interpreter nothing runs on.
+      - run: uv python install
       # Not a lint step: `--frozen` fails if uv.lock has drifted from pyproject.
       - run: uv sync --all-extras --dev --frozen
       # Run the hooks themselves instead of re-invoking ruff and ty, so the revs
@@ -46,12 +49,23 @@ jobs:
       - run: uvx prek run --all-files --show-diff-on-failure
 
   test:
+    # UV_PYTHON is what makes the matrix real. Installing an interpreter does
+    # not select it: `uv sync` and `uv run` follow `.python-version` (3.14), so
+    # until this was set every leg ran on 3.14 and the suite never ran on 3.12
+    # or 3.13 at all -- under job names that said it did. The env var outranks
+    # `.python-version`, and the assert step fails the leg if that ever stops
+    # being true, rather than letting it pass under the wrong name again.
+    #
+    # 3.14 is the development interpreter (`.python-version`), and was in effect
+    # the only one tested before this fix, so it keeps a leg of its own.
     runs-on: ubuntu-latest
     permissions:
       contents: read
     strategy:
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.12", "3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -60,6 +74,13 @@ jobs:
           cache-dependency-glob: "pyproject.toml"
       - run: uv python install ${{ matrix.python-version }}
       - run: uv sync --all-extras --dev --frozen
+      - name: the matrix interpreter is the one in use
+        run: |
+          got=$(uv run python -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+          if [ "$got" != "$UV_PYTHON" ]; then
+            echo "::error::running Python $got, matrix says $UV_PYTHON"
+            exit 1
+          fi
       - run: uv run pytest --cov=agentic_data_contracts --cov-report=term-missing
 
   examples:
@@ -103,7 +124,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "pyproject.toml"
-      - run: uv python install 3.13
+      - run: uv python install
       - run: uv sync --all-extras --dev --frozen
       - name: examples print their documented output
         run: |
@@ -270,6 +291,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv python install 3.13
+      - run: uv python install
       - run: uv build --no-sources
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

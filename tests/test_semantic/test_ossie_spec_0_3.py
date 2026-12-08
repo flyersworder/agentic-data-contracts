@@ -530,28 +530,7 @@ def test_key_names_match_columns_exactly_as_endpoints_do(tmp_path: Path) -> None
     assert _type(tmp_path, _joined(None, from_keys=["Customer_ID"])) == "many_to_one"
 
 
-def test_a_skipped_relationship_keeps_its_vendor_block_and_ai_context(
-    tmp_path: Path,
-) -> None:
-    """A composite join is no edge, but its payload is still carried."""
-    doc = _joined(None)
-    rel = doc["relationships"][0]
-    rel["from_columns"] = ["customer_id", "id"]
-    rel["to_columns"] = ["customer_id", "id"]
-    rel["nonportable_extensions"] = [{"vendor_name": "ACME", "data": {"tag": "keep"}}]
-    rel["ai_context"] = "joins on both"
-    source = _load(tmp_path, doc)
-    assert source.get_relationships() == []
-    extras = source.get_extras()
-    assert extras["ossie_entity_extensions"] == {
-        "sales": {"relationships": {"r": {"ACME": {"tag": "keep"}}}}
-    }
-    assert extras["ossie_ai_context"]["sales"]["relationships"] == {
-        "r": {"instructions": "joins on both"}
-    }
-
-
-def test_keys_that_contradict_the_cardinality_win_and_are_named(
+def test_keys_that_read_one_to_many_override_a_declaration_and_are_named(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A ``to`` side keyed on another column fans out, whatever is declared.

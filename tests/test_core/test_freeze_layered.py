@@ -6,7 +6,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from agentic_data_contracts.ard import contract_digest
+from agentic_data_contracts.ard import contract_canonical_bytes, contract_digest
 from agentic_data_contracts.core.contract import DataContract
 from agentic_data_contracts.core.schema import DataContractSchema
 from agentic_data_contracts.semantic.base import dump_semantic_source
@@ -80,14 +80,19 @@ def test_freeze_and_digest_are_idempotent(fixtures_dir: Path) -> None:
 
 
 def test_digest_covers_the_merged_semantics(fixtures_dir: Path) -> None:
-    # `sources` is excluded from the canonical bytes, so the digest must come
-    # from the frozen `source`; a digest equal to the semantics-free contract's
-    # would mean the layered semantics were silently omitted.
+    # `sources` is excluded from the canonical bytes, so the bytes must carry
+    # the semantics through the frozen `source`; otherwise the digest would
+    # equal that of the same contract with no semantic source at all.
     dc = DataContract.from_yaml(fixtures_dir / "layered" / "contract.yml")
-    dc.freeze_semantic_source()
-    assert dc.schema.semantic.source is not None
-    assert dc.schema.semantic.source.inline is not None
-    assert contract_digest(dc).startswith("sha256:")
+    bare = DataContract.from_yaml(fixtures_dir / "layered" / "contract.yml")
+    bare.schema.semantic.sources = None
+    assert bare.schema.semantic.source is None
+
+    payload = contract_canonical_bytes(dc).decode()
+    assert "orders.revenue" in payload  # from the orders product
+    assert "Excludes refunds." in payload  # overlay annotation
+    assert "revenue_per_customer" in payload  # overlay-only metric
+    assert contract_digest(dc) != contract_digest(bare)
 
 
 def test_product_version_bump_changes_the_digest(

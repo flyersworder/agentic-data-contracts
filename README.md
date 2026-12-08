@@ -1008,6 +1008,66 @@ nonportable_extensions:
 
 > The spec is at `0.3.0.dev0` with no tagged release yet, so expect churn. `dialect` is deliberately treated as an opaque string and never validated, as the spec itself accepts any non-empty string. Producers that export Ossie, such as NVIDIA Auto-Ontology's Import / Export, are read directly; `tests/fixtures/ossie_flat_nvidia_auto_ontology.yml` is that converter's real output. It is a record of what a producer emits, not a spec-valid example: its metric reads `orders.subtotal`, a column that no field declares, which the spec's name-resolution rules do not allow.
 
+### Layered sources
+
+A data product team can own the semantic layer and publish it as Ossie documents, one per data product. An agent team then builds on them without editing them. List the documents in `semantic.sources`; they are merged when the contract loads:
+
+```yaml
+semantic:
+  sources:
+    - name: orders                    # required, unique, never defaulted to `path`
+      type: ossie
+      path: orders.ossie.yml
+    - name: customers
+      type: ossie
+      path: customers.ossie.yml
+    - name: agent                     # the agent team's file, listed last
+      type: yaml
+      path: overlay.yml
+      expected_extras: [column_hints]
+```
+
+Each entry takes the settings a single `source` takes (`dialect`, `expected_extras`, `inline`). Setting `source` and `sources` together, or `sources: []`, is a load error. A single `source` is unchanged. An error loading one entry is prefixed `semantic.sources entry '<name>': ...`, and a missing file raises `SemanticSourceUnavailableError` naming the entry, so the contract fails closed.
+
+The agent team's file holds what only an agent needs. Its ordinary sections are *additions*; the `annotations` section touches what an earlier source declared:
+
+```yaml
+annotations:
+  relationships:                       # either direction matches the edge
+    - from: sales.orders.customer_id
+      to: sales.customers.customer_id
+      required_filter: "customers.is_test = FALSE"
+  metrics:
+    orders.revenue:                    # the metric's full name in the merged result
+      domains: [sales]
+      notes: "Excludes refunds."
+metrics:                               # an addition; may decompose into any product's metric
+  - name: revenue_per_customer
+    description: Revenue per distinct customer
+    sql_expression: SUM(orders.amount) / COUNT(DISTINCT customers.customer_id)
+    decompositions:
+      - operator: ratio
+        operands: [orders.revenue, customers.customer_count]
+column_hints: {}
+```
+
+**Rules**
+
+- **Additions and annotations are separate.** An annotation whose target no earlier source declares is a load error (with a `*.name` suggestion for a metric), so an upstream rename fails the load instead of turning the annotation into a new entity. `annotations` is an error on the first entry, and is only read in a `sources` list: in a single `source` it stays an ordinary extras key.
+- **Annotations fill, never overwrite.** The annotatable fields are `domains`, `tier`, `indicator_kind`, `decompositions`, `drill_by`, `sensitivity` and `notes` on a metric, and `required_filter`, `preferred` and `notes` on a relationship. A field is filled only if the earlier source left it unset; setting one it already set is an error naming both sources. List fields are filled whole. A field that defines the metric or the join (`sql_expression`, `filters`, `type`, ...) is not annotatable, and `description` is the data team's: use `notes`, which is appended to it as a new paragraph.
+- **Overlap.** A metric with the same name, or a relationship joining the same two columns in either direction, can be declared by several sources. Identical copies count once. For a metric, a difference in a definitional field (`sql_expression`, `source_model`, `filters`, `from_sql`, `grain`, `untranslated`) or a checked one (`sensitivity`, `decompositions`, `drill_by`) is a conflict, as is any difference in a relationship's `type`, `required_filter` or `preferred`, or in a metric impact. Descriptive text (table and column descriptions, column types, relationship descriptions, extras, and a metric's `description`, `tier`, `domains`, owners and `last_reviewed`) is not compared: the first source in list order that sets it wins, so reordering `sources` can change that text and the digest. Tables merge as the union of their columns.
+- **A conflict is a load error naming both sources, unless `use` resolves it.** `use: <source name>` in an annotation picks one conflicting source's definition (metric: `customers.customer_count: {use: customers}`; relationship: `{from: ..., to: ..., use: orders}`; metric impact: `{from: ..., to: ..., use: customers}`). The agent team is never stuck waiting on the data team. A `use` must sit in the last conflicting source or a source listed after it; a `use` in a source listed before one of the candidates is a load error. It must name one of the conflicting sources, and it may carry annotation fields that apply to the chosen definition.
+- **Explicit override.** To replace a product's definition, the overlay adds its own version and resolves the conflict with `use: <its own source name>`. Nothing is overwritten silently: an addition that collides and has no `use` is still an error.
+- **A stale `use` is an error.** A `use` on an entity with no conflict would hide a future one. So when a later product version comes to match the overlay's override, the load tells you the override is no longer needed.
+- **An entity declared twice, differently, inside one source** is its own error. `use` cannot resolve it.
+- **Reference checks cover overlay additions.** An added relationship endpoint must name a column of a table in the merged result (a table the merged schemas lack is skipped), and a metric impact must name metrics in the merged result. These checks apply only when the winning definition comes from a `yaml` entry. `ossie`, `dbt` and `cube` entries validate on their own, so a cross-product reference belongs in the `yaml` overlay. A column an Ossie product does not list can be declared in the overlay's own `tables:` section.
+- **Validation errors name their source.** A merged decomposition, `drill_by` or `sensitivity` error names the source that declared the failing field.
+- **Composite joins** cannot be added or annotated. `OssieSource` still skips them with a warning.
+
+**Freezing and the digest.** `freeze_semantic_source()` writes the merged result as one inline `source` and clears `sources`, so a frozen layered contract looks like a frozen single-source one and its digest covers the merged semantics: bumping a product version changes the digest. `sources` and each entry's `name` are excluded from the digest, so contracts without `sources` keep their digests. `contract_canonical_bytes` refuses to content-address a contract whose `sources` survived freezing. If any entry declared `expected_extras`, the frozen source's list is the extras keys actually present in the merged result. In the bridge, `source_of_truth` is a list of the entry paths for a `sources` contract, and the prompt's semantic-source fallback renders one entry per source.
+
+> **Pin `agentic-data-contracts>=0.67.0` in any deployment that uses `sources`.** `SemanticConfig` does not reject unknown keys, so a library older than 0.67.0 ignores `semantic.sources` without a warning and loads the contract with no semantic source at all: no metric or join enforcement, and no discovery tools.
+
 ## Table Relationships
 
 Define join paths so the agent knows how to combine tables correctly:

@@ -22,7 +22,9 @@ from agentic_data_contracts.semantic.base import (
     build_relationship_index,
     fuzzy_search_metrics,
     jsonify_extras,
+    require_text,
 )
+from agentic_data_contracts.semantic.yaml_source import YamlSource
 
 #: Metric fields that define what the metric computes or that validators
 #: check. Two sources differing on any of them conflict.
@@ -51,6 +53,37 @@ METRIC_FIRST_WINS = (
 )
 RELATIONSHIP_COMPARED = ("type", "required_filter", "preferred")
 _FLIP = {"many_to_one": "one_to_many", "one_to_many": "many_to_one"}
+
+#: Fields a later source's ``annotations`` may fill on an earlier entity. An
+#: annotation adds what the agent needs; it never changes what a metric
+#: computes or which rows a join returns.
+METRIC_ANNOTATABLE = (
+    "domains",
+    "tier",
+    "indicator_kind",
+    "decompositions",
+    "drill_by",
+    "sensitivity",
+)
+RELATIONSHIP_ANNOTATABLE = ("required_filter", "preferred")
+#: Fields that define the metric (or, for ``type``, the join). Annotating one
+#: is refused with a pointer at ``use``: the overlay adds its own definition
+#: and chooses it, so the change is a visible conflict resolution.
+METRIC_DEFINITIONAL = (
+    "sql_expression",
+    "source_model",
+    "filters",
+    "from_sql",
+    "grain",
+    "untranslated",
+)
+_RELATIONSHIP_DEFINITIONAL = ("type",)
+# Keys an annotation entry reads besides the annotatable fields: `notes`
+# appends to the description, `use` chooses a conflict's winner, and
+# `from`/`to` name an edge or impact.
+_METRIC_RESERVED = ("notes", "use")
+_RELATIONSHIP_RESERVED = ("from", "to", "notes", "use")
+_IMPACT_ANNOTATION_KEYS = ("from", "to", "use")
 
 _IMPACT_COMPARED = tuple(f.name for f in fields(MetricImpact))
 _COMPARED_BY_KIND: dict[str, tuple[str, ...]] = {
@@ -231,6 +264,119 @@ def _merge_extras(sources: Iterable[SemanticSource]) -> dict[str, Any]:
     return jsonify_extras(merged, source="LayeredSource")
 
 
+@dataclass(frozen=True)
+class _Annotations:
+    """One layer's ``annotations``, shape-checked; a bare header is empty."""
+
+    metrics: dict[str, Mapping[str, Any]]
+    relationships: list[Mapping[str, Any]]
+    metric_impacts: list[Mapping[str, Any]]
+
+
+def _read_annotations(layer: Layer) -> _Annotations:
+    # `YamlSource` only checked the section names; their contents are checked
+    # here, where the layer's name is known and can go in the message.
+    ann = layer.annotations
+    where = f"source {layer.name!r}: annotations"
+    metrics = ann.get("metrics")
+    if metrics is None:
+        metrics = {}
+    if not isinstance(metrics, Mapping):
+        raise ValueError(
+            f"{where}.metrics must be a mapping of metric name to fields,"
+            f" got {type(metrics).__name__}"
+        )
+    for key, entry in metrics.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError(f"{where}.metrics has a blank or non-text key {key!r}")
+        if not isinstance(entry, Mapping):
+            raise ValueError(
+                f"{where}.metrics[{key!r}] must be a mapping of fields,"
+                f" got {type(entry).__name__}"
+            )
+    lists: dict[str, list[Mapping[str, Any]]] = {}
+    for section in ("relationships", "metric_impacts"):
+        value = ann.get(section)
+        if value is None:
+            value = []
+        if not isinstance(value, list):
+            raise ValueError(
+                f"{where}.{section} must be a list of entries,"
+                f" got {type(value).__name__}"
+            )
+        for i, entry in enumerate(value):
+            if not isinstance(entry, Mapping):
+                raise ValueError(
+                    f"{where}.{section}[{i}] must be a mapping,"
+                    f" got {type(entry).__name__}"
+                )
+        lists[section] = value
+    return _Annotations(dict(metrics), lists["relationships"], lists["metric_impacts"])
+
+
+def _check_annotation_keys(
+    source: str,
+    entity: str,
+    entry: Mapping[str, Any],
+    allowed: tuple[str, ...],
+    definitional: tuple[str, ...],
+) -> None:
+    for key in entry:
+        if key in allowed:
+            continue
+        if key in definitional:
+            hint = (
+                "it defines the entity. To change it, add your own definition"
+                " and choose it with `use`, naming your source"
+            )
+        elif key == "description":
+            hint = (
+                "the description is the earlier source's text; add to it with `notes`"
+            )
+        else:
+            hint = f"accepted keys are {sorted(allowed)}"
+        raise ValueError(
+            f"source {source!r} annotates {entity}: {key!r} is not annotatable; {hint}"
+        )
+
+
+def _endpoints(source: str, section: str, entry: Mapping[str, Any]) -> tuple[str, str]:
+    where = f"source {source!r} annotations.{section}[]"
+    return (
+        require_text(entry.get("from"), where=f"{where} from"),
+        require_text(entry.get("to"), where=f"{where} to"),
+    )
+
+
+def _parse_metric_fields(
+    source: str, key: str, values: Mapping[str, Any]
+) -> MetricDefinition:
+    """Annotated values read by ``YamlSource``'s own parser.
+
+    So a value means what it would in an addition: ``tier: gold`` becomes
+    ``["gold"]`` and a sensitivity entry becomes a ``SensitivityProperty``.
+    """
+    try:
+        parsed = YamlSource.from_raw(
+            {"metrics": [{"name": key, **values}]}, _layered=True
+        ).get_metric(key)
+    except ValueError as e:
+        raise ValueError(
+            f"source {source!r} annotates metric {key!r} with a value that"
+            f" does not load: {e}"
+        ) from e
+    assert parsed is not None  # one metric named `key` was just loaded
+    return parsed
+
+
+def _read_notes(source: str, entity: str, value: Any) -> str:
+    return require_text(value, where=f"source {source!r} annotation on {entity} notes")
+
+
+def _append_notes(description: str, notes: str) -> str:
+    return f"{description}\n\n{notes}" if description else notes
+
+
 def _check_layers(layers: Sequence[Layer]) -> None:
     if not layers:
         raise ValueError("LayeredSource needs at least one source")
@@ -328,6 +474,9 @@ class LayeredSource:
             self._record("table", key, table_first[key], {})
 
         self._extras = _merge_extras(layer.source for layer in layers)
+        for index, layer in enumerate(self._layers):
+            self._apply_annotations(index, layer.name, _read_annotations(layer))
+        # Built after the annotations, which can fill an edge's fields.
         self._rel_index = build_relationship_index(list(self._relationships.values()))
 
     def _record(
@@ -336,6 +485,130 @@ class LayeredSource:
         self._first_layer[(kind, key)] = first_layer
         for f, source_name in provenance.items():
             self._provenance[(kind, key, f)] = source_name
+
+    # --- Annotations: applied after the merge, in layer order ---------------
+
+    def _apply_annotations(self, index: int, source: str, ann: _Annotations) -> None:
+        for key, entry in ann.metrics.items():
+            self._annotate_metric(index, source, key, entry)
+        for entry in ann.relationships:
+            self._annotate_relationship(index, source, entry)
+        for entry in ann.metric_impacts:
+            self._annotate_metric_impact(index, source, entry)
+
+    def _require_earlier(
+        self, kind: str, key: str, index: int, source: str, hint: str = ""
+    ) -> None:
+        """Refuse an annotation whose target no layer before *index* declares.
+
+        Additions and annotations are separate sections so that a renamed
+        upstream entity makes the annotation fail instead of becoming an
+        addition; this is that failure.
+        """
+        first = self._first_layer.get((kind, key))
+        if first is not None and first < index:
+            return
+        if first == index:
+            hint = (
+                "; it is this source's own addition, so write the field on the"
+                " addition itself"
+            )
+        raise ValueError(
+            f"source {source!r} annotates {kind} {key!r}, but no earlier source"
+            f" declares it{hint}"
+        )
+
+    def _claim(self, kind: str, key: str, field_name: str, source: str) -> None:
+        """Record *source* as setting a field, refusing one already set.
+
+        An annotation fills only what no one has set, so it can never
+        silently replace a product's value (or an earlier overlay's).
+        """
+        prior = self._provenance.get((kind, key, field_name))
+        if prior is not None:
+            raise ValueError(
+                f"{kind} {key!r}: {field_name!r} is already set by source"
+                f" {prior!r}, so source {source!r} cannot annotate it. An"
+                " annotation only fills fields no earlier source has set."
+            )
+        self._provenance[(kind, key, field_name)] = source
+
+    def _annotate_metric(
+        self, index: int, source: str, key: str, entry: Mapping[str, Any]
+    ) -> None:
+        entity = f"metric {key!r}"
+        _check_annotation_keys(
+            source,
+            entity,
+            entry,
+            METRIC_ANNOTATABLE + _METRIC_RESERVED,
+            METRIC_DEFINITIONAL,
+        )
+        suggestions = [
+            name
+            for name in self._metrics
+            if name.endswith(f".{key}") and self._first_layer[("metric", name)] < index
+        ]
+        hint = (
+            f"; did you mean {' or '.join(repr(n) for n in suggestions)}?"
+            if suggestions
+            else ""
+        )
+        self._require_earlier("metric", key, index, source, hint)
+        # `use` picks a conflict's winner (the `choices` seam), not a field.
+        values = {f: v for f, v in entry.items() if f in METRIC_ANNOTATABLE}
+        updates: dict[str, Any] = {}
+        if values:
+            parsed = _parse_metric_fields(source, key, values)
+            for f in values:
+                self._claim("metric", key, f, source)
+                updates[f] = getattr(parsed, f)
+        metric = self._metrics[key]
+        if "notes" in entry:
+            notes = _read_notes(source, entity, entry["notes"])
+            updates["description"] = _append_notes(metric.description, notes)
+        self._metrics[key] = replace(metric, **updates)
+
+    def _annotate_relationship(
+        self, index: int, source: str, entry: Mapping[str, Any]
+    ) -> None:
+        from_, to = _endpoints(source, "relationships", entry)
+        rel = self._relationships.get(frozenset((from_, to)))
+        # Either direction names the edge; messages use its merged direction.
+        key = _edge_key(rel) if rel is not None else f"{from_} -> {to}"
+        entity = f"relationship {key!r}"
+        _check_annotation_keys(
+            source,
+            entity,
+            entry,
+            RELATIONSHIP_ANNOTATABLE + _RELATIONSHIP_RESERVED,
+            _RELATIONSHIP_DEFINITIONAL,
+        )
+        self._require_earlier("relationship", key, index, source)
+        assert rel is not None  # `_require_earlier` found it
+        updates: dict[str, Any] = {}
+        if "required_filter" in entry:
+            self._claim("relationship", key, "required_filter", source)
+            updates["required_filter"] = entry["required_filter"]
+        if "preferred" in entry:
+            self._claim("relationship", key, "preferred", source)
+            # As `YamlSource` reads it: a bare `preferred:` is False, not None.
+            updates["preferred"] = bool(entry["preferred"] or False)
+        if "notes" in entry:
+            notes = _read_notes(source, entity, entry["notes"])
+            updates["description"] = _append_notes(rel.description, notes)
+        self._relationships[frozenset((from_, to))] = replace(rel, **updates)
+
+    def _annotate_metric_impact(
+        self, index: int, source: str, entry: Mapping[str, Any]
+    ) -> None:
+        # An impact has nothing to fill: an entry exists only to carry `use`.
+        from_m, to_m = _endpoints(source, "metric_impacts", entry)
+        key = f"{from_m} -> {to_m}"
+        _check_annotation_keys(
+            source, f"metric_impact {key!r}", entry, _IMPACT_ANNOTATION_KEYS, ()
+        )
+        self._require_earlier("metric_impact", key, index, source)
 
     def get_metrics(self) -> list[MetricDefinition]:
         return list(self._metrics.values())

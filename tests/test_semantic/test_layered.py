@@ -7,6 +7,7 @@ import pytest
 from agentic_data_contracts.semantic.base import (
     ExtensibleSemanticSource,
     SemanticSource,
+    SensitivityProperty,
 )
 from agentic_data_contracts.semantic.layered import Layer, LayeredSource
 from agentic_data_contracts.semantic.yaml_source import YamlSource
@@ -267,3 +268,348 @@ def test_records_provenance_and_first_layer_for_annotations():
     )
     assert s._first_layer[("metric", "m")] == 0
     assert s._first_layer[("relationship", "s.o.cid -> s.c.id")] == 1
+
+
+# --- Annotations -----------------------------------------------------------
+
+P = {
+    "metrics": [_metric("orders.revenue", description="Net revenue.")],
+    "relationships": [{"from": "s.o.pid", "to": "s.p.id"}],
+}
+
+
+def _ov(ann, **extra):
+    return _layer("agent", {"annotations": ann, **extra}, overlay=True)
+
+
+def _revenue(s):
+    m = s.get_metric("orders.revenue")
+    assert m is not None
+    return m
+
+
+def test_annotation_fills_unset_metric_field():
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov({"metrics": {"orders.revenue": {"domains": ["sales"]}}}),
+        ]
+    )
+    assert _revenue(s).domains == ["sales"]
+
+
+def test_annotation_on_field_the_product_set_names_both_sources():
+    p = {"metrics": [_metric("orders.revenue", domains=["finance"])]}
+    with pytest.raises(
+        ValueError, match=r"orders\.revenue.*domains.*'orders'.*'agent'"
+    ):
+        LayeredSource(
+            [
+                _layer("orders", p),
+                _ov({"metrics": {"orders.revenue": {"domains": ["sales"]}}}),
+            ]
+        )
+
+
+def test_second_overlay_cannot_refill_what_the_first_filled():
+    with pytest.raises(
+        ValueError, match=r"orders\.revenue.*domains.*'agent'.*'agent2'"
+    ):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov({"metrics": {"orders.revenue": {"domains": ["sales"]}}}),
+                _layer(
+                    "agent2",
+                    {
+                        "annotations": {
+                            "metrics": {"orders.revenue": {"domains": ["ops"]}}
+                        }
+                    },
+                    overlay=True,
+                ),
+            ]
+        )
+
+
+def test_notes_append_as_a_paragraph_in_layer_order():
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov({"metrics": {"orders.revenue": {"notes": "Refunds lag."}}}),
+            _layer(
+                "agent2",
+                {"annotations": {"metrics": {"orders.revenue": {"notes": "Use EUR."}}}},
+                overlay=True,
+            ),
+        ]
+    )
+    assert _revenue(s).description == "Net revenue.\n\nRefunds lag.\n\nUse EUR."
+
+
+def test_notes_on_empty_description_become_the_description():
+    s = LayeredSource(
+        [
+            _layer("orders", {"metrics": [_metric("orders.revenue")]}),
+            _ov({"metrics": {"orders.revenue": {"notes": "Refunds lag."}}}),
+        ]
+    )
+    assert _revenue(s).description == "Refunds lag."
+
+
+def test_blank_notes_rejected_naming_source_and_metric():
+    with pytest.raises(ValueError, match=r"'agent'.*orders\.revenue.*notes"):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov({"metrics": {"orders.revenue": {"notes": "  "}}}),
+            ]
+        )
+
+
+def test_definitional_field_rejected_with_use_hint():
+    with pytest.raises(ValueError, match=r"'filters' is not annotatable.*`use`"):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov({"metrics": {"orders.revenue": {"filters": ["x > 0"]}}}),
+            ]
+        )
+
+
+def test_stewardship_field_rejected():
+    with pytest.raises(ValueError, match=r"'business_owner' is not annotatable"):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov({"metrics": {"orders.revenue": {"business_owner": "Agents"}}}),
+            ]
+        )
+
+
+def test_unmatched_metric_annotation_suggests_dataset_name():  # Review Focus 2
+    with pytest.raises(
+        ValueError, match=r"'agent'.*'revenue'.*did you mean 'orders\.revenue'"
+    ):
+        LayeredSource(
+            [_layer("orders", P), _ov({"metrics": {"revenue": {"domains": ["sales"]}}})]
+        )
+
+
+def test_annotation_cannot_target_its_own_layer_addition():
+    with pytest.raises(ValueError, match="no earlier source declares"):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov(
+                    {"metrics": {"win_rate": {"domains": ["s"]}}},
+                    metrics=[_metric("win_rate")],
+                ),
+            ]
+        )
+
+
+def test_relationship_annotation_matches_either_direction():
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov(
+                {
+                    "relationships": [
+                        {
+                            "from": "s.p.id",
+                            "to": "s.o.pid",
+                            "required_filter": "s.p.is_current",
+                            "preferred": True,
+                        }
+                    ]
+                }
+            ),
+        ]
+    )
+    [r] = s.get_relationships()
+    assert (r.required_filter, r.preferred) == ("s.p.is_current", True)
+    [indexed] = s.get_relationships_for_table("s.p")
+    assert indexed.required_filter == "s.p.is_current"
+
+
+def test_relationship_notes_append_to_description():
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov(
+                {
+                    "relationships": [
+                        {"from": "s.o.pid", "to": "s.p.id", "notes": "Fan-out."}
+                    ]
+                }
+            ),
+        ]
+    )
+    [r] = s.get_relationships()
+    assert r.description == "Fan-out."
+
+
+def test_relationship_annotation_on_field_the_product_set_names_both_sources():
+    p = {
+        "relationships": [
+            {"from": "s.o.pid", "to": "s.p.id", "required_filter": "s.p.live"}
+        ]
+    }
+    with pytest.raises(
+        ValueError,
+        match=r"s\.o\.pid -> s\.p\.id.*required_filter.*'orders'.*'agent'",
+    ):
+        LayeredSource(
+            [
+                _layer("orders", p),
+                _ov(
+                    {
+                        "relationships": [
+                            {
+                                "from": "s.p.id",
+                                "to": "s.o.pid",
+                                "required_filter": "s.p.is_current",
+                            }
+                        ]
+                    }
+                ),
+            ]
+        )
+
+
+def test_relationship_type_not_annotatable():
+    with pytest.raises(ValueError, match=r"'type' is not annotatable.*`use`"):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov(
+                    {
+                        "relationships": [
+                            {"from": "s.o.pid", "to": "s.p.id", "type": "one_to_one"}
+                        ]
+                    }
+                ),
+            ]
+        )
+
+
+def test_unmatched_relationship_annotation_rejected():
+    with pytest.raises(
+        ValueError, match=r"'agent'.*s\.o\.cid -> s\.c\.id.*no earlier source declares"
+    ):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov(
+                    {
+                        "relationships": [
+                            {"from": "s.o.cid", "to": "s.c.id", "preferred": True}
+                        ]
+                    }
+                ),
+            ]
+        )
+
+
+def test_annotated_sensitivity_is_parsed_like_yaml():
+    prop = {
+        "name": "ignores_test_orders",
+        "description": "Test orders never count.",
+        "shadow": {"table": "s.o", "sql": "SELECT * FROM s.o WHERE NOT test"},
+        "expect": "unchanged",
+    }
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov({"metrics": {"orders.revenue": {"sensitivity": [prop]}}}),
+        ]
+    )
+    [sp] = _revenue(s).sensitivity
+    assert isinstance(sp, SensitivityProperty)
+    assert (sp.name, sp.shadow.table, sp.expect) == (
+        "ignores_test_orders",
+        "s.o",
+        "unchanged",
+    )
+
+
+def test_annotated_value_that_fails_to_parse_names_source_and_metric():
+    bad = {"name": "p", "description": "d", "shadow": {"table": "s.o", "sql": "x"}}
+    with pytest.raises(ValueError, match=r"'agent'.*orders\.revenue") as exc:
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov({"metrics": {"orders.revenue": {"sensitivity": [bad]}}}),
+            ]
+        )
+    assert exc.value.__cause__ is not None
+
+
+def test_use_key_accepted_and_ignored_for_now():
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov(
+                {
+                    "metrics": {"orders.revenue": {"use": "orders"}},
+                    "relationships": [
+                        {"from": "s.o.pid", "to": "s.p.id", "use": "orders"}
+                    ],
+                }
+            ),
+        ]
+    )
+    assert _revenue(s).description == "Net revenue."
+
+
+def test_metric_impact_annotation_accepts_only_from_to_use():
+    p = {**P, "metric_impacts": [{"from": "a", "to": "b"}]}
+    LayeredSource(
+        [
+            _layer("orders", p),
+            _ov({"metric_impacts": [{"from": "a", "to": "b", "use": "orders"}]}),
+        ]
+    )
+    with pytest.raises(ValueError, match=r"'agent'.*a -> b.*'evidence' is not"):
+        LayeredSource(
+            [
+                _layer("orders", p),
+                _ov({"metric_impacts": [{"from": "a", "to": "b", "evidence": "x"}]}),
+            ]
+        )
+
+
+def test_unmatched_metric_impact_annotation_rejected():
+    with pytest.raises(ValueError, match=r"'agent'.*b -> a.*no earlier source"):
+        LayeredSource(
+            [
+                _layer("orders", {**P, "metric_impacts": [{"from": "a", "to": "b"}]}),
+                _ov({"metric_impacts": [{"from": "b", "to": "a", "use": "orders"}]}),
+            ]
+        )
+
+
+@pytest.mark.parametrize(
+    ("ann", "section"),
+    [
+        ({"metrics": [{"orders.revenue": {}}]}, "metrics"),
+        ({"metrics": {"orders.revenue": ["sales"]}}, "metrics"),
+        ({"relationships": {"from": "s.o.pid"}}, "relationships"),
+        ({"relationships": ["s.o.pid -> s.p.id"]}, "relationships"),
+        ({"metric_impacts": [["a", "b"]]}, "metric_impacts"),
+    ],
+)
+def test_wrongly_shaped_annotation_section_names_source_and_section(ann, section):
+    with pytest.raises(ValueError, match=rf"'agent'.*annotations\.{section}"):
+        LayeredSource([_layer("orders", P), _ov(ann)])
+
+
+def test_bare_annotation_section_header_is_empty():
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov({"metrics": None, "relationships": None, "metric_impacts": None}),
+        ]
+    )
+    assert _revenue(s).description == "Net revenue."

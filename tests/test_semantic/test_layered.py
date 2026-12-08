@@ -219,11 +219,13 @@ def test_extras_merge_one_level_first_wins_below():
     }
 
 
-def test_first_layer_with_annotations_rejected():
+@pytest.mark.parametrize("block", [{"metrics": {}}, {}, None])
+def test_first_layer_with_annotations_rejected(block):
+    # Present is enough: an empty block or a bare header is still an error.
     with pytest.raises(
         ValueError, match="'a'.*first source.*nothing earlier to annotate"
     ):
-        LayeredSource([_layer("a", {"annotations": {"metrics": {}}}), _layer("b", {})])
+        LayeredSource([_layer("a", {"annotations": block}), _layer("b", {})])
 
 
 def test_conflict_names_every_candidate_in_layer_order():
@@ -1064,6 +1066,87 @@ def test_use_choosing_the_source_that_sets_the_field_does_not_warn(caplog):
         s = LayeredSource([_SENS_A, _SENS_B, _ov({"metrics": {"m": {"use": "A"}}})])
     m = s.get_metric("m")
     assert m is not None and len(m.sensitivity) == 1
+    assert caplog.records == []
+
+
+def _tenant_edge(required_filter, type_):
+    rel = {
+        "from": "s.a.id",
+        "to": "s.b.id",
+        "type": type_,
+        "required_filter": required_filter,
+    }
+    return {"relationships": [rel]}
+
+
+def test_override_that_narrows_a_losers_required_filter_warns(caplog):
+    # The overlay's own edge keeps only part of the product's filter. The
+    # winner's field is set, so an annotation cannot restore the rest: the
+    # remedy is to change the overlay's definition or choose another source.
+    product = _layer(
+        "product",
+        _tenant_edge("b.active AND b.tenant_id = 7", "many_to_one"),
+    )
+    use = {"from": "s.a.id", "to": "s.b.id", "use": "agent"}
+    overlay = _ov({"relationships": [use]}, **_tenant_edge("b.active", "one_to_one"))
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        s = LayeredSource([product, overlay])
+    [r] = s.get_relationships()
+    assert r.required_filter == "b.active"
+    [record] = caplog.records
+    msg = record.getMessage()
+    for part in (
+        "relationship 's.a.id -> s.b.id'",
+        "'required_filter'",
+        "source 'product'",
+        "use: 'agent'",
+        "differs",
+        "cannot restore it",
+        "change 'required_filter' in source 'agent'",
+    ):
+        assert part in msg, (part, msg)
+    assert "annotate 'required_filter'" not in msg
+
+
+_PROP_2 = {**_PROP, "name": "ignores_refunds", "description": "Refunds never count."}
+
+
+def test_use_keeping_only_some_of_a_losers_sensitivity_warns(caplog):
+    a = _layer("A", {"metrics": [_metric("m", "SUM(x)", sensitivity=[_PROP, _PROP_2])]})
+    b = _layer("B", {"metrics": [_metric("m", "SUM(y)", sensitivity=[_PROP])]})
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        s = LayeredSource([a, b, _ov({"metrics": {"m": {"use": "B"}}})])
+    m = s.get_metric("m")
+    assert m is not None and [p.name for p in m.sensitivity] == [_PROP["name"]]
+    [record] = caplog.records
+    msg = record.getMessage()
+    for part in (
+        "metric 'm'",
+        "'sensitivity'",
+        "source 'A'",
+        "use: 'B'",
+        "cannot restore it",
+        "choose another source",
+    ):
+        assert part in msg, (part, msg)
+    assert "annotate 'sensitivity'" not in msg
+
+
+def test_winning_sensitivity_containing_every_loser_entry_does_not_warn(caplog):
+    a = _layer("A", {"metrics": [_metric("m", "SUM(x)", sensitivity=[_PROP])]})
+    b = _layer("B", {"metrics": [_metric("m", "SUM(y)", sensitivity=[_PROP_2, _PROP])]})
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        LayeredSource([a, b, _ov({"metrics": {"m": {"use": "B"}}})])
+    assert caplog.records == []
+
+
+def test_use_whose_winner_has_the_losers_value_does_not_warn(caplog):
+    # The edges conflict on `type` only: the filter survives the `use` intact.
+    product = _layer("product", _tenant_edge("b.active", "many_to_one"))
+    use = {"from": "s.a.id", "to": "s.b.id", "use": "agent"}
+    overlay = _ov({"relationships": [use]}, **_tenant_edge("b.active", "one_to_one"))
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        LayeredSource([product, overlay])
     assert caplog.records == []
 
 

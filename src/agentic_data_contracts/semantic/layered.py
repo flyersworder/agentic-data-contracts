@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, fields, replace
 from typing import Any
 
 from agentic_data_contracts.adapters.base import Column, TableSchema
@@ -101,9 +101,10 @@ _METRIC_RESERVED = ("notes", "use")
 _RELATIONSHIP_RESERVED = ("from", "to", "notes", "use")
 _IMPACT_ANNOTATION_KEYS = ("from", "to", "use")
 
-#: Compared fields a losing candidate may set while the chosen one leaves them
-#: unset. A `use` takes the winner's whole definition, so such a value would be
-#: dropped; `LayeredSource` warns, since the overlay can annotate it back.
+#: Compared fields whose value a losing candidate may set and a `use` would
+#: discard, since it takes the winner's whole definition. `LayeredSource` warns
+#: when the merged value lacks the loser's: if the winner left the field unset
+#: the overlay can annotate it back; if not, only a different choice keeps it.
 _DROP_WARNED_BY_KIND: dict[str, tuple[str, ...]] = {
     "metric": ("sensitivity", "decompositions", "drill_by"),
     "relationship": ("required_filter", "preferred"),
@@ -121,7 +122,9 @@ _COMPARED_BY_KIND: dict[str, tuple[str, ...]] = {
 class Layer:
     name: str
     source: SemanticSource
-    annotations: Mapping[str, Any] = field(default_factory=dict)
+    # None: the source has no `annotations` block. A mapping, even empty, is
+    # one, which is an error on the first layer.
+    annotations: Mapping[str, Any] | None = None
     overlay: bool = False  # loaded in layered mode; its references are checked
 
 
@@ -231,46 +234,93 @@ def _pick[T](candidates: list[tuple[str, T]], use: _Use | None) -> tuple[str, T]
 
 @dataclass(frozen=True)
 class _Dropped:
-    """A compared field a `use` discarded: losers set it, the winner did not."""
+    """A guarded field whose losing candidates set a value a `use` may discard.
+
+    Whether it was discarded is decided against the merged value once the
+    annotations have applied (`lost`), since an annotation can restore it.
+    """
 
     kind: str
     key: str
     field_name: str
-    losers: list[str]
+    losers: tuple[tuple[str, Any], ...]  # (source, its non-default value)
     use: _Use
+    winner_set: bool  # the chosen definition set the field itself
 
-    def message(self) -> str:
-        noun = "source" if len(self.losers) == 1 else "sources"
-        losers = ", ".join(repr(n) for n in self.losers)
-        return (
-            f"{self.kind} {self.key!r}: `use: {self.use.chosen!r}` in source"
-            f" {self.use.source!r} takes the definition from source"
-            f" {self.use.chosen!r}, which leaves {self.field_name!r} unset, so"
-            f" the value set by {noun} {losers} is dropped. To keep it,"
-            f" annotate {self.field_name!r} on this {self.kind} under"
-            f" `annotations` in source {self.use.source!r}, beside the `use`:"
-            " an annotation fills a field the chosen definition left unset."
+    def lost(self, final: Any) -> list[str]:
+        """The losing sources whose value *final*, the merged value, lacks."""
+        return list(
+            dict.fromkeys(
+                name
+                for name, value in self.losers
+                if not _keeps(self.field_name, final, value)
+            )
         )
+
+    def message(self, losers: Sequence[str]) -> str:
+        noun = "source" if len(losers) == 1 else "sources"
+        names = ", ".join(repr(n) for n in losers)
+        chosen, resolver = self.use.chosen, self.use.source
+        head = (
+            f"{self.kind} {self.key!r}: `use: {chosen!r}` in source"
+            f" {resolver!r} takes the definition from source {chosen!r}"
+        )
+        if not self.winner_set:
+            return (
+                f"{head}, which leaves {self.field_name!r} unset, so the value"
+                f" set by {noun} {names} is dropped. To keep it, annotate"
+                f" {self.field_name!r} on this {self.kind} under `annotations`"
+                f" in source {resolver!r}, beside the `use`: an annotation fills"
+                " a field the chosen definition left unset."
+            )
+        # An annotation fills only an unset field, so it cannot help here.
+        if chosen == resolver:
+            remedy = (
+                f"change {self.field_name!r} in source {chosen!r}, the chosen"
+                " definition, to carry it, or choose another source"
+            )
+        else:
+            remedy = (
+                "choose another source, or add this"
+                f" {self.kind} to source {resolver!r} with the value you want"
+                f" and choose it with `use: {resolver!r}`"
+            )
+        return (
+            f"{head}, whose {self.field_name!r} differs from the value set by"
+            f" {noun} {names}, so that value is dropped. An annotation cannot"
+            " restore it: it fills only a field the chosen definition left"
+            f" unset. To keep it, {remedy}."
+        )
+
+
+def _keeps(field_name: str, final: Any, value: Any) -> bool:
+    """Whether the merged *final* value carries a loser's *value*.
+
+    A sensitivity list carries it when it holds every one of its entries;
+    any other field only when equal.
+    """
+    if field_name == "sensitivity":
+        return all(entry in (final or []) for entry in value)
+    return final == value
 
 
 def _dropped[T](
     kind: str, key: str, candidates: list[tuple[str, T]], use: _Use | None
 ) -> list[_Dropped]:
-    """The values *use* discards from its losers; none without a `use`."""
+    """Guarded fields whose losers set a value; none without a `use`."""
     if use is None:
         return []
     _, winner = _pick(candidates, use)
     dropped = []
     for f in _DROP_WARNED_BY_KIND.get(kind, ()):
-        if not _is_default(getattr(winner, f)):
-            continue
-        losers = [
-            name
+        losers = tuple(
+            (name, getattr(item, f))
             for name, item in candidates
             if name != use.chosen and not _is_default(getattr(item, f))
-        ]
+        )
         if losers:
-            dropped.append(_Dropped(kind, key, f, list(dict.fromkeys(losers)), use))
+            winner_set = not _is_default(getattr(winner, f))
+            dropped.append(_Dropped(kind, key, f, losers, use, winner_set))
     return dropped
 
 
@@ -479,7 +529,7 @@ class _Annotations:
 def _read_annotations(layer: Layer) -> _Annotations:
     # `YamlSource` only checked the section names; their contents are checked
     # here, where the layer's name is known and can go in the message.
-    ann = layer.annotations
+    ann = layer.annotations or {}
     where = f"source {layer.name!r}: annotations"
     metrics = ann.get("metrics")
     if metrics is None:
@@ -602,7 +652,7 @@ def _check_layers(layers: Sequence[Layer]) -> None:
         if layer.name in seen:
             raise ValueError(f"source name {layer.name!r} is used more than once")
         seen.add(layer.name)
-    if layers[0].annotations:
+    if layers[0].annotations is not None:
         raise ValueError(
             f"source {layers[0].name!r} carries annotations but is the first"
             " source: there is nothing earlier to annotate"
@@ -686,8 +736,8 @@ class LayeredSource:
         # (kind, key) -> the source whose definition won, for the reference
         # checks: provenance alone omits an entity whose fields are all default.
         winners: dict[tuple[str, str], str] = {}
-        # Values a `use` discarded, each with a reader of the merged field:
-        # warned about once the annotations, which can restore them, apply.
+        # Values a `use` may discard, each with a reader of the merged field:
+        # checked once the annotations, which can restore them, apply.
         dropped: list[tuple[_Dropped, Callable[[], Any]]] = []
 
         self._metrics: dict[str, MetricDefinition] = {}
@@ -739,8 +789,9 @@ class LayeredSource:
         for index, layer in enumerate(self._layers):
             self._apply_annotations(index, layer.name, annotations[index])
         for drop, current in dropped:
-            if _is_default(current()):
-                logger.warning("%s", drop.message())
+            lost = drop.lost(current())
+            if lost:
+                logger.warning("%s", drop.message(lost))
         # Built after the annotations, which can fill an edge's fields.
         self._rel_index = build_relationship_index(list(self._relationships.values()))
 

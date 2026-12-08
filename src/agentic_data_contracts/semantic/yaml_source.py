@@ -466,14 +466,27 @@ class YamlSource:
                 f" {type(raw).__name__}. Expected top-level keys among"
                 f" {sorted(SEMANTIC_KEYS)}."
             )
-        self._layer_annotations: dict[str, Any] = {}
+        self._layer_annotations: dict[str, Any] | None = None
         if layered:
+            # A layered snapshot is frozen into one source whose extras keys
+            # become `expected_extras` and `inline` keys, both text-only, so a
+            # non-text key would load here and fail only at freezing.
+            for key in raw:
+                if not isinstance(key, str):
+                    raise ValueError(
+                        f"top-level key {key!r} is not text (YAML reads it as"
+                        f" {type(key).__name__}), and freezing a layered source"
+                        f" needs text keys; quote it, as '{key}':"
+                    )
             # `annotations` is this layer's vocabulary, not an extra: take it out
-            # before the extras split so `expected_extras` never sees it.
+            # before the extras split so `expected_extras` never sees it. Its
+            # presence is kept, even when empty: on the first source it is an
+            # error.
             raw = dict(raw)
-            self._layer_annotations = _read_layer_annotations(
-                raw.pop("annotations", None)
-            )
+            if "annotations" in raw:
+                self._layer_annotations = _read_layer_annotations(
+                    raw.pop("annotations")
+                )
         extras = {k: v for k, v in raw.items() if k not in SEMANTIC_KEYS}
         _apply_extras_policy(extras, expected_extras)
         _check_nested_keys(raw, expected_extras)
@@ -553,8 +566,14 @@ class YamlSource:
         validate_sensitivity(self._metrics)
 
     @property
-    def layer_annotations(self) -> dict[str, Any]:
-        """The ``annotations`` block read in layered mode; ``{}`` otherwise."""
+    def layer_annotations(self) -> dict[str, Any] | None:
+        """The ``annotations`` block read in layered mode, ``{}`` when empty.
+
+        ``None`` when the document has no ``annotations`` key, or was not
+        loaded in layered mode.
+        """
+        if self._layer_annotations is None:
+            return None
         return dict(self._layer_annotations)
 
     def get_metrics(self) -> list[MetricDefinition]:

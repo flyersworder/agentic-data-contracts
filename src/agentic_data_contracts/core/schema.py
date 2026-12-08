@@ -231,8 +231,21 @@ class SemanticConfig(BaseModel):
             raise ValueError("semantic `sources` is empty — list at least one source")
         seen: set[str] = set()
         for i, entry in enumerate(self.sources):
-            if not entry.name:
+            if entry.name is None:
                 raise ValueError(f"semantic.sources[{i}] needs a `name`")
+            # A `use` value is stripped before it is matched, so a padded name
+            # could never be chosen, and a blank one names nothing.
+            if not entry.name.strip():
+                raise ValueError(
+                    f"semantic.sources[{i}] name is blank; rename it, since a"
+                    " `use` chooses a source by its name"
+                )
+            if entry.name != entry.name.strip():
+                raise ValueError(
+                    f"semantic.sources[{i}] name {entry.name!r} has leading or"
+                    " trailing whitespace, which a `use` cannot match; rename"
+                    f" it to {entry.name.strip()!r}"
+                )
             if entry.name in seen:
                 raise ValueError(
                     f"semantic.sources has a duplicate source name '{entry.name}'"

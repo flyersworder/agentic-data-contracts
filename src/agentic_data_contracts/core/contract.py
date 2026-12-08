@@ -242,7 +242,7 @@ class DataContract:
                 Layer(
                     name=entry.name,
                     source=source,
-                    annotations=source.layer_annotations if is_yaml else {},
+                    annotations=source.layer_annotations if is_yaml else None,
                     overlay=is_yaml,
                 )
             )

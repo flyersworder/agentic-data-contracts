@@ -37,6 +37,29 @@ def test_duplicate_source_names_rejected():
         SemanticConfig.model_validate({"sources": [_entry("a"), _entry("a", "q.yml")]})
 
 
+@pytest.mark.parametrize("name", [" product ", "product ", "\tproduct"])
+def test_sources_entry_name_with_surrounding_whitespace_rejected(name):
+    # `use` values are stripped, so a padded name could never be chosen.
+    with pytest.raises(
+        ValidationError,
+        match=r"sources\[1\] name .*leading or trailing whitespace.*rename",
+    ):
+        SemanticConfig.model_validate({"sources": [_entry("a"), _entry(name)]})
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_sources_entry_with_a_blank_name_rejected(name):
+    with pytest.raises(ValidationError, match=r"sources\[1\] name is blank.*rename"):
+        SemanticConfig.model_validate({"sources": [_entry("a"), _entry(name)]})
+
+
+def test_single_source_padded_name_is_ignored():
+    cfg = SemanticConfig.model_validate(
+        {"source": {"type": "yaml", "path": "p", "name": " x "}}
+    )
+    assert cfg.source is not None
+
+
 def test_single_source_name_is_ignored():
     cfg = SemanticConfig.model_validate(
         {"source": {"type": "yaml", "path": "p", "name": "x"}}

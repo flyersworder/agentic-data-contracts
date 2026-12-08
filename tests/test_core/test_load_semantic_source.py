@@ -660,6 +660,63 @@ def test_merge_errors_are_not_wrapped_again(tmp_path: Path) -> None:
         dc.load_semantic_source()
 
 
+@pytest.mark.parametrize(
+    "first",
+    [
+        pytest.param(
+            "    - {name: base, type: yaml, inline: {annotations: {}}}\n", id="inline"
+        ),
+        pytest.param("    - {name: base, type: yaml, path: base.yml}\n", id="file"),
+    ],
+)
+def test_empty_annotations_on_the_first_entry_rejected(
+    tmp_path: Path, first: str
+) -> None:
+    """Present is enough: an empty block still annotates nothing earlier."""
+    (tmp_path / "base.yml").write_text("annotations: {}\nmetrics: []\n")
+    dc = _sources_contract(
+        tmp_path, first + "    - {name: agent, type: yaml, inline: {metrics: []}}\n"
+    )
+    with pytest.raises(
+        ValueError, match="^source 'base' carries annotations but is the first"
+    ):
+        dc.load_semantic_source()
+
+
+def test_non_text_top_level_key_in_an_entry_fails_at_load(tmp_path: Path) -> None:
+    """An unquoted `2024:` is an int key, which freezing cannot write."""
+    (tmp_path / "overlay.yml").write_text("metrics: []\n2024: custom\n")
+    dc = _sources_contract(
+        tmp_path,
+        "    - name: base\n"
+        "      type: yaml\n"
+        "      expected_extras: []\n"
+        "      inline: {metrics: [{name: m, sql_expression: SUM(x)}]}\n"
+        "    - {name: agent, type: yaml, path: overlay.yml}\n",
+    )
+    with pytest.raises(
+        ValueError, match=r"^semantic.sources entry 'agent': .*2024.*quote it"
+    ):
+        dc.load_semantic_source()
+
+
+def test_non_text_top_level_key_in_a_single_source_still_warns_and_freezes(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The single-source path is left as it was: carried with a warning."""
+    (tmp_path / "semantic.yml").write_text("metrics: []\n2024: custom\n")
+    (tmp_path / "contract.yml").write_text(
+        "name: single\nsemantic:\n  source:\n    type: yaml\n    path: semantic.yml\n"
+    )
+    dc = DataContract.from_yaml(tmp_path / "contract.yml")
+    with caplog.at_level(logging.WARNING):
+        src = dc.load_semantic_source()
+    assert src is not None and "2024" in caplog.text
+    dc.freeze_semantic_source()
+    assert dc.schema.semantic.source is not None
+    assert dc.schema.semantic.source.inline is not None
+
+
 def test_entry_warnings_name_the_entry(
     fixtures_dir: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

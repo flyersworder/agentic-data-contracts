@@ -390,7 +390,8 @@ explicit choice the agent team made.
 
 The frozen contract is then indistinguishable from a frozen single-source
 contract. It rehydrates as one `YamlSource`, and its digest covers the
-merged semantics, so a product version bump changes the digest.
+merged semantics, so a product version bump changes the digest when it
+changes the merged snapshot (entry paths are dropped at freezing).
 
 `expected_extras` on the frozen `source`:
 - **If any entry declared `expected_extras`:** it is the sorted list of

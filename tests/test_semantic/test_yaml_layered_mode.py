@@ -25,7 +25,7 @@ def test_single_source_still_treats_annotations_as_an_extra():
     assert YamlSource.from_raw({"annotations": ANN}).get_extras() == {
         "annotations": ANN
     }
-    assert YamlSource.from_raw({"annotations": ANN}).layer_annotations == {}
+    assert YamlSource.from_raw({"annotations": ANN}).layer_annotations is None
 
 
 def test_layered_mode_defers_decomposition_operand_resolution():

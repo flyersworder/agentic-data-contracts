@@ -3104,7 +3104,10 @@ the cap of 40. Neither is largely the cap: the lead is +23.5 at 40 calls and
 +23.2 and +21.9 for the lead and +42.7 for the second note (descriptive).
 
 No arm at 80 calls had more than 10% of its rule-matching runs ended by a
-limit or a failure, so the higher cap is read as no budget. On the hard
+limit or a failure, so the higher cap is read as no budget: 7.2%
+(`manual_prompt`), 8.5% (`manual_resolved`), 1.7% (`manual_summed`) and
+1.0% (`contract`), against 29.6%, 29.1%, 4.5% and 2.8% at 40 calls
+(`chain.endings` over the rule-matching tasks, replaced rows dropped). On the hard
 tasks, 80 calls cut forced answers from 17.6% to 3.6% of `manual_prompt`
 runs and from 17.2% to 4.3% of `manual_resolved` runs. Accuracy barely
 moved.
@@ -5710,6 +5713,15 @@ has 45 of its 9,624 unstated runs and none of its 18,045 stated ones;
 7,218 of the stated are pasted-YAML runs over the plain tools, and 0 of
 7,218 against 45 of 9,624 gives p = 1.2e-11 (Fisher exact, exploratory).
 The other six models have 0 to 3 events each.
+
+**Update (2026-12-08), with experiment 8.** With the chain sweep's rows the
+script prints 0 corrupted copies of 63,425 stated runs against 98 of 43,267
+unstated ones. Qwen has 92 of its 16,872 unstated runs and none of its
+20,461 stated ones; the pasted-YAML count is unchanged, and 0 of 7,218
+against 92 of 16,872 gives p = 1.1e-14 (Fisher exact, exploratory). Of the
+47 new events, 26 are in the arms at 80 tool calls (`manual_prompt_cap80`
+14, `manual_resolved_cap80` 12). The other six models still have 0 to 3
+events each.
 
 
 ### Operating numbers, the k=3 runs

@@ -7,14 +7,14 @@ the compiled ceiling and its buckets, the clause analysis of the submitted
 SQL, efficiency, and governance. The natural account of \emph{why} the
 contract beats the manual, that the rule is one lookup away rather than
 buried in a long prompt, does not survive Sections~\ref{sec:knowledge}
-and~\ref{sec:delivery}: on the models tested there, most of that lead was
-two facts the manual does not state. Where the text below reads the clause analysis as evidence of
+and~\ref{sec:delivery}: on the models tested there, two notes stating facts
+the manual omits sufficed to close most of that lead. Where the text below reads the clause analysis as evidence of
 placement, read it as evidence that the contract arm's SQL carries facts
-the manual arm was never given. The scaffolding step reported here at
-$+14$ to $+15$ points on the two frontier models is not reproduced by the
-repeated \mSol{} panel (Section~\ref{sec:decomposition}).
+the manual arm was never given. The step from schema to hollow contract reported here at
+$+14$ to $+15$ points on the two frontier models is not reproduced on any
+of the three repeated models (Section~\ref{sec:decomposition}).
 
-\subsection{Accuracy, the decomposition and the ceiling}
+\subsection{Accuracy, the two steps and the ceiling}
 \label{app:results-k1}
 
 \subsubsection{Accuracy and cost on four models}
@@ -78,7 +78,7 @@ order, so the two content-free arms are adjacent.}
 \end{tabular}
 \caption{Every pairwise paired McNemar over all tasks: $p$-value, then
 discordant pairs won by the left arm / by the right arm. The last row is the
-scaffolding step of the decomposition, on which the flash and frontier
+step from \armS{} to \armH{}, on which the flash and frontier
 models split two and two. \mSON{}'s fourth row is its own result: the pasted
 manual is not distinguishable from a bare schema.}
 \label{tab:mcnemar}
@@ -127,13 +127,13 @@ clause analysis of Section~\ref{sec:clauses} does not separate the two:
 \mSON{}'s \armM{} writes the fee clauses more often than \armS{} does and
 still scores no better.
 
-\subsubsection{Content dominates scaffolding}
+\subsubsection{The knowledge step is the larger one on all four}
 \label{app:decomposition-k1}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig-ladder.pdf}
-\caption{The two steps of the decomposition on hard tasks, four models in
+\caption{The two steps of the ablation on hard tasks, four models in
 order of bare-schema capability. Adding the nine governed tools, the
 retrieval instruction, the table allow-list and the operation rules with
 the prose emptied (\armS{} to \armH{}) moves accuracy by $+5.4$, $+0.0$,
@@ -143,33 +143,34 @@ it by a further $+35.8$, $+34.0$, $+30.4$ and $+26.2$. Bars are Wilson
 \label{fig:ladder-single}
 \end{figure}
 
-On hard tasks the gain splits into a scaffolding step, \armS{} to \armH{},
-and a content step, \armH{} to \armC{}: 13.9 to 19.3 to 55.1 on \mGLM{},
+On hard tasks the gain splits into the \emph{hollow step}, \armS{} to \armH{},
+and the knowledge step, \armH{} to \armC{}: 13.9 to 19.3 to 55.1 on \mGLM{},
 22.6 to 22.6 to 56.6 on \mDS{}, 22.9 to 38.0 to 68.4 on \mSON{}, and 37.0 to
 51.2 to 77.4 on \mGPT{} (Figure~\ref{fig:ladder-single}; the same rows in
 Table~\ref{tab:headline}, and the last row of Table~\ref{tab:mcnemar}).
 
-The content step is the larger of the two on every model. The scaffolding
+The knowledge step is the larger of the two on every model. The hollow
 step depends on the model: $+5.4$ on \mGLM{} ($p{=}0.058$ over all tasks,
 20/35; on the hard slice alone $p{=}0.015$), $+0.0$ on \mDS{} ($p{=}0.61$,
 19/15), $+15.1$ on \mSON{} ($p{=}9{\times}10^{-9}$, 14/64) and $+14.2$ on
 \mGPT{} ($p{=}4{\times}10^{-7}$, 20/67). Three of the four models favour the
-scaffolding and one is flat, and the two that favour it most are from
+hollow contract over the schema and one is flat, and the two that favour it most are from
 different model families.
 
 The claim the hollow arm was built to test survives. The sceptical reading, that
 the contract helps through a narrowed table surface, an imposed procedure,
 or simply by making the agent slow down, predicts that \armH{} captures most
-of the gain. It does not, on any model: the content step is $6.6{\times}$
-the scaffolding step on \mGLM{}, the whole of the effect on \mDS{},
-$2.0{\times}$ on \mSON{} and $1.8{\times}$ on \mGPT{}. \textbf{Scaffolding is a real
-but secondary effect that the content dominates everywhere.} On the two
+of the gain. It does not, on any model: the knowledge step is $6.6{\times}$
+the hollow step on \mGLM{}, the whole of the effect on \mDS{},
+$2.0{\times}$ on \mSON{} and $1.8{\times}$ on \mGPT{}. \textbf{On these four runs the hollow step is real
+but secondary to the knowledge step.} On the two
 flash models alone this step would have read as a null;
-Section~\ref{sec:power} says why that would have been weak evidence.
+Section~\ref{sec:power} gives the run-to-run variance that makes a null
+on single runs weak evidence.
 EvoOntology credits 57\% of its evolution gain to tool edits and 34\% to
 content edits~\cite{evoontology}, but its tool edits change how content
-already in place reaches the agent; our scaffolding step is the tools with
-the content removed.
+already in place reaches the agent; our hollow step is the emptied
+contract, which keeps the tools, the metric names and a rule.
 
 \paragraph{Empty tools are not free.} \armH{} is the most expensive arm on
 both frontier models (\$46.08 on \mSON{}, \$22.09 on \mGPT{}), makes the
@@ -180,7 +181,7 @@ and \mSON{}, and forces answers on three models where \armC{} forces none
 On \mSON{} it makes that call 392 times, plus 1{,}620 calls to
 \texttt{lookup\_metric} with every metric emptied; on \mGPT{}, on 401 of
 401 tasks. The
-models that gain most from the scaffolding are also the ones that exercise
+models that gain most from the hollow contract are also the ones that exercise
 the lookup tools hardest.
 
 \subsubsection{The compiled ceiling and the derivation gap}
@@ -274,14 +275,14 @@ finding is the contrast with \emph{derived}, whose shortfall we call the
 \emph{composition gap}: between \mGLM{} and \mGPT{}, the same capability increment closes 87\% of the
 macro-bucket gap and 19\% of the derived-bucket one, and \mSON{}'s
 \emph{macro} score falls between the flash models and \mGPT{} while its
-\emph{derived} score exceeds all three. We recorded the direction of this
-result publicly before \mGPT{} ran, predicting a \emph{macro} score ``well
+\emph{derived} score exceeds all three. We recorded a forecast of the direction of this
+result publicly before \mGPT{} ran (it is not one of the 98 predictions), expecting a \emph{macro} score ``well
 above 62.7\%, moving toward 100\%'' if capability governed it and ``near
 61--63\%'' if the harness did; the observed value is 94.9\%. \mSON{}, run
-last and outside the prediction, lands at 73.9\%: the direction replicated,
+last and outside the forecast, lands at 73.9\%: the direction replicated,
 the size did not.
 
-This bears on the economics of Section~\ref{sec:intro}. The derivation gap
+This bears on what each kind of layer costs to write. The derivation gap
 is exactly what separates a declarative contract, which requires the agent
 to derive the query, from pre-computed macros, which do not. A gap fixed
 near 38 points would be a standing structural cost of the declarative
@@ -358,8 +359,8 @@ it~\cite{tool-documentation}, and material buried mid-prompt is retrieved
 less well~\cite{lost-in-the-middle}. EvoOntology reports such a contrast on
 another benchmark~\cite{evoontology}. It is not the account of the
 contract's lead as a whole. On the models tested in
-Sections~\ref{sec:knowledge} and~\ref{sec:delivery}, most of that lead was
-two facts the manual does not state, and with the facts stated alike,
+Sections~\ref{sec:knowledge} and~\ref{sec:delivery}, two notes stating
+facts the manual omits sufficed to close most of that lead, and with the facts stated alike,
 lookup showed no advantage of 5 points or more over the pasted contract
 (Section~\ref{sec:tools-add}).
 
@@ -619,4 +620,4 @@ emitted nothing. And two corruptions are an anecdote, not a rate: the
 defensible number is the 166 attempts, and the defensible claim is that on
 models which reach for the mutating idiom, the arms whose prompt stated the
 rules did not try. Those arms also held the contract's knowledge, so this is
-an association, not enforcement (Section~\ref{sec:governance}).
+an association, not enforcement (\appref{app:writes}).

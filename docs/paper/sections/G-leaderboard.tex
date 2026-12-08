@@ -1,8 +1,9 @@
 \section{Reading a Leaderboard Number}
 \label{app:leaderboard}
 
-Section~\ref{sec:prior} noted that a tuned layer is coupled to what it was
-tuned on: the serving model, and the benchmark it was refined against.
+Section~\ref{sec:prior} noted that the system atop the leaderboard checks
+its functions against the benchmark's golds and that a tuned layer
+transfers poorly.
 The two systems atop DABStep's validated leaderboard make the point
 concrete. The first reports 89.95\% hard with a lightweight inference
 model driving a helper library distilled offline by a heavyweight one, built
@@ -35,14 +36,13 @@ official grading and to audit our own golds (\appref{app:golds}), not
 to place.
 
 The comparable artifacts are unpublished: MotherDuck's and NVIDIA's are
-fused to the test set and coupled to the model they were tuned against, and
+tuned against the benchmark's labelled tasks and the model they were built for, and
 OceanBase's is described only in a post we could not retrieve. Ours is in
 the repository with a digest because a contract written from a vendor
-manual has neither coupling. In
-that sense a data contract is a different object from a semantic layer,
-and the accuracy gap is what the difference costs.
+manual and the data, under a rule against consulting the tasks, has
+neither coupling.
 
 Two claims that might look distinctive here belong to others. Paired testing
 across several models is not distinctive~\cite{semantic-paired,dbt-benchmark},
 and paired McNemar is standard practice for comparing learners on one
-run~\cite{dietterich}. The contribution is the decomposition.
+run~\cite{dietterich}. What is distinctive here is the worked case and its controls.

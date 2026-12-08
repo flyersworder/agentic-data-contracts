@@ -1,7 +1,7 @@
 \section{Delivery in More Detail}
 \label{app:delivery}
 
-Table~\ref{tab:contrasts} gives the route contrasts with the original and the reworded contract. Table~\ref{tab:contrasts-all} adds the contrasts of two further experiments: one that states both facts as notes in the manual and beside the pasted YAML (5c), and one that adds the notes to both routes of the original contract (5d). Arm names follow Table~\ref{tab:arms}: \armTp{} and \armCp{} are the reworded contract pasted and looked up.
+Table~\ref{tab:contrasts} gives the route contrasts with the original and the reworded contract. Table~\ref{tab:contrasts-all} adds the contrasts of two further experiments: one that states both facts as notes in the manual and beside the pasted YAML (5c), and one that adds the notes to both routes of the original contract (5d). Arm names follow Table~\ref{tab:arms}: \armTp{} and \armCp{} are the reworded contract pasted and looked up. The chain sweep's route contrasts, \mSol{}'s among them, are in Table~\ref{tab:contrasts} only.
 
 \begin{table}[t]
 \centering
@@ -11,7 +11,7 @@ Table~\ref{tab:contrasts} gives the route contrasts with the original and the re
 \def\fitcol#1{\resizebox{\columnwidth}{!}{#1}}
 \fitcol{\begin{tabular}{@{}llrrl@{}}
 \toprule
-\tabhead{Contrast, $A-B$} & \tabhead{Run} & luna & Qwen & \tabhead{Pre-registered} \\
+\tabhead{Contrast, $A-B$} & \tabhead{Run} & luna & Qwen & \tabhead{Predicted} \\
 \midrule
 \multicolumn{5}{@{}l}{\emph{Form: YAML against the noted manual}} \\
 \armTp{} $-$ \armMws{} & 5e & $+6.5$ & $+4.9$ & exploratory \\
@@ -33,7 +33,7 @@ Table~\ref{tab:contrasts} gives the route contrasts with the original and the re
 points, $k{=}3$, end-to-end (on \mLuna{} identical to official) unless
 marked; each between arms run together. Run: the experiment ID of Table~\ref{tab:experiments}. +notes: the two facts as notes in the prompt.
 -edit: the contract edited to state them where each is used, in the
-notes' words, and in no prompt. Pre-registered: the prediction on that
+notes' words, and in no prompt. Predicted: the prediction on that
 contrast and its type, luna's (\mLuna{}) first, Qwen's (\mQwen{}) second, after a semicolon where their types differ (\appref{app:predictions}): a tie fails when the arms
 differ; a bound holds when the 90\% interval excludes a lookup lead of 5 points; $>$0 predicts
 $A$ ahead. The pasted contract's gain from rewording is in
@@ -50,12 +50,12 @@ With each fact stated once, in the same words, \armTp{} leads \armMws{} on
 the rule-matching tasks by 6.5 points on \mLuna{} (90\% interval [$+2.0$,
 $+11.5$], shape $p{=}0.014$; $+4.4$ if the answer must equal the gold
 string exactly, without the scorer's tolerance, $p{=}0.012$) and 4.9 on \mQwen{} ([$+0.9$, $+8.4$], $p{=}0.059$;
-$+2.2$ on exact match of its final paragraph). It was not pre-registered: a hypothesis supported on
+$+2.2$ on exact match of its final paragraph). It was not fixed in advance: a hypothesis supported on
 \mLuna{} and not significant over shapes on \mQwen{}, and what it favours
 is a package of format and SQL definitions, not format alone. An earlier
-run (5c) put \armTws{} ahead by 3.7 and 5.5 points against pre-registered ties,
+run (5c) put \armTws{} ahead by 3.7 and 5.5 points against predicted ties,
 but stated each fact twice, in the contract and in a note.
 
-\paragraph{Notes in both routes.} When both arms carried the facts as notes (5d), the paste was ahead in estimate on both models. On \mQwen{} the pre-registered tie P55 failed: $-2.2$ points is inside 5, but the task-level sign test gave $p{=}0.071$, below the tie's 0.10 (over shapes $p{=}0.46$). On \mLuna{} the difference is $-1.8$ and its tie P54 holds.
+\paragraph{Notes in both routes.} When both arms carried the facts as notes (5d), the paste was ahead in estimate on both models. On \mQwen{} the predicted tie P55 failed: $-2.2$ points is inside 5, but the task-level sign test gave $p{=}0.071$, below the tie's 0.10 (over shapes $p{=}0.46$). On \mLuna{} the difference is $-1.8$ and its tie P54 holds.
 
 \paragraph{Answer format and the official view.} Of \mQwen{}'s answers that are right end-to-end with the notes (5d), the looked-up arm gives the value alone, as the prompt asks, in 67\%, and the paste in 59\%. The official scorer, which reads the whole message, therefore puts the looked-up arm ahead in point estimate: $+5.4$ with the notes (5d; over shapes [$-7.1$, $+18.1$]) and $+7.5$ with the reworded contract (5e; shape $p{=}0.19$). That is largely answer format, not a more often correct value (exploratory).

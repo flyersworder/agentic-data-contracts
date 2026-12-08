@@ -13,16 +13,14 @@ fee-matching rule, in which a null or empty-list field of a rule means
 \emph{applies to every value}, and an agent that reads only the schema
 returns a clean,
 wrong number. Its reference answers (\emph{golds}) are withheld and grading
-is centralised, which
-raises the cost of the adaptive overfitting a public test set
-invites~\cite{ladder,leaderboard-illusion}. Its question space is small:
+is centralised~\cite{ladder,leaderboard-illusion}. Its question space is small:
 by our grouping of its templates, 450 test tasks instantiate 113 question
 templates (\emph{shapes}, Section~\ref{sec:benchmarks}), 12 of which cover
 half
-the benchmark, and 294 of the 332 hard tasks we use concern fees. The
+the benchmark, and 294 of the 332 hard tasks we use name fees in the question. The
 benchmark's
-paper reports its strongest agent at 14.55\% on the hard split; credible
-named leaderboard entries since cluster around 20 to
+paper reports its strongest agent at 14.55\% on the hard split; later
+leaderboard entries we find credible cluster around 20 to
 26\%~\cite{dabstep-leaderboard}.
 
 LiveSQLBench~\cite{livesqlbench} supplies, for each of its 22 databases, a
@@ -34,29 +32,28 @@ LiveSQLBench by masking knowledge on purpose~\cite{bird-interact}; we ask
 how much the released KB leaves open with nothing masked. Enterprise
 benchmarks whose schemas exceed a context window~\cite{spider2,beaver} are
 outside our scope; of DataAgentBench, whose datasets span database
-systems~\cite{dab-berkeley}, we load nine into DuckDB for one pre-registered
+systems~\cite{dab-berkeley}, we load nine into DuckDB for one
 experiment (Section~\ref{sec:threats}, footnote).
 
 \subsection{Three kinds of layer}
 \label{sec:layers}
 
-Three families of approach go under the name, and we use \emph{layer} for
-all three. \emph{Semantic layers}
+Three families of approach are called layers, and we use \emph{layer} for all three. \emph{Semantic layers}
 (MetricFlow~\cite{metricflow}, Cube~\cite{cube},
-LookML~\cite{lookml}; for agents, Cortex Analyst's semantic
-models~\cite{cortex-analyst} and Genie~\cite{genie}) define metrics as
-executable artifacts, so the agent calls a metric rather than deriving it;
-their database precedents are answering queries using
+LookML~\cite{lookml}; for agents, Cortex Analyst~\cite{cortex-analyst}
+and Genie~\cite{genie}) define metrics as
+executable artifacts that the agent calls\ifextended; their database
+precedents are answering queries using
 views~\cite{halevy-views} and ontology-based data access, which maps a
-domain vocabulary onto a schema~\cite{obda-survey}. \emph{Context layers} store
-natural-language documentation next to the data and retrieve it at query
-time; MotherDuck Guides~\cite{motherduck-guides} is the best-documented
-instance. A \emph{data contract} comes from governance: a declarative
-artifact stating what a dataset contains and what may be done with it,
-with the Open Data Contract Standard~\cite{odcs} the emerging
-specification\ifextended, in a line of dataset documentation from
-datasheets~\cite{datasheets} to Croissant~\cite{croissant}\fi. The artifact
-under test is of the third kind, and closest to a semantic
+domain vocabulary onto a schema~\cite{obda-survey}\else, as in answering
+queries using views~\cite{halevy-views,obda-survey}\fi. \emph{Context layers} store
+documentation next to the data and retrieve it at query
+time, as MotherDuck Guides do~\cite{motherduck-guides}. A \emph{data
+contract} is a declarative
+artifact stating what a dataset contains and what may be done with
+it~\cite{odcs}\ifextended, in a line of dataset documentation from
+datasheets~\cite{datasheets} to Croissant~\cite{croissant}\fi. Ours
+is closest to a semantic
 model with an access policy: its YAML supplies metrics as SQL with their
 descriptions, which the agent reads and composes rather than calls, and
 the rules its tools enforce.
@@ -68,25 +65,22 @@ the rules its tools enforce.
 above~\cite{motherduck-guides}, a second report finds vector-search
 retrieval ``capped out around 88\%'' and
 a hierarchical semantic layer, refined iteratively, reaching
-100\%~\cite{motherduck-semantic}. The system at the top of the validated
+100\%~\cite{motherduck-semantic}. \ifextended The system at the top of the validated
 leaderboard checks its helper functions against the benchmark's
 golds~\cite{nvidia-kgmon}, and others encode the fee procedure as
-versioned code~\cite{oceanbase-datapilot}. \ifextended Pre-built views suit
+versioned code~\cite{oceanbase-datapilot}. Pre-built views suit
 a question
 space enumerable in advance, which is DABStep's construction; we measure
-the layer that must cover the unanticipated question. \fi A layer tuned on
-one dataset also transfers poorly~\cite{evoontology}.
+the layer that must cover the unanticipated question. A layer tuned on one dataset also transfers poorly~\cite{evoontology}. \fi
 
 \textbf{Documentation as knowledge.} BIRD withholds and supplies
 human-written evidence, worth 20 points to GPT-4~\cite{bird}; KaggleDBQA
 finds database documentation doubles parser accuracy~\cite{kaggledbqa};
 an ontology over an enterprise schema moves GPT-4 from 16\% to
-54\%~\cite{sequeda-kg}; a semantic-layer benchmark compares a curated metric
-layer with text-to-SQL~\cite{dbt-benchmark}, and another a schema with and
-without a semantic document~\cite{semantic-paired}. Text-to-SQL pipelines
+54\%~\cite{sequeda-kg}; semantic-layer benchmarks compare a curated metric
+layer or semantic document with text-to-SQL~\cite{dbt-benchmark,semantic-paired}. Text-to-SQL pipelines
 add decomposition, schema linking and self-correction around the
-model~\cite{din-sql,mac-sql,chess,dail-sql}; we hold the agent loop fixed
-and vary what it is told. Evidence can
+model~\cite{din-sql,mac-sql,chess,dail-sql}; we hold the agent loop fixed. Evidence can
 also be generated, by a model trained for it or from the
 data~\cite{knowledge-to-sql,seed}, the precedent for our \ifextended
 compiled and \fi authored contracts. These measure the value of the content.
@@ -103,13 +97,13 @@ robust to the extra material~\cite{chung-long-context}, and schema linking
 stops paying
 once the schema fits~\cite{death-schema-linking}; in general, long context
 matches or beats retrieval in accuracy while retrieval is far
-cheaper~\cite{rag-or-long-context}, retrieval helps long-context models
+cheaper~\cite{rag-or-long-context}\ifextended, retrieval helps long-context models
 too~\cite{retrieval-meets-long-context}, loading
 tool descriptions on demand cuts prompt size~\cite{rag-mcp}, and
 practitioner guidance favours loading context just in time over preloading
-it~\cite{anthropic-context}. Long prompts
-do lose accuracy where the needle shares no words with the question, where
-distractors resemble it, as tasks grow harder~\cite{nolima,context-rot,ruler}, and from length alone~\cite{length-alone-hurts} or position~\cite{lost-in-the-middle}. Sections~\ref{sec:delivery}
+it~\cite{anthropic-context}\fi. Long prompts
+do lose accuracy as tasks grow harder and with length and
+position~\cite{nolima,context-rot,ruler,length-alone-hurts,lost-in-the-middle}. Sections~\ref{sec:delivery}
 and~\ref{sec:scale} measure delivery for definitions an agent writes SQL
 from, the second in the easy regime of that literature, where it finds the
 same pattern: accuracy holds and cost differs. \ifextended Retrieving documentation next to where code is written helps code generation~\cite{docprompting}, and a prompt's representation of the same schema moves text-to-SQL accuracy~\cite{dail-sql}, the form contrast of \appref{app:delivery}. \fi A tool's documentation shapes what an agent does with it~\cite{tool-documentation};

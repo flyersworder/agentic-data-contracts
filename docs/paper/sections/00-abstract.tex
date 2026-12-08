@@ -1,28 +1,18 @@
-Context layers are credited with large accuracy gains for analytics
-agents, but a comparison with and without the layer cannot say where the
-gain comes from. We take one layer's gain apart with a data contract that
-can be emptied, given facts in fixed words, and pasted into the prompt or
-looked up through tools. On DABStep our contract leads
-the benchmark's pasted manual by 20 to 43 hard-task points on three models.
-The tools alone do not reproduce such a lead: on six models the emptied
-contract scores 26 to 50 points below the full one. Stating two facts the
-manual omits closes most of the lead: an empty
-list that means ``all'', which the data shows, and fees that add up when
-several rules match, a convention no data shows. Added as notes, each lifts
-its own part of the hard tasks (an exploratory split), and together they cut
-the lead from 43 points to 5 on one model; on the other two the noted manual
-outscores the contract. The second note, written from failures,
-lifts three models by 20 to 43 points on its part and one by 58 to 68 on 120
-new questions (pre-registered). Wording counts too: the
-contract held both facts, yet the notes appended to its pasted text gained
-19 points on one model. With the facts worded alike, pre-registered bounds
-rule out an end-to-end lookup lead of 5 points on the second note's part, on
-two models; with
-the original wording lookup led by 10 on one. In constructed tests an
-author model with the data recovers most encodings like the first fact, not
-the convention we hid. Two model raters find LiveSQLBench's documentation
-leaves the reference answer open on 132 of 302 tasks. As a
-pasted contract grows, lookup costs less and fits where the paste does not.
-Two controls were not clean: one model abstained
-under the emptied contract, and others ran out of tool calls without the
-contract. The central result concerns one fee procedure in one benchmark.
+Context layers for analytics agents are evaluated by comparing an agent
+with the layer against one without it, and large gains are reported. This confounds what a layer knows with how it delivers it. We evaluate
+one layer, a data contract behind lookup tools, with the knowledge held
+equal: the baseline states the same facts in the same words. In four settings, two benchmarks and two experiments on constructed questions, lookup then shows no detectable end-to-end accuracy lead over pasting the same text. Bounds fixed before the runs rule out a lead of 5 points on DABStep's rule-matching tasks on three models,
+and on LiveSQLBench the contract scores within 4 points of the documentation
+it was compiled from. Lookup buys lower cost and more capacity as the contract grows. Where the knowledge was not equal, the confound was large. On DABStep
+the contract leads the benchmark's manual by 20 to 41 hard-task points on
+three models. The manual omits two facts the contract holds: an empty list
+means ``all'', which the data shows, and the fees of all matching rules add
+up, a convention no data shows. Added to the manual as notes, they close
+90\% of the lead on one model (over half was predicted), and on the other
+two the noted manual scores above the contract (exploratory). A note that
+states nothing new moves the first model by 0.2 points. Wording counts: the contract held both facts, yet notes appended to its pasted text gained 19 points on one model, and there lookup led the paste by 10 until the contract was reworded.
+Emptied of its knowledge with its tools kept, the contract scores 26 to 50
+points below the full one on seven models; one model abstains under it. The
+two-facts pattern did not recur: LiveSQLBench's documentation leaves the
+reference answer open on 132 of 302 tasks by two model raters, but
+those choices seem specific to each task. Of 98 predictions fixed in advance, 56 held.

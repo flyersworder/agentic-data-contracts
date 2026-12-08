@@ -1,5 +1,5 @@
 % The first result section, shared by both builds.
-\section{The Tools Alone Do Not Reproduce the Lead}
+\section{The Emptied Contract Does Not Reproduce the Lead}
 \label{sec:results}
 \label{sec:decomposition}
 
@@ -12,6 +12,7 @@
 \tabhead{Model} & $k$ & \armS{} & \armH{} & \armM{} & \armC{} \\
 \midrule
 \mSol{} & 3 & 38.0 & 29.4 & 59.5 & \textbf{79.4} \\
+\mLuna{} & 3 & 31.9 & 33.0 & 36.4 & \textbf{77.3} \\
 \mQwen{}, official & 3 & 13.9 & 8.3 & 20.2 & \textbf{42.9} \\
 \mQwen{}, end-to-end & 3 & 18.4 & 18.6 & 39.2 & \textbf{62.3} \\
 \midrule
@@ -22,47 +23,51 @@
 \bottomrule
 \end{tabular}
 \caption{DABStep hard-task accuracy (\%) over $k$ repeats, $n{=}332$
-($k{=}1$: official view; \mDS{}: its 226 completed tasks). \armS{} to
+($k{=}1$: official view; \mDS{}: its 226 completed hard tasks). \armS{} to
 \armH{} adds the governed tools, their instruction and the rules, with
-nothing to look up; \armH{} to \armC{} restores the knowledge. \mLuna{} did
-not run \armH{}; its \armM{} and \armC{} are in Table~\ref{tab:facts}.}
+nothing to look up; \armH{} to \armC{} restores the knowledge. \mLuna{}'s
+row is from the chain sweep.}
 \label{tab:decomposition}
 \end{table}
+
+\emph{Predicted:} in the chain sweep, \mLuna{}'s lead and knowledge step,
+with the emptied contract's step under half of the lead over the schema;
+\mQwen{}'s lead at 80 tool calls; and a halving of \mSol{}'s abstentions
+once the emptied contract's rule is dropped (failed). The earlier ablation
+sweeps fixed no predictions, so the rest is exploratory.
 
 \textbf{The lead to explain.}\label{sec:panel-gaps} The contract leads
 the manual by 19.9 hard-task points on \mSol{} (116 tasks to 9; 95\%
 interval over question shapes [$+7$, $+34$]), by 22.7 (official) or 23.2
-(end-to-end) on \mQwen{}, and by 42.9 on \mLuna{} (79.6\% against 36.7\%).
-It sits in different parts of the hard tasks (exploratory; rule-matching
-first, then other hard): 10.9 and 33.3 points on \mSol{}, 38.7 and 49.1 on
-\mLuna{}, and 35.7 and 4.5 on \mQwen{} end-to-end. On \mQwen{} it also
-coincides with the cap on tool calls. Its \armM{} arm reaches the cap on
-30.7\% of rule-matching runs and its contract arm on 0.5\%, and the lead is
+(end-to-end) on \mQwen{}, and by 40.9 on \mLuna{} (194 tasks to 8). Where it sits differs by model (rule-matching, then other hard): 10.9 and 33.3 points on \mSol{},
+39.7 and 42.6 on \mLuna{}, and 35.7 and 4.5 on \mQwen{} end-to-end. \mQwen{}'s \armM{} arm
+reaches the cap on tool calls on
+30.7\% of rule-matching runs and its contract arm on 0.5\%\ifextended, and the lead is
 7.9 points on the 110 rule-matching tasks where neither arm ran out and 70.0
-on the other 89. Running out is partly a symptom of not knowing the
-procedure, so this locates \mQwen{}'s lead and does not explain it; in these
-two arms the GPT-6 models never run out.
+on the other 89\fi. The cap alone does not produce the lead: at a cap of 80 calls,
+reached in under 9\% of either arm's rule-matching runs, the
+chain sweep's hard-task lead is 21.6 points (official 18.0), as predicted, against
+23.5 at 40. The GPT-6 models never reach the cap in these arms.
 
 Both arms describe the same domain, so the lead looks like delivery: a rule
 one lookup away, against a rule somewhere in a long prompt. The ablation of
 Table~\ref{tab:decomposition} asks first what the tools do with nothing to
 deliver. \armH{} keeps the tools, the rules and every name, and has nothing
-to look up (Section~\ref{sec:hollow}); \mLuna{} did not run it. The step
-from \armH{}
+to look up (Section~\ref{sec:hollow}). The step from \armH{}
 to \armC{} therefore measures what the knowledge adds when the tools are
-already there. The ablation fixed no predictions (Section~\ref{sec:prereg}).
+already there.
 
-\textbf{Restoring the knowledge is the large step on all six models.}
+\textbf{Restoring the knowledge is the large step on all seven models.}
 From \armH{} to \armC{} accuracy rises by 50.0 hard-task points on
 \mSol{} (205 tasks to 12 over the three repeats; over the 38 question
 shapes [$+32.1$, $+66.2$]), by 34.5 (official) and 43.8 (end-to-end) on
-\mQwen{} (both intervals over shapes start at $+23.6$ or above), and by 26.2
-to 35.8 on the four models run once. The contract's lead over the bare
-schema, which does not pass through \armH{}, is 29 to 45 points on the six
-models. 
+\mQwen{} (both intervals over shapes start at $+23.6$ or above), by 44.3 on
+\mLuna{} (207 tasks to 11), and by 26.2
+to 35.8 on the four models run once\ifextended{} (\appref{app:single})\fi. Measured from the bare schema, the contract leads by 29 to 45
+points on the seven models.
 
-\textbf{The emptied contract is worth $-9$ to $+15$ points over the schema,
-and the low end is an abstention.} From \armS{} to \armH{} the step is
+\textbf{The emptied contract scores $-11$ to $+15$ points against the
+schema, and the low end reflects abstention.} From \armS{} to \armH{} the step is
 $-8.5$ points on \mSol{}
 (23 tasks to 66; over shapes [$-16$, $-2$]) and $-5.5$ (official) or $+0.2$
 (end-to-end) on \mQwen{}. \mSol{}'s deficit is mostly abstention. With the
@@ -70,22 +75,22 @@ emptied
 contract it answers ``Not Applicable'', which DABStep allows and which is
 the gold of no hard task, on 42.3\% of its hard-task runs, against 0.6\%
 with the bare schema, and 90 of the 107 rule-matching runs it lost to the
-schema are such answers (exploratory). The emptied contract keeps a rule
-that fee computations must follow its definitions, and the definitions are
-blank (Section~\ref{sec:hollow}); that is the likely cause, though no arm
-drops the rule. On the other hard tasks the step is $+4.0$. We therefore do
+schema are such answers; on the other hard tasks the step is
+$+4.0$. Its rule points at definitions that are blank (Section~\ref{sec:hollow}). The chain sweep reproduced the abstentions (45.1\%); with the rule dropped they fell to 32.1\% (shape
+$p{<}0.001$), short of the halving we had predicted, and accuracy stayed
+below the schema's. Most abstentions remain without the rule, and their cause is open. We therefore do
 not read the 8.5 points as a cost of the tools, and \mSol{}'s
 50.0-point knowledge step starts from a baseline that abstains; from the
 bare schema the contract gains 41.5. No other model abstains in more than
-6\% of its hard-task runs with the emptied contract. On the models run once
+10\% of its hard-task runs with the emptied contract. On the models run once
 the step is $+0.0$ on \mDS{}, $+5.4$ on \mGLM{}, $+15.1$ on \mSON{} and
 $+14.2$ on \mGPT{}; on those last two \armH{} also beats the manual, by 14.2
-and 0.9 points, to which the metric names it keeps may contribute. On all
-six the knowledge step is the larger one, and \armH{} ends 26 to 50 points
+and 0.9 points, to which the metric names it keeps may contribute. On \mLuna{} the step is $+1.1$, 2.4\% of the contract's lead over the schema and under the half we had predicted. On all
+seven the knowledge step is the larger one, and \armH{} ends 26 to 50 points
 below the contract.
 
-The tools without the knowledge, then, did not reproduce the lead on any of
-the six models. That leaves two candidates. The contract may say something
+The emptied contract, then, did not reproduce the lead on any of
+the seven models. That leaves two candidates. The contract may say something
 the manual does
 not, which Section~\ref{sec:knowledge} examines. Or the tools may help
 an agent use knowledge that both hold, which Section~\ref{sec:delivery}

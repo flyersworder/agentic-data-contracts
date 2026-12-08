@@ -26,37 +26,33 @@ the agent to look them up before writing SQL. The \emph{plain tools} are
 three
 ungoverned ones: list the tables, describe a table, execute SQL.
 
-\textbf{The hollow contract}\label{sec:hollow} is the control. A script
-generates it from the frozen contract by emptying every description (of a
+\textbf{The hollow contract}\label{sec:hollow}, in the text the \emph{emptied} contract, is the control. A script
+generates it from the original contract by emptying every description (of a
 domain, metric, column or relationship) and every SQL expression, and
 keeping every name, type, table list, rule and tool. A domain lookup against
 it returns \emph{``No documentation is available for this domain.''} A
 test asserts that no 6-gram of the manual survives into it, and the
-transcripts confirm the agents still looked things up (one model called the
-domain lookup on 272 of its 401 tasks). What differs between \armH{} and
-\armC{} is therefore the knowledge, words and SQL together. The control is
-not neutral in two respects. It keeps the 14 metric names, which outline the
+transcripts confirm the agents still looked things up\ifextended{} (\mGLM{} called the domain lookup on 272 of its 401 tasks)\fi. What differs between \armH{} and
+\armC{} is therefore the knowledge, words and SQL together. The control is not neutral. It keeps the 14 metric names, which outline the
 procedure, and it keeps a rule that fee computations must follow the
 contract's metric definitions, which are now blank
-(Section~\ref{sec:decomposition} reports what one model did with that).
+(Section~\ref{sec:decomposition} reports what one model did with that).\ifextended{}
 Emptying also shortens the system prompt, from 2{,}475 characters to
-1{,}984, and we did not pad it.
+1{,}984, and we did not pad it.\fi
 
 \textbf{The original contract}\label{sec:authoring-paths} for DABStep was
 written in one interactive session on 2026-08-30: a model drafted most of
 it from the manual, the dataset README and the data, under the author's
-direction and under a rule that barred consulting any question, reference
-answer (\emph{gold}) or score. Its digest was fixed in a commit before any
+direction and under a rule that barred consulting any question, gold or score. Its digest was fixed in a commit before any
 run (\appref{app:golds}; Section~\ref{sec:threats} says what the commits
 cannot show). It states two facts the manual does not. That the
 data stores ``all'' as an empty list was taken from the data and marked as
 an interpretation. That the fees of overlapping rules add up was not
 marked: the contract sums over a join of each transaction to ``the fee
 rule that matches it'', which counts every rule that matches. The data
-cannot settle that convention; the gold uses it too. The contract's own
-header says its facts come from the two documents and the schema alone: the
-study began on the premise that contract and manual hold the same knowledge,
-and these two facts are where the premise fails.
+cannot settle that convention; the gold uses it too. The study began on
+the premise that contract and manual hold the same knowledge\ifextended, as the contract's own
+header says\fi; these two facts are where it fails.
 
 \subsection{Arms}
 \label{sec:arms}
@@ -111,12 +107,11 @@ and scorer, and differs in what it knows and how that reaches the agent
 the schema. \armM{} adds the benchmark's own documentation to the prompt:
 on DABStep \texttt{manual.md} (22{,}126 characters) and the short dataset
 README, on LiveSQLBench
-the database's knowledge base (KB). It is what a practitioner without a
-contract would do. \armC{} is the original contract behind the governed
+the database's KB. \armC{} is the original contract behind the governed
 tools, and \armH{} its hollow counterpart. These four form the ablation.
 
 Two more prompt arms add facts and keep the route: \armMw{} appends the
-first fact to \armM{} as a note, and \armMws{} the second. Each note sits at
+first fact to \armM{} as a note, and \armMws{} the second as well. Each note sits at
 the end of the prompt under its own heading, and no note's wording changes
 between runs. \armT{} goes the other way and changes
 the \emph{route}: it pastes the original contract's YAML files into
@@ -148,7 +143,8 @@ subset was defined partway through the study, and every later run on
 DABStep's own tasks, from the first route contrast with the original
 contract (Section~\ref{sec:delivery}) on, fixed it in advance as its primary
 subset;
-reading the hard tasks in these two parts is exploratory. A \emph{question
+outside the chain sweep's predictions, reading the hard tasks in these two
+parts is exploratory. A \emph{question
 shape} is a question template with its parameters, such as merchant and
 month, taken out: 25 shapes cover the rule-matching tasks and 13 the other
 hard ones.
@@ -161,6 +157,32 @@ complete by construction, we added two new pieces of knowledge to the KB of
 each of three of its databases, with 60 \emph{constructed questions};
 separate model sessions drafted them, reimplemented each piece from its text
 and solved every question from the KB alone.
+
+\begin{table}[t]
+\centering
+\ifextended\scriptsize\else\footnotesize\fi
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\tabhead{Experiment (Section)} & \mSol{} & \mLuna{} & \mQwen{} \\
+\midrule
+Ablation (\ref{sec:decomposition}) & $\bullet$ & c & $\bullet$ \\
+Hollow without its rule (\ref{sec:decomposition}) & c & c & \\
+Two notes (\ref{sec:one-fact}, \ref{sec:second-fact}) & $\bullet$ & $\bullet$\,c & $\bullet$\,c \\
+New questions (\ref{sec:second-fact}) & & $\bullet$ & $\bullet$ \\
+Neutral note; note 2 alone (\ref{sec:second-fact}) & & c & \\
+Cap of 80 calls (\ref{sec:decomposition}, \ref{sec:second-fact}) & & & c \\
+Notes on pasted YAML (\ref{sec:plain}) & & $\bullet$ & $\bullet$ \\
+Routes, original (\ref{sec:delivery}) & & $\bullet$\,c & $\bullet$ \\
+Routes, reworded (\ref{sec:delivery}) & c & $\bullet$\,c & $\bullet$ \\
+LiveSQLBench (\ref{sec:lsb-knowledge}) & & $\bullet$ & $\bullet$ \\
+Gaps (\ref{sec:gaps}); scale (\ref{sec:scale}) & $\bullet$ & $\bullet$ & $\bullet$ \\
+\bottomrule
+\end{tabular}
+\caption{Which of the three repeated models ran which experiment
+($k{=}3$): $\bullet$ in a sweep of its own, c in the chain sweep.}
+\label{tab:coverage}
+\end{table}
 
 \subsection{Models and runs}
 \label{sec:models}
@@ -177,25 +199,24 @@ repeats measure variance on every model. Four more models ran the ablation
 once each: \mGLM{} (\texttt{glm-5.3-flash}), \mDS{}
 (\texttt{deepseek-v4-flash}), \mSON{} and \mGPT{} (\texttt{gpt-5.6-sol});
 \mDS{} lost 29\%
-of its rows to rate limiting and is reported on its 279 complete tasks.
+of its rows to rate limiting\ifextended{} (\appref{app:truncation})\fi{} and is reported on its 279 complete tasks.
 Within a run everything but the arm is fixed, and arms ran together within
 each repeat except where a table or the text marks a result as coming from a
-separate run (\appref{app:harness}). The DABStep experiments ran in this
-order: the ablation, the first note, the original contract pasted or looked
-up, the second note, the reworded contract, the new questions, and last
-\mSol{}'s run with both notes.
+separate run (\appref{app:system}). Table~\ref{tab:coverage} shows which
+model ran which experiment. A final sweep, the \emph{chain sweep}, reran
+the introduction's chain of steps together on each repeated model: every arm on \mLuna{}, the
+schema, hollow and reworded-contract arms on \mSol{}'s 332 hard tasks, and four
+\mQwen{} arms at caps of 40 and 80 tool calls.
 
-Every run may make 40 tool calls. One that reaches the cap is asked once
-more, without tools, for its best answer, which is graded like any other.
-The GPT-6 models reach the cap in under 1\% of runs in every arm, and no
-model on more than 2\% of runs on the other hard tasks. On the rule-matching
+Outside those higher-cap arms a run may make 40 tool calls. One that reaches the cap is asked once
+more, without tools, for its answer.
+The GPT-6 models reach the cap in under 1\% of runs in every arm but
+\mLuna{}'s hollow arm, with and without its rule (13 and 16\% of rule-matching runs), and no model on more than 3\% of runs on the other hard tasks. On the rule-matching
 tasks \mQwen{} reaches it on 26 to 34\% of runs in the ablation's three arms
-without the contract, on 3 to 4\% with both notes and on about 1\% with the
-contract; \mSON{}, \mGLM{} and \mDS{} reach it on 9\% or more in \armS{} and
+without the contract, on 3 to 5\% with both notes and on under 3\% with the contract; \mSON{}, \mGLM{} and \mDS{} reach it on 9\% or more in \armS{} and
 \armM{} and never with the contract. An agent that lacks
-a fact spends tool calls looking for it, so on those models a lift on the
-rule-matching tasks cannot be divided into answers corrected and calls
-saved.
+a fact spends tool calls looking for it, so where the cap binds a lift
+cannot be divided into answers corrected and calls saved.
 
 \subsection{Scoring}
 \label{sec:grading}
@@ -203,10 +224,9 @@ saved.
 
 DABStep withholds its test golds. We reconstruct them from the
 leaderboard's published per-task files, taking for each task the answer
-shared by at least 75\% of the submissions graded correct on it; excluding
-five such answers that verification showed wrong leaves the 401. Two arms
-submitted to the leaderboard check the reconstruction on the headline
-contrast:
+shared by at least 75\% of the submissions graded correct on it\ifextended; excluding
+five such answers that verification showed wrong leaves the 401\fi. Two arms
+submitted to the leaderboard check the reconstruction:
 against the withheld golds the contract still leads the manual, by 33.1
 points on the benchmark's 378 hard tasks on \mGLM{}, and
 our golds are 3.0 to 5.7
@@ -223,26 +243,30 @@ normalisations for the DuckDB port fixed with the task set. Accuracy is
 \emph{strict}: a run that ends in an error or without an
 answer is wrong.
 
-\subsection{Pre-registration and statistics}
+\subsection{Predictions and statistics}
 \label{sec:prereg}
 
 From the first experiment with a note (Section~\ref{sec:one-fact}) on, every
-experiment committed its arms, endpoints and decision rules to the
-repository before its sweep, or before the analysis where it analyses
-existing runs, and every result row stamps the commit it ran on. We call a
-prediction or test fixed this way \emph{pre-registered}; one, reported in \ifextended\appref{app:predictions}\else the extended version\fi, was fixed after two repeats' totals had been seen. The
-ablation fixed a
-design but no predictions, so the knowledge
-step of Section~\ref{sec:decomposition} has no pre-registered outcome. In
-all, 85 predictions were fixed in 21 commits: 45 held (26 by a
+experiment committed its arms, endpoints, predictions and decision rules to
+the repository before its sweep, or before the analysis where it analyses
+existing runs, and every result row stamps the commit it ran on. This is hypothesis testing with each hypothesis and its test fixed before
+the data are produced or analysed (pre-registration, by commits to our
+repository and not in a third-party registry).
+
+\textbf{How to read the results.} A \emph{prediction} in this paper is
+one fixed this way. Each result section carries a line, \emph{Predicted},
+that names the predictions it reports, failed ones included; ``as
+predicted'' in the text reports one that held. Every comparison, interval
+and $p$-value that line does not cover was chosen after data had been seen
+and is \emph{exploratory}; we repeat the word where a claim leans on one.
+
+In all, 98 predictions were fixed in 22 commits: 56 held\ifextended{} (32 by a
 directional
-significance test, 8 by a count or point estimate, 7 ties and 4 one-sided
-bounds), 3 held in part, one was read as
-equivalent, 28 failed, and 8 were not read because the check that their
-experiment's treatment had worked failed. Table~\ref{tab:ledger} counts them
-by family, failures included, and \ifextended\appref{app:predictions}\else the extended version\fi{} lists each with its commit and outcome. The text says where a result rests on a pre-registered
-test. Every other comparison, interval and $p$-value was chosen after data
-had been seen and is exploratory; we repeat that where a claim leans on one.
+significance test, 10 by a count or point estimate, 7 ties and 7 one-sided
+bounds)\fi, 3 held in part, one was read as
+equivalent, 30 failed, and 8 were not read because the check that their
+experiment's treatment had worked failed; one was fixed after two repeats' totals had been seen. Table~\ref{tab:ledger} counts them
+by family, failures included, and \ifextended\appref{app:predictions}\else the extended version\fi{} lists each with its commit and outcome.
 
 \begin{table}[t]
 \centering
@@ -254,20 +278,21 @@ had been seen and is exploratory; we repeat that where a claim leans on one.
 \tabhead{Experiments} & \tabhead{Fixed} & \tabhead{Held} & \tabhead{Failed} & \tabhead{Other} & \tabhead{Section} \\
 \midrule
 Notes in the manual & 12 & 10 & 2 & & \ref{sec:knowledge} \\
-Delivery routes, DABStep & 15 & 9 & 6 & & \ref{sec:plain}, \ref{sec:delivery} \\
+Delivery routes, DABStep & 15 & 9 & 6 & & \ref{sec:catches}--\ref{sec:delivery} \\
 Authoring: compile, gaps & 11 & 9 & 0 & 2 in part & \ref{sec:gaps} \\
 LiveSQLBench's own tasks & 11 & 3 & 7 & 1 in part & \ref{sec:lsb-knowledge} \\
 Analyses of existing runs & 8 & 7 & 1 & & \ref{sec:disagreement} \\
 Constructed procedures & 8 & 2 & 6 & & --- \\
 Scale & 7 & 4 & 2 & 1 equivalent & \ref{sec:scale} \\
 DataAgentBench & 13 & 1 & 4 & 8 not read & \ref{sec:threats} \\
+The chain sweep & 13 & 11 & 2 & & \ref{sec:decomposition}--\ref{sec:delivery} \\
 \midrule
-All & 85 & 45 & 28 & 12 & \\
+All & 98 & 56 & 30 & 12 & \\
 \bottomrule
 \end{tabular}}
-\caption{All 85 pre-registered predictions by family of experiments, and
+\caption{All 98 predictions by family of experiments, and
 where this paper reports from each family; the rest of each family, and
-the constructed procedures, are in \ifextended Appendices~\ref{app:notes} to~\ref{app:details}\else the extended version~\cite{extended}\fi.}
+the constructed procedures, are in \ifextended Appendices~\ref{app:dab} to~\ref{app:chain}\else the extended version~\cite{extended}\fi.}
 \label{tab:ledger}
 \end{table}
 
@@ -281,23 +306,21 @@ questions into pieces of knowledge.
 Effects are therefore given in percentage points with a 95\% bootstrap
 interval over those clusters, and the text says
 where a task-level test and its cluster-level counterpart disagree. The
-reworded-contract experiment pre-registered one analysis, which
-Section~\ref{sec:delivery} uses throughout: the task-weighted mean
+reworded-contract experiment fixed one analysis in advance, which the chain
+sweep reused and Section~\ref{sec:delivery} uses throughout: the task-weighted mean
 difference on the rule-matching tasks, a two-sided sign-flip test over the
 per-shape sums, and 90\% and 95\% intervals by inverting that test. Applied
-to the contrasts run before it, that analysis is exploratory. A
-pre-registered \emph{tie} holds when the difference is within 5 points and
+to the contrasts run before it, that analysis is exploratory. A predicted \emph{tie} holds when the difference is within 5 points and
 the sign test gives $p \geq 0.10$, which does not show equivalence. A
 one-sided \emph{bound} of 5 points holds when the 90\% interval's end on the
 bounded side lies within 5 points. \emph{Shape $p$} is the $p$-value of the
 sign-flip test over shapes; a difference is \emph{detectable} when that
-test, or the test pre-registered for it, gives $p<0.05$; and an arm leads
+test, or the test fixed in advance for it, gives $p<0.05$; and an arm leads
 \emph{in estimate} when the point estimate favours it and no test
 establishes the lead. Differences are computed from
 unrounded accuracies and can differ by 0.1 from the difference of two
 printed cells. $p$-values in the text are two-sided unless marked, and are
-quoted no smaller than $10^{-10}$; a pre-registered verdict is read at the
-sidedness it was fixed with. Apart from a Holm correction
-over four
-predictions of the reworded-contract experiment there is no multiplicity
-correction; Section~\ref{sec:threats} says which results would fail one.
+quoted no smaller than $10^{-10}$; a prediction's verdict is read at the sidedness it was fixed with. Holm's correction is applied within the
+reworded-contract experiment (four predictions) and within \mLuna{}'s and
+\mQwen{}'s parts of the chain sweep (the directional ones), where we give a
+Holm-adjusted $p$; there is no other multiplicity correction; Section~\ref{sec:threats} says which results would fail one.

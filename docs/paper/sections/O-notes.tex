@@ -1,7 +1,7 @@
 \section{The Ablation and the Notes in More Detail}
 \label{app:notes}
 
-\paragraph{The knowledge step by fee and other questions.} A second way to divide the hard tasks, by whether the question names fees, shows the same thing as Section~\ref{sec:decomposition}. On the 294 hard tasks that name fees the step from \armH{} to \armC{} is $+57.6$ points on \mSol{}; on the other 38 it is $-8.8$ on \mSol{} and $-0.9$ on \mQwen{} (end-to-end). This division is not the one of Section~\ref{sec:benchmarks}: the 294 are the hard tasks whose question names fees, and they come from both of its parts.
+\paragraph{The knowledge step by fee and other questions.} A second way to divide the hard tasks, by whether the question names fees, shows the same thing as Section~\ref{sec:decomposition}. On the 294 hard tasks that name fees the step from \armH{} to \armC{} is $+57.6$ points on \mSol{}; on the other 38 it is $-8.8$ on \mSol{} and $-0.9$ on \mQwen{} (end-to-end, in the panels; \mLuna{}'s chain sweep was not divided this way). This division is not the one of Section~\ref{sec:benchmarks}: the 294 are the hard tasks whose question names fees, and they come from both of its parts.
 
 \paragraph{Removing a fact from the contract.} Before the first note, we
 tried the opposite design on \mSol{}: the contract with its reading of the
@@ -31,7 +31,7 @@ building block for them and not the answer. On the other 165
 rule-matching tasks the two arms are level, 475 and 471 of 495 runs.
 We read the two arms' transcripts on these 34 tasks after the analysis
 was recorded, five in full and the rest by a pattern match over their
-SQL and answers. On the nine steering tasks the gold prices all of a
+SQL and answers. On the nine scheme tasks the gold prices all of a
 merchant's payments under each scheme's rules. The contract's matching
 predicate ties a fee rule to the payment's own scheme, and the contract
 arm keeps it: its last fee query has that form in 21 of 27 runs, so it
@@ -40,7 +40,7 @@ It names the gold's scheme in 18 of 27 runs, never with the gold's fee
 (for one task 108.50 against 347.81). One run says it will ``adhere
 strictly to the governing match predicates without any adaptations''.
 \armMws{} writes its own matching, applies each scheme's rules to every
-payment and is right in 25 of 27. On the 25 ACI tasks, whose answer
+payment and is right in 25 of 27. On the 25 indicator (ACI) tasks, whose answer
 guideline asks for an ACI in the format \texttt{\{card\_scheme\}:\{fee\}},
 the contract arm answers with a card scheme in 65 of 75 runs and
 \armMws{} with an ACI in 52, the gold's in 33. The contract does not stop the agent from posing the hypothetical: its

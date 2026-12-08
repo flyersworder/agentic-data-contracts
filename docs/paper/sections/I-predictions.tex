@@ -2,12 +2,12 @@
 \label{app:predictions}
 
 Every numbered prediction, with the commit that fixed it before its run and
-its outcome as graded at the time, numbered P1--P85 in the order of this
+its outcome as graded at the time, numbered P1--P98 in the order of this
 index. \emph{Logged as} gives the label each has in its
 commit and in the experiment log, where numbers repeat between the two
 series that began separately (the knowledge-or-delivery series on DABStep
-and the LiveSQLBench experiments) and a Q suffix marks the same test on
-\mQwen{}. Statements are abridged; the
+and the LiveSQLBench experiments) and a Q or S suffix marks a test on
+\mQwen{} or \mSol{}. Statements are abridged; the
 commits hold them in full, together with how each outcome was to be read.
 Results that were labelled exploratory are not predictions and are not
 listed. \emph{Class} says how each is decided: \emph{test}, a directional
@@ -16,11 +16,11 @@ prediction says otherwise) and not rejected; \emph{bound}, a one-sided
 claim that one arm is not worse or not better than another, decided by an
 interval against a margin or, for P3, a sign count;
 \emph{crit}, a count or a point estimate against a stated criterion, with
-no test; \emph{mixed}, a group of several classes. Of the 34
-directional predictions that held, 26 held by a test and 8 by a
+no test; \emph{mixed}, a group of several classes. Of the 42
+directional predictions that held, 32 held by a test and 10 by a
 criterion.
 
-\begin{table*}[t]
+\begin{table*}[tp]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -69,11 +69,11 @@ DABStep 5, \mQwen{} & P33 & (26) & test & on rule-matching tasks \armT{} beats \
  & P34 & (27) & test & there \armC{} beats \armT{} & \texttt{7ffc11a} & holds \\
 \bottomrule
 \end{tabular}
-\caption{The prediction index, part 1 of 2; part 2 is Table~\ref{tab:predictions2}, and classes, totals and notes $a$--$d$ follow it.}
+\caption{The prediction index, part 1 of 3; parts 2 and 3 are Tables~\ref{tab:predictions2} and~\ref{tab:predictions3}, and totals and notes $a$--$d$ follow them.}
 \label{tab:predictions}
 \end{table*}
 
-\begin{table*}[t]
+\begin{table*}[tp]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -111,7 +111,7 @@ DABStep 5e, facts in the contract & P58, P59 & (49), (49Q) & bound & \armCp{} do
 LiveSQLBench 5e, scale & P62 & (52) & bound & the prose KB at 22 databases is at most 5 points below itself at 1x, \mQwen{} & \texttt{4897bfe} & holds \\
  & P63 & (53) & test & the governed arm uses fewer input tokens there & \texttt{4897bfe} & holds \\
 \midrule
-DABStep 5f, fresh questions & P64, P65 & (54), (54Q) & test & \armMws{} beats \armMw{} on 80 new instances of read total-fee shapes & \texttt{b8bd3a3} & hold \\
+DABStep 5f, new questions & P64, P65 & (54), (54Q) & test & \armMws{} beats \armMw{} on 80 new instances of read total-fee shapes & \texttt{b8bd3a3} & hold \\
  & P66, P67 & (55), (55Q) & test & the same on 40 questions in four total-fee shapes DABStep does not ask & \texttt{b8bd3a3} & hold \\
 \midrule
 DataAgentBench 7 & P68 & (43) & crit & an author with the data recovers half the data-discoverable hint items & \texttt{93649d8} & fails \\
@@ -126,18 +126,42 @@ Disagreement between repeats & P82, P83 & (58), (58Q) & test & on DABStep, tasks
  & P84, P85 & (59), (59Q) & test & on LiveSQLBench, the same for tasks whose reference answer the KB leaves open & \texttt{e6d2130} & hold \\
 \bottomrule
 \end{tabular}
-\caption{The prediction index, part 2 of 2.}
+\caption{The prediction index, part 2 of 3.}
 \label{tab:predictions2}
 \end{table*}
 
-The two parts hold 85 predictions in 21 commits, 53 before experiment~5d, 4
-for it, 6 for 5e, 13 for experiment~7, 4 for 5f, one for 5g and 4 for the
-disagreement analysis: 45 held (34 directional, 7
-registered ties, which hold by not rejecting, and 4 one-sided bounds,
+\begin{table*}[tp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{@{}L{2.6cm}L{1.3cm}L{1.6cm}lL{6.3cm}lL{1.9cm}@{}}
+\toprule
+\tabhead{Experiment} & \tabhead{No.} & \tabhead{Logged as} & \tabhead{Class} & \tabhead{Prediction (abridged)} & \tabhead{Fixed in} & \tabhead{Outcome} \\
+\midrule
+DABStep 8, the chain sweep & P86 & (60) & test & \armC{} beats \armM{} on the hard tasks, \mLuna{} & \texttt{241420c} & holds \\
+ & P87 & (61) & test & \armC{} beats \armH{} on the hard tasks, \mLuna{} & \texttt{241420c} & holds \\
+ & P88 & (62) & crit & \armH{}'s step over \armS{} is under half of \armC{}'s, \mLuna{} & \texttt{241420c} & holds \\
+ & P89 & (63) & test & \armMw{} beats \armM{} on the other hard tasks, \mLuna{} & \texttt{241420c} & holds \\
+ & P90 & (64) & test & \armMws{} beats \armMw{} on the rule-matching tasks, \mLuna{} & \texttt{241420c} & holds \\
+ & P91 & (65) & crit & \armMws{}'s step over \armM{} is over half of \armC{}'s lead, \mLuna{} & \texttt{241420c} & holds \\
+ & P92 & (66) & test & \armTp{} beats \armT{} on the rule-matching tasks, \mLuna{} & \texttt{241420c} & fails \\
+ & P93, P94 & (67), (69S) & bound & \armCp{} does not lead \armTp{} by 5 points on the rule-matching tasks, \mLuna{} and \mSol{} & \texttt{241420c} & hold \\
+ & P95 & (68) & bound & a neutral note from the manual's own text does not lift \armM{} by 5 points on the hard tasks, \mLuna{} & \texttt{241420c} & holds \\
+ & P96 & (70S) & crit & without its rule, \armH{} abstains less on the hard tasks, and at most half as often, \mSol{} & \texttt{241420c} & fails \\
+ & P97, P98 & (71Q), (72Q) & test & at a cap of 80 tool calls, \armMws{} beats \armMw{} on the rule-matching tasks and \armC{} beats \armM{} on the hard tasks, \mQwen{} & \texttt{241420c} & hold \\
+\bottomrule
+\end{tabular}
+\caption{The prediction index, part 3 of 3: the chain sweep. P96 has two parts, a test (abstention falls, met) and a criterion (it at least halves, not met).}
+\label{tab:predictions3}
+\end{table*}
+
+The three parts hold 98 predictions in 22 commits, 53 before experiment~5d, 4
+for it, 6 for 5e, 13 for experiment~7, 4 for 5f, one for 5g, 4 for the
+disagreement analysis and 13 for the chain sweep: 56 held (42 directional, 7 predicted ties, which hold by not rejecting, and 7 one-sided bounds,
 which hold by an interval), 3 held in part (``mostly holds'' is counted
-here), 28 failed, 8 were not read$^d$,
-and one was read as equivalent, which its commit registered as a separate
-outcome. LiveSQLBench's P9 was fixed after \mQwen{}'s per-arm totals for two
+here), 30 failed, 8 were not read$^d$,
+and one was read as equivalent, which its commit fixed as a separate outcome. LiveSQLBench's P9 was fixed after \mQwen{}'s per-arm totals for two
 repeats were seen, before the statistic it predicts. Experiment 4b's
 predictions were first written in its design (\texttt{d76d21e}) and
 re-specified in \texttt{a7ee6b4}, before any contract was authored. Grades
@@ -145,7 +169,7 @@ are as made at the time; notes $a$--$c$ are from review: $^a$the compiled
 contract's 45.6\% and the manual's 45.3\% come from different runs, so
 ``between'' is not established; $^b$the test is over questions, which come
 from five gaps, and over gaps it is four to none with one tie, one-sided
-$p{=}0.06$; $^c$P42 holds by its registered rubric with 12 of 15
+$p{=}0.06$; $^c$P42 holds by its rubric as fixed in advance with 12 of 15
 gap-draws, which credits three wildcard draws that never compute
 specificity; scored partial, recovery would be 9 of 15 and P42 would
 fail. $^d$Fixed before the run: when the manipulation

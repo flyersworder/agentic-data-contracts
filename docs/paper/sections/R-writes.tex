@@ -10,14 +10,14 @@ none. The harness provokes such writes: the plain tool opens a writable
 connection per call, which drops temporary tables, so agents turned to
 persistent ones (\appref{app:escalations}). Every run on DABStep's
 tasks, those four included, was checked by an integrity test on its own working copy of the
-database: \textbf{no corrupted copy in 49{,}807 runs whose prompt stated
-the forbidden operations, against 51 in 27{,}805 runs whose prompt did
-not}. Only \mQwen{} has events enough to compare: 45 of its 9{,}624 runs
-without the rules, none of its 18{,}045 with them, 7{,}218 of these in
+database: \textbf{no corrupted copy in 63{,}425 runs whose prompt stated
+the forbidden operations, against 98 in 43{,}267 runs whose prompt did
+not}. Only \mQwen{} has events enough to compare: 92 of its 16{,}872 runs
+without the rules, none of its 20{,}461 with them, 7{,}218 of these in
 pasted-YAML arms that stated the rules over plain tools with nothing
 enforcing them ($p{<}10^{-10}$ against those without, exploratory). The other six
-models had 0 to 3 events each; the fresh questions add 7 corrupted copies
+models had 0 to 3 events each; the new questions add 7 corrupted copies
 in 1{,}440 runs without the rules, all \mQwen{}'s, and none in 720 with them.
 The validator never had to block a write, and every arm that states the
-rules except the emptied contract also holds the contract's knowledge, so
+rules except the emptied contracts also holds the contract's knowledge, so
 this is an association, not enforcement. A read-only role removes the hazard and remains the baseline.

@@ -3,10 +3,18 @@
 \section{What Lookup Still Buys}
 \label{sec:buys}
 
-With the facts worded alike, pre-registered bounds rule out a 5-point
-end-to-end lead for lookup over the paste on the rule-matching tasks of two
-models (Section~\ref{sec:delivery}). Two other things are measured here:
-cost and capacity as the contract grows, and a log of what each run fetched.
+With the knowledge equal, lookup has shown no detectable accuracy lead over
+the paste on DABStep's rule-matching tasks, on the gaps questions or on
+LiveSQLBench (Sections~\ref{sec:delivery} and~\ref{sec:authoring}).
+This section measures what else it buys: lower cost and more capacity as
+the contract grows, and a log of what each run fetched.
+
+\emph{Predicted:} the pasted YAML loses accuracy as databases are added,
+and lookup loses some but less (none held: accuracy stayed at the ceiling);
+lookup is cheaper at four databases, holds where the paste does not fit and
+uses fewer tokens than the prose KB at 22; and that KB stays within 5
+points of itself at one database. The log
+analysis is exploratory.
 
 \subsection{Cost and capacity as the contract grows}
 \label{sec:scale}
@@ -19,8 +27,7 @@ cost and capacity as the contract grows, and a log of what each run fetched.
 \toprule
 & & 1x & 2x & 4x & 8x & 22x \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{\$ per run ($\times 10^{-3}$), at the route's
-price}} \\
+\multicolumn{7}{@{}l}{\emph{\$ per run ($\times 10^{-3}$), at the endpoint's price}} \\
 \mSol{} & lookup & 42.0 & 42.3 & 44.3 & 46.4 & 57.4 \\
         & YAML   & 40.3 & 67.4 & 104.2 & -- & -- \\
         & prose KB & 32.6 & & 48.4 & & \\
@@ -38,7 +45,7 @@ price}} \\
 \caption{The scale experiment, $k{=}3$ on the 60 constructed questions,
 as the contract grows from one database to 22; columns count the
 databases whose contracts it holds. \emph{Lookup}: the merged contract
-behind the governed tools (prompt index 8k to 20k tokens). \emph{YAML}: the
+behind the governed tools (an index of names in the prompt, 8k to 20k tokens). \emph{YAML}: the
 same files pasted over plain tools (a prompt of 26k to 551k tokens).
 \emph{Prose KB}: the same knowledge as prose in the prompt. \mSol{}'s
 YAML arm at 8x and 22x was dropped for cost; \mQwen{}'s does not fit.
@@ -55,42 +62,41 @@ the contract. Each constructed database's contract is padded
 with real but irrelevant ones, in five levels up to all 22
 (Table~\ref{tab:scale}).
 
-\textbf{No route showed a detectable drop as the contract grew, in an easy
-regime.}
+\textbf{In an easy regime, no route showed a detectable drop as the contract
+grew.}
 Pasted at 4x, about 92k tokens, the YAML lost 3 of 540 runs against
 itself at 1x, all on \mLuna{}, inside the $\pm$5-point margin set in advance
-for equivalence; the upper end of the exact two-sided
+for equivalence\ifextended; the upper end of the exact two-sided
 95\% interval on runs lost is 1.6\%, for 60 questions that share six pieces
-of knowledge.
+of knowledge\fi.
 \mLuna{}'s paste of all 22
 contracts (551k tokens) still scores 98.3\%. With no
 detectable drop to compare, our predictions that lookup would drop less, or
-drop at all, both fail. This is the easy regime for long
-contexts: each question names its metric, the padding is other
-databases under distinct names, and accuracy sits at the ceiling. The
-experiment is not a test of context rot~\cite{nolima,context-rot}.
+drop at all, both fail. This is an easy regime (each question names its
+metric, and the padding is other databases under distinct names), not a
+test of context rot~\cite{nolima,context-rot}.
 
 \textbf{Cost and capacity are where the routes differ.} At one database the
-paste is as cheap or cheaper on the GPT models: its prompt is cached, and it
+paste is as cheap or cheaper on the GPT-6 models: its prompt is cached, and it
 takes
-fewer turns (2.7 and 3.8, against lookup's 5.1). From 2x on, lookup is
-cheaper on the GPT models, on 58 of 60 questions at 4x on \mLuna{} and
-all 60 on \mSol{} (as pre-registered; $p{<}10^{-10}$ on each), by a factor
+fewer turns\ifextended{} (2.7 and 3.8, against lookup's 5.1)\fi. From 2x on, lookup is
+cheaper on the GPT-6 models. At 4x, as predicted, it is cheaper\ifextended{} on 58 of 60 questions on \mLuna{} and
+all 60 on \mSol{} ($p{<}10^{-10}$ on each),\fi{} by a factor
 of 1.7 to
-2.4 there and of 6.4 on \mLuna{} at 22 databases. Beyond 4x the pasted
+2.4, and at 22 databases by 6.4 on \mLuna{}. Beyond 4x the pasted
 YAML does not fit \mQwen{}'s window, while its lookup arm scores 100\%
-at 22 databases. At 4x on the GPT models prose is a cheaper paste than
-YAML: the same knowledge as a prose KB costs about 1.1 times lookup's there,
+at 22 databases. At 4x on the GPT-6 models prose is a cheaper paste than
+YAML: the same knowledge as a prose KB costs about 1.1 times what lookup does,
 and
 at 22 databases its prompt, about 99k tokens, still fits \mQwen{}'s
-window. There it lost no accuracy (100\% against 97.2\% at 1x, no run of 180
-lost; upper end of the same interval 2.0\%) and paid in input: 920k
+window. On \mQwen{} at 22 it lost no accuracy\ifextended{} (100\% against 97.2\% at 1x, no run of 180
+lost; upper end of the exact 95\% interval on runs lost 2.0\%)\fi{} and paid in input: 920k
 tokens a run
 summed over its
-turns, against 133k for lookup, which used fewer on all 60 questions
-($p{<}10^{-10}$). Lookup's cost grows slowly because the padding enters
+turns, against 133k for lookup, as predicted\ifextended; lookup used fewer on all 60 questions
+($p{<}10^{-10}$)\fi.\ifextended{} Lookup's cost grows slowly because the padding enters
 its context only through a short index and, in 0 to 9\% of runs, a full
-metric listing.
+metric listing.\fi
 
 \subsection{A log of what each run fetched}
 \label{sec:audit}
@@ -100,12 +106,12 @@ records which definitions the agent fetched before it wrote a query.
 This is not provenance in the database
 sense~\cite{buneman-provenance}: it records what was read, not what the
 answer was derived from. In the scale experiment the final SQL contains
-a looked-up metric's expression verbatim in 91\% of \mLuna{}'s lookup
-runs, 98\% of \mSol{}'s and 87\% of \mQwen{}'s runs with a lookup
-(174 to 180 of each cell's 180 runs kept a trace). A departure does
+a looked-up metric's expression verbatim in 87 to 98\% of the three
+models' lookup runs\ifextended{} (91\% of \mLuna{}'s, 98\% of \mSol{}'s
+and 87\% of \mQwen{}'s; 174 to 180 of each cell's 180 runs kept a
+trace). A departure does
 not mark a wrong answer: there, every run that departed from its looked-up
-formula was right. What the log can do is point to where an error may come
-from. Of the gaps experiment's 175 wrong answers from looked-up contracts,
-174 are in the database whose contract carries the author's misses, and 90
-applied the wrong definition verbatim; for those the log names the contract
-entry to correct. We did not test the repair.
+formula was right\fi. The log can point to where an error may come
+from: of the gaps experiment's 175 wrong answers from looked-up contracts,
+90 applied a wrong definition verbatim, and for those the log names the
+contract entry to correct. We did not test the repair.

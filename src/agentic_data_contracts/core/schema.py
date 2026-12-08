@@ -238,6 +238,17 @@ class SemanticConfig(BaseModel):
                     f"semantic.sources has a duplicate source name '{entry.name}'"
                 )
             seen.add(entry.name)
+            # An inline snapshot is always read as yaml, so inside `sources`
+            # any other type would be ignored without a word and the entry
+            # loaded as a yaml overlay. A single `source` is left as it was.
+            if entry.inline is not None and entry.type.lower() != "yaml":
+                raise ValueError(
+                    f"semantic.sources entry '{entry.name}' has type"
+                    f" '{entry.type}' and an inline snapshot, but an inline"
+                    " entry is always read as a yaml source. Set `type: yaml`,"
+                    " or replace `inline` with a `path` to the"
+                    f" {entry.type} file."
+                )
         return self
 
 

@@ -575,6 +575,9 @@ def test_sources_load_as_layered_source(fixtures_dir: Path) -> None:
         "sales.customers.customer_id",
     )
     assert join.required_filter == "customers.is_test = FALSE"
+    # The filter's column is one the example declares: the overlay adds it to
+    # the products' `customers` table under its own `tables:`.
+    assert "is_test" in {c.name for c in customers.columns}
 
     added = src.get_metric("revenue_per_customer")
     assert added is not None

@@ -8,6 +8,7 @@ sources. Which fields are which is recorded in the module constants below.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
@@ -19,6 +20,8 @@ from agentic_data_contracts.semantic.base import (
     MetricImpact,
     Relationship,
     SemanticSource,
+    _apply_convention_default,
+    _DecompositionCycleError,
     build_relationship_index,
     fuzzy_search_metrics,
     jsonify_extras,
@@ -27,7 +30,13 @@ from agentic_data_contracts.semantic.base import (
     validate_drill_by,
     validate_sensitivity,
 )
-from agentic_data_contracts.semantic.yaml_source import YamlSource
+from agentic_data_contracts.semantic.yaml_source import (
+    YamlSource,
+    _check_metric_keys,
+    _parse_metric,
+)
+
+logger = logging.getLogger(__name__)
 
 #: Metric fields that define what the metric computes or that validators
 #: check. Two sources differing on any of them conflict.
@@ -54,7 +63,11 @@ METRIC_FIRST_WINS = (
     "operational_owner",
     "last_reviewed",
 )
+#: The two endpoints identify an edge, in either direction, so they are never
+#: compared.
+RELATIONSHIP_IDENTITY = ("from_", "to")
 RELATIONSHIP_COMPARED = ("type", "required_filter", "preferred")
+RELATIONSHIP_FIRST_WINS = ("description",)
 _FLIP = {"many_to_one": "one_to_many", "one_to_many": "many_to_one"}
 
 #: Fields a later source's ``annotations`` may fill on an earlier entity. An
@@ -88,6 +101,14 @@ _METRIC_RESERVED = ("notes", "use")
 _RELATIONSHIP_RESERVED = ("from", "to", "notes", "use")
 _IMPACT_ANNOTATION_KEYS = ("from", "to", "use")
 
+#: Compared fields a losing candidate may set while the chosen one leaves them
+#: unset. A `use` takes the winner's whole definition, so such a value would be
+#: dropped; `LayeredSource` warns, since the overlay can annotate it back.
+_DROP_WARNED_BY_KIND: dict[str, tuple[str, ...]] = {
+    "metric": ("sensitivity", "decompositions", "drill_by"),
+    "relationship": ("required_filter", "preferred"),
+}
+
 _IMPACT_COMPARED = tuple(f.name for f in fields(MetricImpact))
 _COMPARED_BY_KIND: dict[str, tuple[str, ...]] = {
     "metric": METRIC_COMPARED,
@@ -112,14 +133,23 @@ class _Conflict[T]:
     key: str
     candidates: list[tuple[str, T]]
 
-    def differing_field(self) -> str:
+    def differing_fields(self) -> str:
+        """Every compared field the candidates differ on, quoted, in field order.
+
+        All of them, not the first: choosing one source takes its whole
+        definition, so the author must see everything the choice discards.
+        """
         _, first = self.candidates[0]
-        for name in _COMPARED_BY_KIND[self.kind]:
-            if any(
-                getattr(v, name) != getattr(first, name) for _, v in self.candidates
-            ):
-                return name
-        raise AssertionError(f"{self.kind} {self.key!r} recorded with no difference")
+        names = [
+            name
+            for name in _COMPARED_BY_KIND[self.kind]
+            if any(getattr(v, name) != getattr(first, name) for _, v in self.candidates)
+        ]
+        if not names:
+            raise AssertionError(
+                f"{self.kind} {self.key!r} recorded with no difference"
+            )
+        return ", ".join(repr(name) for name in names)
 
     def sources(self) -> list[str]:
         """The candidates' source names in layer order, each once."""
@@ -128,13 +158,15 @@ class _Conflict[T]:
     def message(self) -> str:
         sources = self.sources()
         names = ", ".join(repr(name) for name in sources)
-        # The overlay may be a candidate itself (an explicit override), so the
-        # `use` can sit in any source after the first, not only a later one.
+        # The placement `_resolve_uses` enforces: the last candidate's source
+        # (an explicit override, where the overlay is a candidate itself) or
+        # any source after it.
         return (
             f"{self.kind} {self.key!r} is defined differently by sources {names}:"
-            f" they differ on {self.differing_field()!r}. Make the definitions"
+            f" they differ on {self.differing_fields()}. Make the definitions"
             " identical, or choose one: add `use: <source name>` for it under"
-            f" `annotations` in a source listed after {sources[0]!r}."
+            f" `annotations` in source {sources[-1]!r} or a source listed after"
+            " it."
         )
 
 
@@ -180,10 +212,10 @@ def _conflict[T](
         by_source.setdefault(name, []).append((name, item))
     for name, own in by_source.items():
         if _differs(kind, own):
-            field_name = _Conflict(kind, key, own).differing_field()
+            field_names = _Conflict(kind, key, own).differing_fields()
             raise ValueError(
                 f"{kind} {key!r} is declared twice, differently, within source"
-                f" {name!r}: the copies differ on {field_name!r}. `use` names a"
+                f" {name!r}: the copies differ on {field_names}. `use` names a"
                 " source, so it cannot choose between them; remove one."
             )
     if not _differs(kind, candidates):
@@ -191,10 +223,55 @@ def _conflict[T](
     return _Conflict(kind, key, candidates)
 
 
-def _pick[T](candidates: list[tuple[str, T]], chosen: str | None) -> tuple[str, T]:
-    if chosen is None:
+def _pick[T](candidates: list[tuple[str, T]], use: _Use | None) -> tuple[str, T]:
+    if use is None:
         return candidates[0]
-    return next(c for c in candidates if c[0] == chosen)
+    return next(c for c in candidates if c[0] == use.chosen)
+
+
+@dataclass(frozen=True)
+class _Dropped:
+    """A compared field a `use` discarded: losers set it, the winner did not."""
+
+    kind: str
+    key: str
+    field_name: str
+    losers: list[str]
+    use: _Use
+
+    def message(self) -> str:
+        noun = "source" if len(self.losers) == 1 else "sources"
+        losers = ", ".join(repr(n) for n in self.losers)
+        return (
+            f"{self.kind} {self.key!r}: `use: {self.use.chosen!r}` in source"
+            f" {self.use.source!r} takes the definition from source"
+            f" {self.use.chosen!r}, which leaves {self.field_name!r} unset, so"
+            f" the value set by {noun} {losers} is dropped. To keep it,"
+            f" annotate {self.field_name!r} on this {self.kind} under"
+            f" `annotations` in source {self.use.source!r}, beside the `use`:"
+            " an annotation fills a field the chosen definition left unset."
+        )
+
+
+def _dropped[T](
+    kind: str, key: str, candidates: list[tuple[str, T]], use: _Use | None
+) -> list[_Dropped]:
+    """The values *use* discards from its losers; none without a `use`."""
+    if use is None:
+        return []
+    _, winner = _pick(candidates, use)
+    dropped = []
+    for f in _DROP_WARNED_BY_KIND.get(kind, ()):
+        if not _is_default(getattr(winner, f)):
+            continue
+        losers = [
+            name
+            for name, item in candidates
+            if name != use.chosen and not _is_default(getattr(item, f))
+        ]
+        if losers:
+            dropped.append(_Dropped(kind, key, f, list(dict.fromkeys(losers)), use))
+    return dropped
 
 
 @dataclass(frozen=True)
@@ -238,13 +315,13 @@ def _resolve_uses(
     first_layer: Mapping[tuple[str, Hashable], int],
     conflicts: Mapping[tuple[str, Hashable], _Conflict[Any]],
     layer_index: Mapping[str, int],
-) -> dict[tuple[str, str], str]:
-    """``(kind, key) -> chosen source`` for every conflict a ``use`` resolves.
+) -> dict[tuple[str, str], _Use]:
+    """``(kind, key) -> the use`` for every conflict a ``use`` resolves.
 
     *keys*, *first_layer* and *conflicts* are indexed by ``(kind, identity)``;
     *layer_index* maps a source name to its position in the list.
     """
-    choices: dict[tuple[str, str], str] = {}
+    choices: dict[tuple[str, str], _Use] = {}
     resolved_by: dict[tuple[str, Hashable], str] = {}
     for use in uses:
         entity = (use.kind, use.ident)
@@ -287,7 +364,7 @@ def _resolve_uses(
                 f" {use.source!r}; keep one `use`"
             )
         resolved_by[entity] = use.source
-        choices[(conflict.kind, conflict.key)] = use.chosen
+        choices[(conflict.kind, conflict.key)] = use
     return choices
 
 
@@ -343,13 +420,15 @@ def _merge_relationship(
         for f in RELATIONSHIP_COMPARED
         if not _is_default(getattr(winner_rel, f))
     }
-    merged = winner_rel
-    for name, r in candidates:
-        if r.description:
-            merged = replace(merged, description=r.description)
-            provenance["description"] = name
-            break
-    return merged, provenance
+    updates: dict[str, Any] = {}
+    for f in RELATIONSHIP_FIRST_WINS:
+        for name, r in candidates:
+            value = getattr(r, f)
+            if not _is_default(value):
+                updates[f] = value
+                provenance[f] = name
+                break
+    return replace(winner_rel, **updates), provenance
 
 
 def _merge_table(tables: Iterable[TableSchema]) -> TableSchema:
@@ -473,25 +552,37 @@ def _endpoints(source: str, section: str, entry: Mapping[str, Any]) -> tuple[str
 
 
 def _parse_metric_fields(
-    source: str, key: str, values: Mapping[str, Any], convention: str | None
+    source: str, key: str, values: Mapping[str, Any], layer_source: SemanticSource
 ) -> MetricDefinition:
     """Annotated values read by ``YamlSource``'s own parser.
 
     So a value means what it would in an addition: ``tier: gold`` becomes
-    ``["gold"]``, a sensitivity entry becomes a ``SensitivityProperty``, and a
-    decomposition gets the annotating file's *convention* default.
+    ``["gold"]``, a sensitivity entry becomes a ``SensitivityProperty``, a
+    decomposition gets the annotating file's convention default, and an
+    unknown nested key is refused or warned about under the file's
+    ``expected_extras``. Messages locate the value as
+    ``annotations.metrics[<key>]``.
     """
-    raw: dict[str, Any] = {"metrics": [{"name": key, **values}]}
-    if convention is not None:
-        raw["decomposition_convention"] = {"convention": convention}
+    convention = expected_extras = None
+    if isinstance(layer_source, YamlSource):
+        convention = layer_source._decomposition_convention
+        expected_extras = layer_source._expected_extras
+    entry = {"name": key, **values}
+    where = f"annotations.metrics[{key!r}]"
     try:
-        parsed = YamlSource.from_raw(raw, _layered=True).get_metric(key)
+        _check_metric_keys(
+            entry,
+            label=f"source {source!r} {where}",
+            strict=expected_extras is not None,
+        )
+        parsed = _parse_metric(entry, where=where)
+        _apply_convention_default([parsed], convention)
+        validate_sensitivity([parsed])
     except ValueError as e:
         raise ValueError(
             f"source {source!r} annotates metric {key!r} with a value that"
             f" does not load: {e}"
         ) from e
-    assert parsed is not None  # one metric named `key` was just loaded
     return parsed
 
 
@@ -595,11 +686,19 @@ class LayeredSource:
         # (kind, key) -> the source whose definition won, for the reference
         # checks: provenance alone omits an entity whose fields are all default.
         winners: dict[tuple[str, str], str] = {}
+        # Values a `use` discarded, each with a reader of the merged field:
+        # warned about once the annotations, which can restore them, apply.
+        dropped: list[tuple[_Dropped, Callable[[], Any]]] = []
 
         self._metrics: dict[str, MetricDefinition] = {}
         for name, cands in metric_cands.items():
-            winner = _pick(cands, choices.get(("metric", name)))
+            use = choices.get(("metric", name))
+            winner = _pick(cands, use)
             winners[("metric", name)] = winner[0]
+            dropped.extend(
+                (d, lambda n=name, f=d.field_name: getattr(self._metrics[n], f))
+                for d in _dropped("metric", name, cands, use)
+            )
             merged, prov = _merge_metric(cands, winner)
             self._metrics[name] = merged
             self._record("metric", name, metric_first[name], prov)
@@ -607,8 +706,13 @@ class LayeredSource:
         self._relationships: dict[frozenset[str], Relationship] = {}
         for ends, cands in rel_cands.items():
             key = _edge_key(cands[0][1])
-            winner = _pick(cands, choices.get(("relationship", key)))
+            use = choices.get(("relationship", key))
+            winner = _pick(cands, use)
             winners[("relationship", key)] = winner[0]
+            dropped.extend(
+                (d, lambda e=ends, f=d.field_name: getattr(self._relationships[e], f))
+                for d in _dropped("relationship", key, cands, use)
+            )
             merged_rel, prov = _merge_relationship(cands, winner)
             self._relationships[ends] = merged_rel
             self._record("relationship", key, rel_first[ends], prov)
@@ -634,6 +738,9 @@ class LayeredSource:
         # `notes`) applies here to the merged entity under the fill-unset rule.
         for index, layer in enumerate(self._layers):
             self._apply_annotations(index, layer.name, annotations[index])
+        for drop, current in dropped:
+            if _is_default(current()):
+                logger.warning("%s", drop.message())
         # Built after the annotations, which can fill an edge's fields.
         self._rel_index = build_relationship_index(list(self._relationships.values()))
 
@@ -672,7 +779,19 @@ class LayeredSource:
                 )
             run(m, "drill_by", lambda: validate_drill_by([m], self._tables))
             run(m, "sensitivity", lambda: validate_sensitivity([m]))
-        validate_decompositions(metrics)
+        try:
+            validate_decompositions(metrics)
+        except _DecompositionCycleError as e:
+            declared = {
+                self._provenance.get(
+                    ("metric", name, "decompositions"), winners[("metric", name)]
+                )
+                for name in e.members
+            }
+            names = [layer.name for layer in self._layers if layer.name in declared]
+            noun = "source" if len(names) == 1 else "sources"
+            listed = ", ".join(repr(n) for n in names)
+            raise ValueError(f"{e} (declared by {noun} {listed})") from e
 
     def _check_overlay_references(self, winners: Mapping[tuple[str, str], str]) -> None:
         """Fail on overlay-owned edges and impacts that point at renamed things.
@@ -744,6 +863,8 @@ class LayeredSource:
                 "; it is this source's own addition, so write the field on the"
                 " addition itself"
             )
+        elif not hint:
+            hint = "; update or remove the annotation"
         raise ValueError(
             f"source {source!r} annotates {kind} {key!r}, but no earlier source"
             f" declares it{hint}"
@@ -760,7 +881,7 @@ class LayeredSource:
             raise ValueError(
                 f"{kind} {key!r}: {field_name!r} is already set by source"
                 f" {prior!r}, so source {source!r} cannot annotate it. An"
-                " annotation only fills fields no earlier source has set."
+                " annotation only fills fields no other source has set."
             )
         self._provenance[(kind, key, field_name)] = source
 
@@ -791,12 +912,7 @@ class LayeredSource:
         updates: dict[str, Any] = {}
         if values:
             layer_source = self._layers[index].source
-            convention = (
-                layer_source._decomposition_convention
-                if isinstance(layer_source, YamlSource)
-                else None
-            )
-            parsed = _parse_metric_fields(source, key, values, convention)
+            parsed = _parse_metric_fields(source, key, values, layer_source)
             for f in values:
                 self._claim("metric", key, f, source)
                 updates[f] = getattr(parsed, f)

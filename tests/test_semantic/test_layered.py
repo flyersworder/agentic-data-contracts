@@ -816,11 +816,15 @@ def test_identical_duplicates_within_one_source_count_once():
     assert [m.sql_expression for m in s.get_metrics()] == ["SUM(y)"]
 
 
-def test_conflict_message_points_at_use_after_the_first_source():
+def test_conflict_message_points_at_use_in_the_last_candidate_or_later():
+    # The remedy must agree with the placement rule `_resolve_uses` enforces:
+    # a `use` in a source between the candidates would itself be refused.
     with pytest.raises(
-        ValueError, match=r"'orders', 'customers'.*`use: <source name>`.*after 'orders'"
+        ValueError,
+        match=r"'orders', 'customers'.*`use: <source name>`.*in source 'customers'"
+        r" or a source listed after it",
     ):
-        LayeredSource([A, B])
+        LayeredSource([A, _ov({}), B])
 
 
 def test_use_listed_before_a_candidate_rejected():
@@ -944,3 +948,275 @@ def test_drill_by_validated_against_merged_tables():
     )
     with pytest.raises(ValueError, match=r"cust\.count.*c\.customers\.id.*'agent'"):
         LayeredSource([p, ov])
+
+
+# --- What a `use` drops, and how a conflict is reported --------------------
+
+_PROP = {
+    "name": "ignores_test_orders",
+    "description": "Test orders never count.",
+    "shadow": {"table": "s.o", "sql": "SELECT * FROM s.o WHERE NOT test"},
+    "expect": "unchanged",
+}
+_SENS_A = _layer("A", {"metrics": [_metric("m", "SUM(x)", sensitivity=[_PROP])]})
+_SENS_B = _layer("B", {"metrics": [_metric("m", "SUM(y)")]})
+_EDGE_A = _layer(
+    "A",
+    {
+        "relationships": [
+            {
+                "from": "s.o.cid",
+                "to": "s.c.id",
+                "type": "many_to_one",
+                "required_filter": "s.c.active",
+            }
+        ]
+    },
+)
+# The same edge read from the other end, with a different type and no filter.
+_EDGE_B = _layer(
+    "B", {"relationships": [{"from": "s.c.id", "to": "s.o.cid", "type": "one_to_one"}]}
+)
+_LAYERED_LOGGER = "agentic_data_contracts.semantic.layered"
+
+
+def test_metric_conflict_message_lists_every_differing_field():
+    with pytest.raises(
+        ValueError, match=r"metric 'm'.*differ on 'sql_expression', 'sensitivity'\."
+    ):
+        LayeredSource([_SENS_A, _SENS_B])
+
+
+def test_relationship_conflict_message_lists_every_differing_field():
+    with pytest.raises(
+        ValueError,
+        match=r"relationship 's\.o\.cid -> s\.c\.id'.*differ on 'type',"
+        r" 'required_filter'\.",
+    ):
+        LayeredSource([_EDGE_A, _EDGE_B])
+
+
+def test_use_that_drops_a_losers_sensitivity_warns(caplog):
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        s = LayeredSource([_SENS_A, _SENS_B, _ov({"metrics": {"m": {"use": "B"}}})])
+    m = s.get_metric("m")
+    assert m is not None and m.sensitivity == []
+    [record] = caplog.records
+    msg = record.getMessage()
+    assert record.levelno == logging.WARNING
+    for part in (
+        "metric 'm'",
+        "'sensitivity'",
+        "source 'A'",
+        "use: 'B'",
+        "annotate 'sensitivity'",
+        "in source 'agent'",
+    ):
+        assert part in msg, (part, msg)
+
+
+def test_use_that_drops_a_losers_required_filter_warns(caplog):
+    use = {"from": "s.o.cid", "to": "s.c.id", "use": "B"}
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        s = LayeredSource([_EDGE_A, _EDGE_B, _ov({"relationships": [use]})])
+    [r] = s.get_relationships()
+    assert r.required_filter is None
+    [record] = caplog.records
+    msg = record.getMessage()
+    for part in (
+        "relationship 's.o.cid -> s.c.id'",
+        "'required_filter'",
+        "source 'A'",
+        "use: 'B'",
+        "annotate 'required_filter'",
+        "in source 'agent'",
+    ):
+        assert part in msg, (part, msg)
+
+
+def test_annotating_the_dropped_value_onto_the_winner_keeps_it(caplog):
+    # The warning's remedy: the winner left the field unset, so the fill-unset
+    # rule lets the overlay annotate it, and nothing is dropped any more.
+    rel = {
+        "from": "s.o.cid",
+        "to": "s.c.id",
+        "use": "B",
+        "required_filter": "s.c.active",
+    }
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        m = LayeredSource(
+            [
+                _SENS_A,
+                _SENS_B,
+                _ov({"metrics": {"m": {"use": "B", "sensitivity": [_PROP]}}}),
+            ]
+        ).get_metric("m")
+        [r] = LayeredSource(
+            [_EDGE_A, _EDGE_B, _ov({"relationships": [rel]})]
+        ).get_relationships()
+    assert m is not None and [sp.name for sp in m.sensitivity] == [_PROP["name"]]
+    assert r.required_filter == "s.c.active"
+    assert caplog.records == []
+
+
+def test_use_choosing_the_source_that_sets_the_field_does_not_warn(caplog):
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        s = LayeredSource([_SENS_A, _SENS_B, _ov({"metrics": {"m": {"use": "A"}}})])
+    m = s.get_metric("m")
+    assert m is not None and len(m.sensitivity) == 1
+    assert caplog.records == []
+
+
+# --- Annotation parsing follows the layer's `expected_extras` --------------
+
+_OPERANDS = _layer("P", {"metrics": [_metric(n) for n in ("m", "a", "b")]})
+_TYPO_DECOMP = {
+    "operator": "product",
+    "operands": ["a", "b"],
+    "conventon": "fold_into",
+}
+
+
+def _strictness_overlay(expected_extras):
+    raw = {"annotations": {"metrics": {"m": {"decompositions": [_TYPO_DECOMP]}}}}
+    src = YamlSource.from_raw(raw, expected_extras=expected_extras, _layered=True)
+    return Layer("agent", src, annotations=src.layer_annotations, overlay=True)
+
+
+def test_strict_overlay_refuses_an_unknown_key_inside_an_annotation():
+    with pytest.raises(
+        ValueError,
+        match=r"'agent'.*'conventon'.*annotations\.metrics\['m'\] decompositions\[0\]",
+    ):
+        LayeredSource([_OPERANDS, _strictness_overlay([])])
+
+
+def test_non_strict_overlay_warns_locating_the_annotation(caplog):
+    with caplog.at_level(logging.WARNING):
+        s = LayeredSource([_OPERANDS, _strictness_overlay(None)])
+    m = s.get_metric("m")
+    assert m is not None and m.decompositions[0].convention is None
+    assert "annotations.metrics['m'] decompositions[0]" in caplog.text
+    assert "conventon" in caplog.text
+    assert "metrics[0]" not in caplog.text
+
+
+def test_annotation_parse_error_locates_the_annotation():
+    bad = {**_PROP, "name": " "}
+    with pytest.raises(
+        ValueError,
+        match=r"'agent'.*annotations\.metrics\['orders\.revenue'\] sensitivity\[\]",
+    ):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov({"metrics": {"orders.revenue": {"sensitivity": [bad]}}}),
+            ]
+        )
+
+
+# --- Message wording ----------------------------------------------------------
+
+
+def test_claim_message_holds_when_a_later_product_set_the_field():
+    later = {"metrics": [_metric("orders.revenue", domains=["finance"])]}
+    with pytest.raises(ValueError, match="no other source has set") as exc:
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov({"metrics": {"orders.revenue": {"domains": ["sales"]}}}),
+                _layer("finance", later),
+            ]
+        )
+    assert "no earlier source" not in str(exc.value)
+
+
+def test_unmatched_annotation_without_a_suggestion_gives_a_remedy():
+    with pytest.raises(
+        ValueError,
+        match=r"'agent' annotates metric 'nowhere'.*no earlier source declares it;"
+        r" update or remove the annotation",
+    ):
+        LayeredSource(
+            [_layer("orders", P), _ov({"metrics": {"nowhere": {"domains": ["s"]}}})]
+        )
+
+
+def test_decomposition_cycle_names_the_sources_that_declared_it():
+    orders = _layer(
+        "orders",
+        {
+            "metrics": [
+                _metric(
+                    "a", decompositions=[{"operator": "ratio", "operands": ["b", "c"]}]
+                ),
+                _metric("b"),
+                _metric("c"),
+            ]
+        },
+    )
+    back = {"decompositions": [{"operator": "ratio", "operands": ["a", "c"]}]}
+    with pytest.raises(
+        ValueError, match=r"cycle detected.*declared by sources 'orders', 'agent'"
+    ):
+        LayeredSource([orders, _ov({"metrics": {"b": back}})])
+
+
+def test_decomposition_cycle_within_one_overlay_names_it():
+    p = _layer("orders", {"metrics": [_metric("a"), _metric("b")]})
+    ov = _ov(
+        {
+            "metrics": {
+                "a": {
+                    "decompositions": [{"operator": "ratio", "operands": ["b", "b"]}]
+                },
+                "b": {
+                    "decompositions": [{"operator": "ratio", "operands": ["a", "a"]}]
+                },
+            }
+        }
+    )
+    with pytest.raises(ValueError, match=r"cycle detected.*declared by source 'agent'"):
+        LayeredSource([p, ov])
+
+
+# --- Field classification is complete ----------------------------------------
+
+
+def test_every_metric_field_is_compared_or_first_wins_exactly_once():
+    from dataclasses import fields
+
+    from agentic_data_contracts.semantic.base import MetricDefinition
+    from agentic_data_contracts.semantic.layered import (
+        METRIC_COMPARED,
+        METRIC_FIRST_WINS,
+    )
+
+    names = [f.name for f in fields(MetricDefinition) if f.name != "name"]
+    classified = [*METRIC_COMPARED, *METRIC_FIRST_WINS]
+    assert sorted(classified) == sorted(names), (
+        "a MetricDefinition field must be in exactly one of METRIC_COMPARED"
+        " and METRIC_FIRST_WINS"
+    )
+
+
+def test_every_relationship_field_is_classified():
+    from dataclasses import fields
+
+    from agentic_data_contracts.semantic.base import Relationship
+    from agentic_data_contracts.semantic.layered import (
+        RELATIONSHIP_COMPARED,
+        RELATIONSHIP_FIRST_WINS,
+        RELATIONSHIP_IDENTITY,
+    )
+
+    names = [f.name for f in fields(Relationship)]
+    classified = [
+        *RELATIONSHIP_IDENTITY,
+        *RELATIONSHIP_COMPARED,
+        *RELATIONSHIP_FIRST_WINS,
+    ]
+    assert sorted(classified) == sorted(names), (
+        "a Relationship field must be part of identity, compared, or first-wins,"
+        " exactly once"
+    )

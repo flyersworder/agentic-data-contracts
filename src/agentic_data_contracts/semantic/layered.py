@@ -639,11 +639,40 @@ class LayeredSource:
 
         # Overlay `yaml` layers defer these checks at their own load, so the
         # merged result is where a reference into a product is first checked.
-        merged_metrics = list(self._metrics.values())
-        validate_decompositions(merged_metrics)
-        validate_drill_by(merged_metrics, self._tables)
-        validate_sensitivity(merged_metrics)
+        self._validate_metrics(winners)
         self._check_overlay_references(winners)
+
+    def _validate_metrics(self, winners: Mapping[tuple[str, str], str]) -> None:
+        """Run the base validators per metric so a failure names its source.
+
+        The source is the one that supplied the failing field: the annotating
+        overlay when an annotation filled it, else the winning definition.
+        """
+
+        def run(m: MetricDefinition, field_name: str, check: Callable[[], None]):
+            try:
+                check()
+            except ValueError as e:
+                source = self._provenance.get(
+                    ("metric", m.name, field_name), winners[("metric", m.name)]
+                )
+                raise ValueError(f"{e} (declared by source {source!r})") from e
+
+        metrics = list(self._metrics.values())
+        # Operand resolution needs every name but not every decomposition, so
+        # each metric is checked beside operand-less stand-ins; only a cycle,
+        # which spans metrics, is left to the whole-set call below.
+        stand_ins = [replace(m, decompositions=[]) for m in metrics]
+        for m in metrics:
+            if m.decompositions:
+                run(
+                    m,
+                    "decompositions",
+                    lambda: validate_decompositions([m, *stand_ins]),
+                )
+            run(m, "drill_by", lambda: validate_drill_by([m], self._tables))
+            run(m, "sensitivity", lambda: validate_sensitivity([m]))
+        validate_decompositions(metrics)
 
     def _check_overlay_references(self, winners: Mapping[tuple[str, str], str]) -> None:
         """Fail on overlay-owned edges and impacts that point at renamed things.

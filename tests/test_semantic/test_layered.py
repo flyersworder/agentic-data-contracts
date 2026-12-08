@@ -872,7 +872,7 @@ def test_decomposition_into_a_renamed_metric_fails_on_the_merge():
         {"metrics": [_ratio("win_rate", "orders.won", "orders.all")]},
         overlay=True,
     )
-    with pytest.raises(ValueError, match=r"win_rate.*orders\.all"):
+    with pytest.raises(ValueError, match=r"win_rate.*orders\.all.*'agent'"):
         LayeredSource([p, ov])
 
 
@@ -942,5 +942,5 @@ def test_drill_by_validated_against_merged_tables():
             }
         }
     )
-    with pytest.raises(ValueError, match=r"cust\.count.*c\.customers\.id"):
+    with pytest.raises(ValueError, match=r"cust\.count.*c\.customers\.id.*'agent'"):
         LayeredSource([p, ov])

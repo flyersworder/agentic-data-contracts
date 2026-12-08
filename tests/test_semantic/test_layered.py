@@ -613,9 +613,11 @@ def test_annotated_decomposition_takes_the_overlay_convention_default():
     # The same entry written as an addition in the overlay file would get the
     # file's default; an annotation must mean what an addition means.
     decomp = {"operator": "product", "operands": ["orders.count", "orders.aov"]}
+    operands = {"metrics": [_metric("orders.count"), _metric("orders.aov")]}
     s = LayeredSource(
         [
             _layer("orders", P),
+            _layer("operands", operands),
             _ov(
                 {"metrics": {"orders.revenue": {"decompositions": [decomp]}}},
                 decomposition_convention={"convention": "split_evenly"},
@@ -829,3 +831,116 @@ def test_use_listed_before_a_candidate_rejected():
         r" candidate source 'customers'",
     ):
         LayeredSource([A, _ov({"metrics": {"cust.count": {"use": "customers"}}}), B])
+
+
+# --- Validating the merged result -----------------------------------------
+
+
+def _customers(columns=("customer_id",)):
+    return {
+        "tables": [
+            {
+                "schema": "c",
+                "table": "customers",
+                "columns": [{"name": c, "type": "int"} for c in columns],
+            }
+        ]
+    }
+
+
+def _ratio(name, *operands):
+    return _metric(
+        name, decompositions=[{"operator": "ratio", "operands": list(operands)}]
+    )
+
+
+def test_overlay_decomposition_into_product_metrics_loads():
+    p = _layer("orders", {"metrics": [_metric("orders.won"), _metric("orders.all")]})
+    ov = _layer(
+        "agent",
+        {"metrics": [_ratio("win_rate", "orders.won", "orders.all")]},
+        overlay=True,
+    )
+    win_rate = LayeredSource([p, ov]).get_metric("win_rate")
+    assert win_rate is not None and win_rate.decompositions
+
+
+def test_decomposition_into_a_renamed_metric_fails_on_the_merge():
+    p = _layer("orders", {"metrics": [_metric("orders.won"), _metric("orders.total")]})
+    ov = _layer(
+        "agent",
+        {"metrics": [_ratio("win_rate", "orders.won", "orders.all")]},
+        overlay=True,
+    )
+    with pytest.raises(ValueError, match=r"win_rate.*orders\.all"):
+        LayeredSource([p, ov])
+
+
+def test_overlay_join_to_a_renamed_column_fails_naming_the_source():
+    p = _layer("crm", _customers())
+    ov = _layer(
+        "agent",
+        {"relationships": [{"from": "s.o.cid", "to": "c.customers.id"}]},
+        overlay=True,
+    )
+    with pytest.raises(ValueError, match=r"'agent'.*c\.customers\.id.*no column 'id'"):
+        LayeredSource([p, ov])
+
+
+def test_overlay_join_to_an_undeclared_table_is_not_checked():
+    p = _layer("crm", _customers())
+    ov = _layer(
+        "agent",
+        {"relationships": [{"from": "s.o.cid", "to": "x.unknown.id"}]},
+        overlay=True,
+    )
+    assert len(LayeredSource([p, ov]).get_relationships()) == 1
+
+
+def test_overlay_can_declare_the_column_it_joins_on():
+    p = _layer("crm", _customers())
+    ov = _layer(
+        "agent",
+        {
+            **_customers(("id",)),
+            "relationships": [{"from": "s.o.cid", "to": "c.customers.id"}],
+        },
+        overlay=True,
+    )
+    s = LayeredSource([p, ov])
+    table = s.get_table_schema("c", "customers")
+    assert table is not None
+    assert [c.name for c in table.columns] == ["customer_id", "id"]
+
+
+def test_overlay_restating_a_product_edge_is_not_checked():
+    edge = {"from": "s.o.cid", "to": "c.customers.id"}
+    p = _layer("crm", {**_customers(), "relationships": [edge]})
+    ov = _layer("agent", {"relationships": [edge]}, overlay=True)
+    assert len(LayeredSource([p, ov]).get_relationships()) == 1
+
+
+def test_overlay_metric_impact_to_unknown_metric_fails():
+    p = _layer("orders", {"metrics": [_metric("orders.revenue")]})
+    ov = _layer(
+        "agent",
+        {"metric_impacts": [{"from": "orders.revenue", "to": "orders.gone"}]},
+        overlay=True,
+    )
+    with pytest.raises(ValueError, match=r"'agent'.*orders\.gone"):
+        LayeredSource([p, ov])
+
+
+def test_drill_by_validated_against_merged_tables():
+    p = _layer("crm", {**_customers(), "metrics": [_metric("cust.count")]})
+    ov = _ov(
+        {
+            "metrics": {
+                "cust.count": {
+                    "drill_by": [{"dimension": "id", "column": "c.customers.id"}]
+                }
+            }
+        }
+    )
+    with pytest.raises(ValueError, match=r"cust\.count.*c\.customers\.id"):
+        LayeredSource([p, ov])

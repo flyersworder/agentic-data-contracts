@@ -23,6 +23,9 @@ from agentic_data_contracts.semantic.base import (
     fuzzy_search_metrics,
     jsonify_extras,
     require_text,
+    validate_decompositions,
+    validate_drill_by,
+    validate_sensitivity,
 )
 from agentic_data_contracts.semantic.yaml_source import YamlSource
 
@@ -589,9 +592,14 @@ class LayeredSource:
         self._provenance: dict[tuple[str, str, str], str] = {}
         self._first_layer: dict[tuple[str, str], int] = {}
 
+        # (kind, key) -> the source whose definition won, for the reference
+        # checks: provenance alone omits an entity whose fields are all default.
+        winners: dict[tuple[str, str], str] = {}
+
         self._metrics: dict[str, MetricDefinition] = {}
         for name, cands in metric_cands.items():
             winner = _pick(cands, choices.get(("metric", name)))
+            winners[("metric", name)] = winner[0]
             merged, prov = _merge_metric(cands, winner)
             self._metrics[name] = merged
             self._record("metric", name, metric_first[name], prov)
@@ -600,6 +608,7 @@ class LayeredSource:
         for ends, cands in rel_cands.items():
             key = _edge_key(cands[0][1])
             winner = _pick(cands, choices.get(("relationship", key)))
+            winners[("relationship", key)] = winner[0]
             merged_rel, prov = _merge_relationship(cands, winner)
             self._relationships[ends] = merged_rel
             self._record("relationship", key, rel_first[ends], prov)
@@ -607,7 +616,8 @@ class LayeredSource:
         self._metric_impacts: list[MetricImpact] = []
         for (from_m, to_m), cands in impact_cands.items():
             key = f"{from_m} -> {to_m}"
-            _, impact = _pick(cands, choices.get(("metric_impact", key)))
+            source_name, impact = _pick(cands, choices.get(("metric_impact", key)))
+            winners[("metric_impact", key)] = source_name
             self._metric_impacts.append(impact)
             self._record("metric_impact", key, impact_first[(from_m, to_m)], {})
 
@@ -626,6 +636,50 @@ class LayeredSource:
             self._apply_annotations(index, layer.name, annotations[index])
         # Built after the annotations, which can fill an edge's fields.
         self._rel_index = build_relationship_index(list(self._relationships.values()))
+
+        # Overlay `yaml` layers defer these checks at their own load, so the
+        # merged result is where a reference into a product is first checked.
+        merged_metrics = list(self._metrics.values())
+        validate_decompositions(merged_metrics)
+        validate_drill_by(merged_metrics, self._tables)
+        validate_sensitivity(merged_metrics)
+        self._check_overlay_references(winners)
+
+    def _check_overlay_references(self, winners: Mapping[tuple[str, str], str]) -> None:
+        """Fail on overlay-owned edges and impacts that point at renamed things.
+
+        Only entities whose winning definition came from an overlay layer are
+        checked: a product's own entities were validated by the product, and an
+        overlay repeating one of them did not contribute it.
+        """
+        overlays = {layer.name for layer in self._layers if layer.overlay}
+        for rel in self._relationships.values():
+            source = winners[("relationship", _edge_key(rel))]
+            if source not in overlays:
+                continue
+            for endpoint in (rel.from_, rel.to):
+                table_key, _, column = endpoint.rpartition(".")
+                table = self._tables.get(table_key)
+                # An undeclared table is skipped, as `validate_drill_by` does.
+                if table is not None and all(c.name != column for c in table.columns):
+                    raise ValueError(
+                        f"source {source!r} relationship {_edge_key(rel)!r}:"
+                        f" endpoint {endpoint!r} names table {table_key!r}, which"
+                        f" has no column {column!r}. If the column was renamed,"
+                        " update the join; if it exists, declare it under `tables`"
+                        " in this source."
+                    )
+        for impact in self._metric_impacts:
+            key = f"{impact.from_metric} -> {impact.to_metric}"
+            source = winners[("metric_impact", key)]
+            if source not in overlays:
+                continue
+            for end in (impact.from_metric, impact.to_metric):
+                if end not in self._metrics:
+                    raise ValueError(
+                        f"source {source!r} metric_impact {key!r}: {end!r} is not"
+                        " a metric in the merged sources."
+                    )
 
     def _record(
         self, kind: str, key: str, first_layer: int, provenance: dict[str, str]

@@ -49,6 +49,12 @@ class SemanticSource(BaseModel):
     # the frozen snapshot holds the expressions it chose, so the digest already
     # covers its effect. ``freeze_semantic_source`` clears it.
     dialect: str | None = None
+    # Names this entry inside ``semantic.sources``, where it is required and
+    # unique; a single ``semantic.source`` ignores it. Layered load errors name
+    # the source by it. Kept out of ``contract_digest`` like ``dialect``
+    # (``_CANONICAL_EXCLUDE``): it is spent once the sources are merged and
+    # frozen, so serializing it, even as ``null``, would move existing digests.
+    name: str | None = None
 
     @model_validator(mode="after")
     def path_or_inline_required(self) -> Self:
@@ -203,10 +209,36 @@ class Domain(BaseModel):
 
 class SemanticConfig(BaseModel):
     source: SemanticSource | None = None
+    # An ordered list of named semantic sources, merged at load, as the layered
+    # alternative to a single ``source``. Always ``None`` after freezing, and
+    # kept out of ``contract_digest`` (``_CANONICAL_EXCLUDE``).
+    sources: list[SemanticSource] | None = None
     allowed_tables: list[AllowedTable] = Field(default_factory=list)
     forbidden_operations: list[str] = Field(default_factory=list)
     rules: list[SemanticRule] = Field(default_factory=list)
     domains: list[Domain] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _one_source_form(self) -> Self:
+        if self.sources is None:
+            return self
+        if self.source is not None:
+            raise ValueError(
+                "semantic sets both `source` and `sources` — pick one: use"
+                " `source` for a single source, `sources` for a layered list"
+            )
+        if not self.sources:
+            raise ValueError("semantic `sources` is empty — list at least one source")
+        seen: set[str] = set()
+        for i, entry in enumerate(self.sources):
+            if not entry.name:
+                raise ValueError(f"semantic.sources[{i}] needs a `name`")
+            if entry.name in seen:
+                raise ValueError(
+                    f"semantic.sources has a duplicate source name '{entry.name}'"
+                )
+            seen.add(entry.name)
+        return self
 
 
 class ResourceConfig(BaseModel):

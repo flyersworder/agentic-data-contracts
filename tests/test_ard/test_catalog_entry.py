@@ -343,3 +343,9 @@ def test_contract_without_convention_keeps_stable_canonical_bytes(
     payload = json.loads(contract_canonical_bytes(contract))
     decomp = payload["semantic"]["source"]["inline"]["metrics"][0]["decompositions"][0]
     assert decomp == {"operator": "product", "operands": ["volume", "rate"]}
+
+
+def test_canonical_bytes_omit_sources_and_name(fixtures_dir):
+    payload = json.loads(contract_canonical_bytes(_contract(fixtures_dir)))
+    assert "sources" not in payload["semantic"]
+    assert "name" not in payload["semantic"]["source"]

@@ -962,7 +962,7 @@ A document is one model, with its `name`, `datasets`, `relationships` and `metri
 
 Metric expressions, of either scope, are passed through unchanged. They name the model's datasets and fields, which may be renamed or computed, not physical columns, so Ossie gives a metric no `source_model`: set one in our vendor block when the expression does read one table as written.
 
-**Cardinality.** A relationship may declare `cardinality`: `ManyToOne` (the default when absent), `OneToMany` or `OneToOne` (apache/ossie#794). It is decided one side at a time. A side whose dataset declares keys is unique exactly when its columns are one of them; a side with no keys is taken at the declared cardinality:
+**Cardinality.** A relationship may declare `cardinality`: `ManyToOne` (the default when absent), `OneToMany` or `OneToOne` (apache/ossie#794). A declared cardinality is the relationship's type. With none declared, the type is read off the keys one side at a time: a side whose dataset declares keys is unique exactly when its columns are one of them (in any case or order, as the spec resolves field names), and a side with no keys is taken at the `ManyToOne` default:
 
 | `from` side unique | `to` side unique | Type |
 | --- | --- | --- |
@@ -971,7 +971,7 @@ Metric expressions, of either scope, are passed through unchanged. They name the
 | ✓ | ✗ | `one_to_many` |
 | ✗ | ✗ | `many_to_many` |
 
-Keys win over the declaration because trusting it is not free: `RelationshipChecker` fires its fan-out warning only on `one_to_many`, so a `ManyToOne` join whose `to` columns are not a declared key would otherwise read as safe while it multiplies rows. A declared cardinality that keys contradict is named in a warning. Keys are optional in Ossie, and their absence is not evidence of fan-out — a model that declares no keys reads exactly as its cardinality says. `one_to_many` and `OneToMany` are both accepted; `ManyToMany`, which the spec does not define, is read as `many_to_many` with a warning, and any other value as the default with a warning.
+A declared cardinality the keys contradict is named in a warning, and stands, with one exception: when the keys read `one_to_many`, that is the type. `RelationshipChecker` fires its fan-out warning only on `one_to_many`, so keys may add that flag to a declaration but never take it away. Keys are optional in Ossie, and their absence is not evidence of fan-out, so a dataset with no keys contradicts nothing. `OneToMany`, `one_to_many` and `one-to-many` are all accepted; `ManyToMany`, which the spec does not define, is read as `many_to_many` with a warning, and any other value is named and read as if absent.
 
 Composite-key relationships are **skipped with a warning** rather than split into one edge per column pair — our `Relationship` has single-column endpoints, and splitting would assert two joins that are each individually wrong. Declare those in a `YamlSource` overlay.
 

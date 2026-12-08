@@ -321,6 +321,81 @@ def test_legacy_custom_extensions_still_load_and_are_named_once(
     assert "nonportable_extensions" in legacy[0].getMessage()
 
 
+def test_both_extension_spellings_on_one_entity_are_both_read(
+    tmp_path: Path,
+) -> None:
+    """A producer on the new key beside our block on the old one: neither is lost."""
+    import json
+
+    doc = _doc(
+        metrics=[_metric({"sql": "SUM(orders.amount)"}, name="revenue")],
+        nonportable_extensions=[{"vendor_name": "ACME", "data": {"k": 1}}],
+        custom_extensions=[
+            {
+                "vendor_name": "AGENTIC_DATA_CONTRACTS",
+                "data": json.dumps({"metrics": {"revenue": {"tier": ["core"]}}}),
+            }
+        ],
+    )
+    source = _load(tmp_path, doc)
+    assert _get(source, "revenue").tier == ["core"]
+    assert source.get_extras()["ossie_custom_extensions"] == {
+        "sales": {"ACME": {"k": 1}}
+    }
+
+
+def test_a_vendor_under_both_spellings_takes_the_current_block(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    doc = _doc(
+        nonportable_extensions=[{"vendor_name": "ACME", "data": {"v": "new"}}],
+        custom_extensions=[{"vendor_name": "ACME", "data": '{"v": "old"}'}],
+    )
+    with caplog.at_level(logging.WARNING):
+        source = _load(tmp_path, doc)
+    assert source.get_extras()["ossie_custom_extensions"] == {
+        "sales": {"ACME": {"v": "new"}}
+    }
+    assert any("'ACME'" in r.getMessage() for r in caplog.records)
+
+
+def test_an_unknown_root_key_beside_a_legacy_wrapper_is_named(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    model = _doc()
+    del model["version"]
+    doc = {
+        "version": "0.2.0.dev0",
+        "semantic_model": [model],
+        "nonportable_extensions": _ours({"metrics": {}}),
+    }
+    with caplog.at_level(logging.WARNING):
+        _load(tmp_path, doc)
+    assert any(
+        "nonportable_extensions" in r.getMessage()
+        and "semantic_model" in r.getMessage()
+        for r in caplog.records
+        if "not read" in r.getMessage()
+    )
+
+
+def test_a_legacy_wrappers_root_declarations_are_read_without_remark(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Earlier documents declared their dialects and vendors at the root."""
+    model = _doc()
+    del model["version"]
+    doc = {
+        "version": "0.2.0.dev0",
+        "dialects": ["ANSI_SQL"],
+        "vendors": ["ACME"],
+        "semantic_model": [model],
+    }
+    with caplog.at_level(logging.WARNING):
+        _load(tmp_path, doc)
+    assert not [r for r in caplog.records if "not read" in r.getMessage()]
+
+
 def test_an_unknown_model_level_key_is_named(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -406,11 +481,49 @@ def test_a_declared_cardinality_stands_where_no_keys_are_declared(
     assert _type(tmp_path, _joined(cardinality)) == expected
 
 
-def test_a_declared_key_refines_a_side_the_cardinality_leaves_open(
+def test_a_declared_cardinality_stands_beside_a_key_it_does_not_contradict(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """ManyToOne says nothing of the ``from`` side; a key there makes it one."""
+    """ManyToOne claims nothing of the ``from`` side, so a key there is no conflict."""
     doc = _joined("ManyToOne", from_keys=["customer_id"])
+    with caplog.at_level(logging.WARNING):
+        assert _type(tmp_path, doc) == "many_to_one"
+    assert caplog.records == []
+
+
+def test_keys_never_take_the_fan_out_flag_off_a_declaration(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A keyed ``from`` side that contradicts OneToMany must not yield many_to_many.
+
+    The fan-out check fires only on one_to_many, so reading the keys here
+    would silence the warning the author's declaration asks for.
+    """
+    doc = _joined("OneToMany", from_keys=["id"])
+    with caplog.at_level(logging.WARNING):
+        assert _type(tmp_path, doc) == "one_to_many"
+    [record] = caplog.records
+    assert "'r'" in record.getMessage()
+    assert "from" in record.getMessage()
+
+
+def test_a_contradiction_that_implies_no_fan_out_keeps_the_declaration(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """ManyToOne whose ``to`` side is keyed elsewhere: named, and kept as declared."""
+    doc = _joined("ManyToOne", to_keys=["id"])
+    with caplog.at_level(logging.WARNING):
+        assert _type(tmp_path, doc) == "many_to_one"
+    [record] = caplog.records
+    assert "'r'" in record.getMessage()
+    assert "fanning out" not in record.getMessage()
+
+
+def test_keys_are_matched_to_columns_ignoring_case(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Ossie field names resolve case-insensitively; a key is no exception."""
+    doc = _joined("OneToOne", from_keys=["Customer_ID"], to_keys=["CUSTOMER_ID"])
     with caplog.at_level(logging.WARNING):
         assert _type(tmp_path, doc) == "one_to_one"
     assert caplog.records == []
@@ -442,10 +555,11 @@ def test_an_absent_cardinality_contradicted_by_keys_is_not_named(
     assert caplog.records == []
 
 
-def test_a_cardinality_is_matched_ignoring_case_and_underscores(
-    tmp_path: Path,
+@pytest.mark.parametrize("spelling", ["one_to_many", "one-to-many", "One To Many"])
+def test_a_cardinality_is_matched_ignoring_case_and_separators(
+    tmp_path: Path, spelling: str
 ) -> None:
-    assert _type(tmp_path, _joined("one_to_many")) == "one_to_many"
+    assert _type(tmp_path, _joined(spelling)) == "one_to_many"
 
 
 def test_many_to_many_is_read_though_the_spec_has_no_name_for_it(
@@ -456,11 +570,13 @@ def test_many_to_many_is_read_though_the_spec_has_no_name_for_it(
     assert any("ManyToMany" in r.getMessage() for r in caplog.records)
 
 
-def test_an_unknown_cardinality_is_named_and_read_as_the_default(
+def test_an_unknown_cardinality_is_named_and_read_as_if_absent(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Keys decide, as with no cardinality; here they say the ``to`` side fans out."""
+    doc = _joined("Sideways", from_keys=["customer_id"], to_keys=["id"])
     with caplog.at_level(logging.WARNING):
-        assert _type(tmp_path, _joined("Sideways")) == "many_to_one"
+        assert _type(tmp_path, doc) == "one_to_many"
     assert any("Sideways" in r.getMessage() for r in caplog.records)
 
 

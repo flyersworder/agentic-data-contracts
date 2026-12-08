@@ -129,7 +129,20 @@ _QUOTING_DIALECTS = ("bigquery", "tsql")
 _SPEC_VERSION = "0.3.0.dev0"
 _KNOWN_VERSIONS = frozenset({_SPEC_VERSION, "0.2.0.dev0", "0.1.1"})
 
+#: Root keys of a legacy ``semantic_model`` document. ``dialects`` and
+#: ``vendors`` were root declarations of the dialects and vendors in use,
+#: which the current spec's migration note says to drop; they carry nothing
+#: to read.
+_WRAPPER_KEYS = frozenset({"version", "semantic_model", "dialects", "vendors"})
+
 #: Keys ``0.3.0.dev0`` renamed: current name -> (old name, what changed).
+#: With both on one entity, dialects take the current key alone: one dialect
+#: in both lists is the likely case, and the fallback to the first declared
+#: entry would otherwise depend on list order. Extension blocks are merged,
+#: the current key's block kept for a vendor in both: two vendors' blocks
+#: under the two spellings are a producer upgraded beside an author who was
+#: not, and dropping either loses a whole vendor.
+_MERGED_ON_BOTH = frozenset({"nonportable_extensions"})
 _RENAMED_KEYS: dict[str, tuple[str, str]] = {
     "nonportable_dialects": (
         "dialects",
@@ -181,6 +194,16 @@ _CARDINALITY: dict[tuple[bool, bool], str] = {
     (True, False): "one_to_many",
     (False, False): "many_to_many",
 }
+
+
+def _is_key(columns: list[str], keys: list[tuple[str, ...]]) -> bool:
+    """Whether *columns* are one of *keys*: a set of fields, names in any case.
+
+    The spec resolves field names case-insensitively and defines a key as the
+    set of its fields, so neither case nor order may decide uniqueness.
+    """
+    wanted = frozenset(str(c).casefold() for c in columns)
+    return any(frozenset(str(k).casefold() for k in key) == wanted for key in keys)
 
 
 def _normalize_ai_context(value: Any) -> dict[str, Any] | None:
@@ -345,6 +368,15 @@ def _models(raw: Any, path: str | Path) -> list[dict[str, Any]]:
             f"Ossie model {path} has no `datasets` at the root. A current"
             " Ossie document is one model, with `name` and `datasets` at the"
             " root (the earlier `semantic_model` list is also read)."
+        )
+    stray = sorted(str(k) for k in raw if k not in _WRAPPER_KEYS)
+    if stray:
+        logger.warning(
+            "OssieSource: %s has key(s) beside its `semantic_model` list, which"
+            " are not read: %s. In a legacy document every model property sits"
+            " inside a `semantic_model` entry.",
+            path,
+            ", ".join(stray),
         )
     models = entry_list(raw.get("semantic_model"), where="semantic_model")
     if not models:
@@ -665,25 +697,25 @@ class OssieSource:
         """Translate Ossie relationships into single-column edges.
 
         Ossie relationships are dataset-to-dataset with parallel
-        ``from_columns``/``to_columns`` lists. Their cardinality is decided
-        one side at a time: a side whose dataset declares keys is unique
-        exactly when its columns are one of them, and a side with no keys is
-        taken at the relationship's ``cardinality`` (apache/ossie#794), which
-        is ``ManyToOne`` when absent.
+        ``from_columns``/``to_columns`` lists, and a ``cardinality``
+        (apache/ossie#794) that is ``ManyToOne`` when absent.
 
-        Keys win over a declared cardinality because trusting the declaration
-        is not free: ``RelationshipChecker._check_fan_out`` fires only on
-        ``one_to_many``, so reading a join whose ``to`` columns are
-        demonstrably not a key as ``many_to_one`` silently disables the
-        row-multiplication warning on an aggregate. A declaration the keys
-        contradict is named. An absent one is not: the default is no author's
-        claim, and before #794 keys were all there was.
+        The keys are read one side at a time: a side whose dataset declares
+        keys is unique exactly when its columns are one of them, and a side
+        with no keys is taken at the cardinality. With no cardinality declared
+        (or an unknown one), that reading is the type, as before #794.
 
-        Keys are optional in Ossie, though, and absence of a key is not
-        evidence of fan-out. When a dataset declares no keys at all there is
-        nothing to contradict the cardinality, so it stands — otherwise every
-        model that simply omits keys would flood the fan-out checker with
-        false positives.
+        A declared cardinality stands, with one exception: when the keys read
+        ``one_to_many``, that is the type. ``RelationshipChecker._check_fan_out``
+        fires only on ``one_to_many``, so the keys may add the fan-out flag
+        but must never take it away; reading a contradicted ``OneToMany`` as
+        the keys' ``many_to_many`` would silence the warning the author asked
+        for. A declaration the keys contradict is named either way.
+
+        Keys are optional in Ossie, and absence of a key is not evidence of
+        fan-out, so a dataset with no keys contradicts nothing — otherwise
+        every model that simply omits keys would flood the fan-out checker
+        with false positives.
 
         Composite joins are skipped rather than split. Our ``Relationship``
         has single-column endpoints, so emitting one edge per column pair
@@ -737,60 +769,69 @@ class OssieSource:
             self._record_entity_extensions(model_name, "relationships", rel_name, rel)
             ai = _normalize_ai_context(rel.get("ai_context")) or {}
             declared = rel.get("cardinality")
-            claim = self._cardinality_claim(rel_name, declared)
+            claim, explicit = self._cardinality_claim(rel_name, declared)
             from_keys = keys_by_dataset.get(rel.get("from", ""), [])
             to_keys = keys_by_dataset.get(rel.get("to", ""), [])
-            # A side with keys is decided by them; one without, by the claim.
-            from_unique = (
-                tuple(from_cols) in {tuple(k) for k in from_keys}
-                if from_keys
-                else claim[0]
-            )
-            to_unique = (
-                tuple(to_cols) in {tuple(k) for k in to_keys} if to_keys else claim[1]
-            )
-            contradicted = [
-                side
-                for side, claimed, keyed, unique in (
-                    ("from", claim[0], bool(from_keys), from_unique),
-                    ("to", claim[1], bool(to_keys), to_unique),
-                )
-                if claimed and keyed and not unique
-            ]
-            if declared is not None and contradicted:
-                logger.warning(
-                    "OssieSource: relationship %r declares cardinality %r, but"
-                    " its %s columns are not a declared key of that dataset;"
-                    " the keys are read, so the join is treated as fanning out.",
-                    rel_name,
-                    declared,
-                    " and ".join(contradicted),
-                )
+            # What the keys say, a side without keys taken at the claim.
+            from_unique = _is_key(from_cols, from_keys) if from_keys else claim[0]
+            to_unique = _is_key(to_cols, to_keys) if to_keys else claim[1]
+            by_keys = _CARDINALITY[(from_unique, to_unique)]
+            rel_type = by_keys
+            if explicit:
+                # The declaration stands, unless the keys say the join fans
+                # out: the fan-out check reads only one_to_many, so the keys
+                # may add that flag but never take it away.
+                rel_type = by_keys if by_keys == "one_to_many" else _CARDINALITY[claim]
+                contradicted = [
+                    side
+                    for side, claimed, keyed, unique in (
+                        ("from", claim[0], bool(from_keys), from_unique),
+                        ("to", claim[1], bool(to_keys), to_unique),
+                    )
+                    if claimed and keyed and not unique
+                ]
+                if contradicted:
+                    logger.warning(
+                        "OssieSource: relationship %r declares cardinality %r,"
+                        " but its %s columns are not a declared key of that"
+                        " dataset; it is read as %s.",
+                        rel_name,
+                        declared,
+                        " and ".join(contradicted),
+                        rel_type,
+                    )
 
             self._relationships.append(
                 Relationship(
                     from_=f"{from_table}.{from_column}",
                     to=f"{to_table}.{to_column}",
-                    type=_CARDINALITY[(from_unique, to_unique)],
+                    type=rel_type,
                     description=str(ai.get("instructions", "")),
                 )
             )
 
     @staticmethod
-    def _cardinality_claim(rel_name: str, declared: Any) -> tuple[bool, bool]:
-        """What a declared cardinality says of each side; the default if absent."""
+    def _cardinality_claim(
+        rel_name: str, declared: Any
+    ) -> tuple[tuple[bool, bool], bool]:
+        """What a cardinality says of each side, and whether it was declared.
+
+        An unknown value is named and read as if absent: the default, with
+        the keys deciding, as before #794.
+        """
         if declared is None:
-            return _DEFAULT_CLAIM
-        claim = _CARDINALITY_CLAIMS.get(str(declared).replace("_", "").casefold())
+            return _DEFAULT_CLAIM, False
+        spelled = "".join(c for c in str(declared) if c not in "_- ").casefold()
+        claim = _CARDINALITY_CLAIMS.get(spelled)
         if claim is None:
             logger.warning(
                 "OssieSource: relationship %r declares cardinality %r, which is"
-                " not ManyToOne, OneToMany or OneToOne; it is read as the"
-                " default, ManyToOne.",
+                " not ManyToOne, OneToMany or OneToOne; it is read as if"
+                " absent, from the keys.",
                 rel_name,
                 declared,
             )
-            return _DEFAULT_CLAIM
+            return _DEFAULT_CLAIM, False
         if claim == _CARDINALITY_CLAIMS["manytomany"]:
             logger.warning(
                 "OssieSource: relationship %r declares cardinality %r, which the"
@@ -798,7 +839,7 @@ class OssieSource:
                 rel_name,
                 declared,
             )
-        return claim
+        return claim, True
 
     def _load_metrics(
         self,
@@ -969,16 +1010,22 @@ class OssieSource:
         """*entity*'s value under *key*, or under the name it had before 0.3.
 
         The old name is still read and counted, for one warning per document
-        after the load (:meth:`_warn_legacy_keys`). When an entity has both,
-        the current key is read and the old one ignored: merging the two would
-        make the result depend on which list a dialect or vendor was found in
-        first.
+        after the load (:meth:`_warn_legacy_keys`). An entity with both is
+        read as ``_MERGED_ON_BOTH`` says.
         """
         legacy_key = _RENAMED_KEYS[key][0]
         current, legacy = entity.get(key), entity.get(legacy_key)
         if legacy is not None and count:
             use = (key, current is not None)
             self._legacy_uses[use] = self._legacy_uses.get(use, 0) + 1
+        if (
+            key in _MERGED_ON_BOTH
+            and isinstance(current, list)
+            and isinstance(legacy, list)
+        ):
+            # Legacy first: a vendor in both keeps the later, current block,
+            # and `_extension_blocks` names it.
+            return legacy + current
         return current if current is not None else legacy
 
     def _warn_legacy_keys(self, path: str | Path) -> None:
@@ -986,14 +1033,18 @@ class OssieSource:
         for (key, ignored), uses in self._legacy_uses.items():
             legacy_key, change = _RENAMED_KEYS[key]
             if ignored:
+                outcome = (
+                    f"both are read, and a vendor in both keeps its `{key}` block"
+                    if key in _MERGED_ON_BOTH
+                    else f"`{legacy_key}` is ignored there"
+                )
                 logger.warning(
-                    "OssieSource: %s has %d entity(ies) with both `%s` and `%s`;"
-                    " `%s` is ignored there.",
+                    "OssieSource: %s has %d entity(ies) with both `%s` and `%s`; %s.",
                     path,
                     uses,
                     legacy_key,
                     key,
-                    legacy_key,
+                    outcome,
                 )
             else:
                 logger.warning(

@@ -819,3 +819,13 @@ def test_conflict_message_points_at_use_after_the_first_source():
         ValueError, match=r"'orders', 'customers'.*`use: <source name>`.*after 'orders'"
     ):
         LayeredSource([A, B])
+
+
+def test_use_listed_before_a_candidate_rejected():
+    # A resolver listed before a candidate never saw that candidate's definition.
+    with pytest.raises(
+        ValueError,
+        match=r"`use` in source 'agent' for metric 'cust\.count' comes before"
+        r" candidate source 'customers'",
+    ):
+        LayeredSource([A, _ov({"metrics": {"cust.count": {"use": "customers"}}}), B])

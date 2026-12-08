@@ -234,10 +234,12 @@ def _resolve_uses(
     keys: Mapping[tuple[str, Hashable], str],
     first_layer: Mapping[tuple[str, Hashable], int],
     conflicts: Mapping[tuple[str, Hashable], _Conflict[Any]],
+    layer_index: Mapping[str, int],
 ) -> dict[tuple[str, str], str]:
     """``(kind, key) -> chosen source`` for every conflict a ``use`` resolves.
 
-    *keys*, *first_layer* and *conflicts* are indexed by ``(kind, identity)``.
+    *keys*, *first_layer* and *conflicts* are indexed by ``(kind, identity)``;
+    *layer_index* maps a source name to its position in the list.
     """
     choices: dict[tuple[str, str], str] = {}
     resolved_by: dict[tuple[str, Hashable], str] = {}
@@ -262,6 +264,18 @@ def _resolve_uses(
                 f"source {use.source!r} resolves {use.kind} {key!r} with"
                 f" use: {use.chosen!r}, which must name one of"
                 f" {conflict.sources()}, the sources that define it"
+            )
+        # "A later source resolves it": a resolver listed before a candidate
+        # never saw that candidate's definition. Equal is the explicit
+        # override, where the overlay chooses its own addition.
+        later = [n for n in conflict.sources() if layer_index[n] > use.index]
+        if later:
+            noun = "source" if len(later) == 1 else "sources"
+            names = ", ".join(repr(n) for n in later)
+            raise ValueError(
+                f"`use` in source {use.source!r} for {use.kind} {key!r} comes"
+                f" before candidate {noun} {names}; a `use` must be in the last"
+                " candidate's source or a source listed after it"
             )
         prior = resolved_by.get(entity)
         if prior is not None:
@@ -561,7 +575,8 @@ class LayeredSource:
         ]
         # The one place a conflict gets resolved: (kind, key) -> the source
         # whose definition wins, which `_pick` reads below.
-        choices = _resolve_uses(uses, keys, first_by_entity, conflicts)
+        layer_index = {layer.name: i for i, layer in enumerate(layers)}
+        choices = _resolve_uses(uses, keys, first_by_entity, conflicts, layer_index)
         unresolved = [c for c in conflicts.values() if (c.kind, c.key) not in choices]
         if unresolved:
             raise ValueError("\n".join(c.message() for c in unresolved))

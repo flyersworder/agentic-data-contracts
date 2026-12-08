@@ -3,18 +3,14 @@
 \section{What Lookup Still Buys}
 \label{sec:buys}
 
-With the knowledge equal, lookup has shown no detectable accuracy lead over
-the paste on DABStep's rule-matching tasks, on the gaps questions or on
-LiveSQLBench (Sections~\ref{sec:delivery} and~\ref{sec:authoring}).
+With the knowledge equal, lookup showed no detectable accuracy lead on
+DABStep's rule-matching tasks, the gaps questions or LiveSQLBench
+(Sections~\ref{sec:delivery} and~\ref{sec:authoring}).
 This section measures what else it buys: lower cost and more capacity as
-the contract grows, and a log of what each run fetched.
+the contract grows, and a log of what each run fetched (the log analysis
+is exploratory).
 
-\emph{Predicted:} the pasted YAML loses accuracy as databases are added,
-and lookup loses some but less (none held: accuracy stayed at the ceiling);
-lookup is cheaper at four databases, holds where the paste does not fit and
-uses fewer tokens than the prose KB at 22; and that KB stays within 5
-points of itself at one database. The log
-analysis is exploratory.
+
 
 \subsection{Cost and capacity as the contract grows}
 \label{sec:scale}
@@ -71,8 +67,8 @@ for equivalence\ifextended; the upper end of the exact two-sided
 of knowledge\fi.
 \mLuna{}'s paste of all 22
 contracts (551k tokens) still scores 98.3\%. With no
-detectable drop to compare, our predictions that lookup would drop less, or
-drop at all, both fail. This is an easy regime (each question names its
+detectable drop to compare, the predictions that lookup would drop less, or
+at all, fail. This is an easy regime (each question names its
 metric, and the padding is other databases under distinct names), not a
 test of context rot~\cite{nolima,context-rot}.
 
@@ -102,10 +98,9 @@ metric listing.\fi
 \label{sec:audit}
 
 Every governed lookup names the definition it returns, so a run's trace
-records which definitions the agent fetched before it wrote a query.
-This is not provenance in the database
-sense~\cite{buneman-provenance}: it records what was read, not what the
-answer was derived from. In the scale experiment the final SQL contains
+records which definitions the agent fetched before it wrote a query: what
+was read, not provenance in the database
+sense~\cite{buneman-provenance}. In the scale experiment the final SQL contains
 a looked-up metric's expression verbatim in 87 to 98\% of the three
 models' lookup runs\ifextended{} (91\% of \mLuna{}'s, 98\% of \mSol{}'s
 and 87\% of \mQwen{}'s; 174 to 180 of each cell's 180 runs kept a

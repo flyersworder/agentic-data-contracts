@@ -37,6 +37,10 @@
 \setlength{\columnsep}{0.28in}
 
 \input{preamble}
+% The predictions table (Section 3.6) is taller than the default 0.7 of a
+% page allowed to a full-width float at the top; without this it is held
+% back and every later table queues behind it to the end of the document.
+\renewcommand{\dbltopfraction}{0.85}
 
 \title{\vspace{-2em}\bfseries Two Missing Facts: Knowledge-Equal Evaluation of a Context Layer on Two Benchmarks}
 

@@ -254,20 +254,77 @@ the data are produced or analysed (pre-registration, by commits to our
 repository and not in a third-party registry).
 
 \textbf{How to read the results.} A \emph{prediction} in this paper is
-one fixed this way. Each result section carries a line, \emph{Predicted},
-that names the predictions it reports, failed ones included; ``as
-predicted'' in the text reports one that held. Every comparison, interval
-and $p$-value that line does not cover was chosen after data had been seen
-and is \emph{exploratory}; we repeat the word where a claim leans on one.
+one fixed this way. Table~\ref{tab:predicted} lists the predictions behind
+the results reported here, failed ones included; ``as predicted'' in the
+text reports one that held. Every comparison, interval and $p$-value that
+neither the table nor \ifextended\appref{app:predictions}\else the extended version's index\fi{} covers was chosen
+after data had been seen and is \emph{exploratory}; we repeat the word
+where a claim leans on one.
 
 In all, 98 predictions were fixed in 22 commits: 56 held\ifextended{} (32 by a
 directional
 significance test, 10 by a count or point estimate, 7 ties and 7 one-sided
 bounds)\fi, 3 held in part, one was read as
 equivalent, 30 failed, and 8 were not read because the check that their
-experiment's treatment had worked failed; one was fixed after two repeats' totals had been seen. Table~\ref{tab:ledger} counts them
-by family, failures included, and \ifextended\appref{app:predictions}\else the extended version\fi{} lists each with its commit and outcome.
+experiment's treatment had worked failed; one was fixed after two repeats' totals had been seen. \ifextended Table~\ref{tab:ledger} counts them
+by family, failures included, and \appref{app:predictions}\else The extended version\fi{} lists each with its commit and outcome.
 
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.97}
+\ifextended\def\predw{0.71\textwidth}\else\def\predw{0.76\textwidth}\fi
+\begin{tabular}{@{}lL{\predw}ll@{}}
+\toprule
+\tabhead{Sec.} & \tabhead{Prediction, fixed before its run or analysis} & \tabhead{Models} & \tabhead{Outcome} \\
+\midrule
+\ref{sec:decomposition} & On the hard tasks the contract beats the manual, and it beats the emptied contract & luna & held \\
+ & The emptied contract gains less than half as much over the bare schema as the full contract does (hard tasks) & luna & held \\
+ & With the cap on tool calls doubled to 80, the contract still beats the manual on the hard tasks & Qwen & held \\
+ & Dropping the emptied contract's rule to follow its (now blank) definitions at least halves its abstentions & sol & failed \\
+\midrule
+\ref{sec:one-fact} & The first note (an empty list means ``all'') closes a smaller share of the contract's lead on Qwen than on sol (all 401 tasks) & Qwen, sol & held \\
+ & Over all 401 tasks, luna's share lies between Qwen's and sol's & luna & failed \\
+ & The first note raises accuracy on the other hard tasks, those outside the rule-matching subset & luna & held \\
+\ref{sec:second-fact} & The second note (the fees of all matching rules add up) raises accuracy on the rule-matching tasks & all three & held \\
+ & It still does with the cap doubled to 80 tool calls (Qwen) and on 120 new total-fee questions that are not DABStep tasks & luna, Qwen & held \\
+ & For a note as long as the second that only repeats the manual, a lift of 5 hard-task points is ruled out & luna & held \\
+\ref{sec:catches} & Together the two notes close over half of the contract's lead over the manual on the hard tasks & luna & held \\
+ & For the manual with both notes, a deficit of 5 points or more against the contract is ruled out & luna & failed \\
+\ref{sec:plain} & The original contract's YAML, pasted into the prompt, ties the manual with both notes & luna & held \\
+ & The same tie on Qwen (the manual with both notes scored higher) & Qwen & failed \\
+ & Appending the two notes to that pasted YAML, which already holds both facts, raises its accuracy & Qwen & held \\
+\midrule
+\ref{sec:delivery} & With the original contract, looking it up ties pasting it on luna and beats pasting it on Qwen & luna, Qwen & held \\
+ & With the reworded contract, a lookup lead of 5 points or more over the paste is ruled out & all three & held \\
+ & Rewording detectably raises the accuracy of the looked-up contract on Qwen and of the paste on luna & Qwen, luna & failed \\
+\midrule
+\ref{sec:gaps} & An author (a model session) with the data open recovers two thirds of the facts we removed from a KB that the data can reveal, most often those it shows outright; an author without the data recovers at most one in five & authors & held \\
+ & The contract that author writes beats the KB with the facts removed & pooled & held \\
+\ref{sec:lsb-knowledge} & On LiveSQLBench the KB in the prompt beats the bare schema & luna, Qwen & held \\
+ & A contract compiled from that KB and looked up beats the same contract pasted & luna & failed \\
+ & Corrections written from some tasks' reference answers raise accuracy on tasks they were not written from & luna & failed \\
+\ref{sec:disagreement} & Tasks whose three repeats give different answers are more often tasks a missing fact affects, on both benchmarks & luna, Qwen & held \\
+\midrule
+\ref{sec:scale} & As the contract grows to hold more databases, the pasted YAML loses accuracy & all three & equivalent \\
+ & Lookup loses accuracy too, but less than the pasted YAML & all three & failed \\
+ & At four databases lookup costs less than the pasted YAML (luna, sol); it still runs where that paste no longer fits (Qwen) & all three & held \\
+ & At 22 databases a loss of 5 points for the knowledge pasted as prose is ruled out, and lookup uses fewer input tokens than it & Qwen & held \\
+\bottomrule
+\end{tabular}
+\caption{The predictions behind the results reported here. Rows of
+Sections~\ref{sec:one-fact} to~\ref{sec:delivery} are on the rule-matching
+tasks unless they name another set. ``Beats'' and ``raises'' are read by a
+significance test, ``ruled out'' by a 90\% interval; \emph{equivalent}
+means the loss stayed inside the 5-point margin. The rows cover 49 of the 98 predictions (38
+held, 10 failed, one equivalent); the other 49 (18 held, 20 failed, 3 held
+in part, 8 not read) are in
+\ifextended\appref{app:predictions}\else the extended version~\cite{extended}\fi.}
+\label{tab:predicted}
+\end{table*}
+
+\ifextended
 \begin{table}[t]
 \centering
 \footnotesize
@@ -295,6 +352,7 @@ where this paper reports from each family; the rest of each family, and
 the constructed procedures, are in \ifextended Appendices~\ref{app:dab} to~\ref{app:chain}\else the extended version~\cite{extended}\fi.}
 \label{tab:ledger}
 \end{table}
+\fi
 
 The unit is the task. With three repeats a task scores 0 to 3 for each
 arm, and a comparison counts the tasks on which each arm scores higher,

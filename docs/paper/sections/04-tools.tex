@@ -30,11 +30,7 @@ row is from the chain sweep.}
 \label{tab:decomposition}
 \end{table}
 
-\emph{Predicted:} in the chain sweep, \mLuna{}'s lead and knowledge step,
-with the emptied contract's step under half of the lead over the schema;
-\mQwen{}'s lead at 80 tool calls; and a halving of \mSol{}'s abstentions
-once the emptied contract's rule is dropped (failed). The earlier ablation
-sweeps fixed no predictions, so the rest is exploratory.
+
 
 \textbf{The lead to explain.}\label{sec:panel-gaps} The contract leads
 the manual by 19.9 hard-task points on \mSol{} (116 tasks to 9; 95\%
@@ -55,7 +51,8 @@ Table~\ref{tab:decomposition} asks first what the tools do with nothing to
 deliver. \armH{} keeps the tools, the rules and every name, and has nothing
 to look up (Section~\ref{sec:hollow}). The step from \armH{}
 to \armC{} therefore measures what the knowledge adds when the tools are
-already there.
+already there. The ablation sweeps fixed no predictions; the chain sweep's
+are in Table~\ref{tab:predicted}.
 
 \textbf{Restoring the knowledge is the large step on all seven models.}
 From \armH{} to \armC{} accuracy rises by 50.0 hard-task points on

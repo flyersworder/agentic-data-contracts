@@ -718,6 +718,67 @@ def test_use_with_annotation_fields_applies_them_to_the_choice():
     assert m.description == "Counts each customer once."
 
 
+def test_metric_impact_stewardship_text_first_wins_silently(caplog):
+    def impact(text, reviewed):
+        return {
+            "metric_impacts": [
+                {
+                    "from": "m1",
+                    "to": "m2",
+                    "evidence": f"e-{text}",
+                    "description": f"d-{text}",
+                    "last_reviewed": reviewed,
+                }
+            ]
+        }
+
+    with caplog.at_level(logging.WARNING):
+        s = LayeredSource(
+            [
+                _layer("a", impact("a", "2026-01-01")),
+                _layer("b", impact("b", "2026-06-01")),
+            ]
+        )
+    [i] = s.get_metric_impacts()
+    assert (i.evidence, i.description) == ("e-a", "d-a")
+    assert str(i.last_reviewed) == "2026-01-01"
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+def test_metric_impact_merge_takes_first_text_and_winners_compared_fields():
+    def impact(c, text):
+        return {
+            "metric_impacts": [
+                {"from": "m1", "to": "m2", "confidence": c, "description": text}
+            ]
+        }
+
+    s = LayeredSource(
+        [
+            _layer("a", impact("verified", "from a")),
+            _layer("b", impact("hypothesized", "from b")),
+            _ov({"metric_impacts": [{"from": "m1", "to": "m2", "use": "b"}]}),
+        ]
+    )
+    [i] = s.get_metric_impacts()
+    assert i.confidence == "hypothesized"
+    assert i.description == "from a"
+
+
+def test_use_that_only_resolved_an_impact_description_is_stale():
+    def impact(text):
+        return {"metric_impacts": [{"from": "m1", "to": "m2", "description": text}]}
+
+    with pytest.raises(ValueError, match=r"m1 -> m2.*no conflict.*stale"):
+        LayeredSource(
+            [
+                _layer("a", impact("x")),
+                _layer("b", impact("y")),
+                _ov({"metric_impacts": [{"from": "m1", "to": "m2", "use": "b"}]}),
+            ]
+        )
+
+
 def test_use_resolves_a_metric_impact_conflict():
     def impact(c):
         return {"metric_impacts": [{"from": "m1", "to": "m2", "confidence": c}]}
@@ -1132,6 +1193,27 @@ def test_use_keeping_only_some_of_a_losers_sensitivity_warns(caplog):
     assert "annotate 'sensitivity'" not in msg
 
 
+def test_use_whose_overlay_annotation_sets_a_different_value_says_to_change_it(
+    caplog,
+):
+    # The winner left `sensitivity` unset but the overlay's own annotation set
+    # another value, so "annotate it" is not the remedy: the annotation exists.
+    entry = {"use": "B", "sensitivity": [_PROP_2]}
+    with caplog.at_level(logging.WARNING, logger=_LAYERED_LOGGER):
+        s = LayeredSource([_SENS_A, _SENS_B, _ov({"metrics": {"m": entry}})])
+    m = s.get_metric("m")
+    assert m is not None and [p.name for p in m.sensitivity] == [_PROP_2["name"]]
+    [record] = caplog.records
+    msg = record.getMessage()
+    for part in (
+        "source 'A'",
+        "use: 'B'",
+        "change the value of the 'sensitivity' annotation in source 'agent'",
+    ):
+        assert part in msg, (part, msg)
+    assert "To keep it, annotate" not in msg
+
+
 def test_winning_sensitivity_containing_every_loser_entry_does_not_warn(caplog):
     a = _layer("A", {"metrics": [_metric("m", "SUM(x)", sensitivity=[_PROP])]})
     b = _layer("B", {"metrics": [_metric("m", "SUM(y)", sensitivity=[_PROP_2, _PROP])]})
@@ -1280,6 +1362,24 @@ def test_every_metric_field_is_compared_or_first_wins_exactly_once():
     assert sorted(classified) == sorted(names), (
         "a MetricDefinition field must be in exactly one of METRIC_COMPARED"
         " and METRIC_FIRST_WINS"
+    )
+
+
+def test_every_metric_impact_field_is_classified():
+    from dataclasses import fields
+
+    from agentic_data_contracts.semantic.base import MetricImpact
+    from agentic_data_contracts.semantic.layered import (
+        IMPACT_COMPARED,
+        IMPACT_FIRST_WINS,
+        IMPACT_IDENTITY,
+    )
+
+    names = [f.name for f in fields(MetricImpact)]
+    classified = [*IMPACT_IDENTITY, *IMPACT_COMPARED, *IMPACT_FIRST_WINS]
+    assert sorted(classified) == sorted(names), (
+        "a MetricImpact field must be part of identity, compared, or first-wins,"
+        " exactly once"
     )
 
 

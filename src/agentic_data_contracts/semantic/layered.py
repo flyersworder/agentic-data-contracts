@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from agentic_data_contracts.adapters.base import Column, TableSchema
@@ -110,11 +110,17 @@ _DROP_WARNED_BY_KIND: dict[str, tuple[str, ...]] = {
     "relationship": ("required_filter", "preferred"),
 }
 
-_IMPACT_COMPARED = tuple(f.name for f in fields(MetricImpact))
+#: A metric impact's two endpoints identify it, so they are never compared.
+#: `direction` and `confidence` change what the agent concludes, so a
+#: difference conflicts; the rest is the data team's stewardship text, first
+#: source wins silently, as a metric's description does.
+IMPACT_IDENTITY = ("from_metric", "to_metric")
+IMPACT_COMPARED = ("direction", "confidence")
+IMPACT_FIRST_WINS = ("evidence", "description", "last_reviewed")
 _COMPARED_BY_KIND: dict[str, tuple[str, ...]] = {
     "metric": METRIC_COMPARED,
     "relationship": RELATIONSHIP_COMPARED,
-    "metric_impact": _IMPACT_COMPARED,
+    "metric_impact": IMPACT_COMPARED,
 }
 
 
@@ -257,7 +263,7 @@ class _Dropped:
             )
         )
 
-    def message(self, losers: Sequence[str]) -> str:
+    def message(self, losers: Sequence[str], final: Any) -> str:
         noun = "source" if len(losers) == 1 else "sources"
         names = ", ".join(repr(n) for n in losers)
         chosen, resolver = self.use.chosen, self.use.source
@@ -265,6 +271,16 @@ class _Dropped:
             f"{self.kind} {self.key!r}: `use: {chosen!r}` in source"
             f" {resolver!r} takes the definition from source {chosen!r}"
         )
+        if not self.winner_set and not _is_default(final):
+            # The overlay's own annotation filled the field, with a value that
+            # lacks the loser's: the annotation exists, so change its value.
+            return (
+                f"{head}, which leaves {self.field_name!r} unset, but an"
+                f" annotation in source {resolver!r} set a different value, so"
+                f" the value set by {noun} {names} is dropped. To keep it,"
+                f" change the value of the {self.field_name!r} annotation in"
+                f" source {resolver!r} to carry it."
+            )
         if not self.winner_set:
             return (
                 f"{head}, which leaves {self.field_name!r} unset, so the value"
@@ -479,6 +495,30 @@ def _merge_relationship(
                 provenance[f] = name
                 break
     return replace(winner_rel, **updates), provenance
+
+
+def _merge_impact(
+    candidates: list[tuple[str, MetricImpact]],
+    winner: tuple[str, MetricImpact],
+) -> tuple[MetricImpact, dict[str, str]]:
+    """The winner's compared fields, plus the first non-default stewardship text."""
+    winner_name, winner_impact = winner
+    provenance = {
+        f: winner_name
+        for f in IMPACT_COMPARED
+        if not _is_default(getattr(winner_impact, f))
+    }
+    updates: dict[str, Any] = {}
+    for f in IMPACT_FIRST_WINS:
+        for name, i in candidates:
+            value = getattr(i, f)
+            if not _is_default(value):
+                updates[f] = value
+                provenance[f] = name
+                break
+        else:
+            updates[f] = getattr(winner_impact, f)
+    return replace(winner_impact, **updates), provenance
 
 
 def _merge_table(tables: Iterable[TableSchema]) -> TableSchema:
@@ -770,10 +810,11 @@ class LayeredSource:
         self._metric_impacts: list[MetricImpact] = []
         for (from_m, to_m), cands in impact_cands.items():
             key = f"{from_m} -> {to_m}"
-            source_name, impact = _pick(cands, choices.get(("metric_impact", key)))
-            winners[("metric_impact", key)] = source_name
-            self._metric_impacts.append(impact)
-            self._record("metric_impact", key, impact_first[(from_m, to_m)], {})
+            winner = _pick(cands, choices.get(("metric_impact", key)))
+            winners[("metric_impact", key)] = winner[0]
+            merged_impact, prov = _merge_impact(cands, winner)
+            self._metric_impacts.append(merged_impact)
+            self._record("metric_impact", key, impact_first[(from_m, to_m)], prov)
 
         table_cands, table_first = _collect(
             layers, lambda s: s.get_table_schemas().items(), lambda kv: kv[0]
@@ -789,9 +830,10 @@ class LayeredSource:
         for index, layer in enumerate(self._layers):
             self._apply_annotations(index, layer.name, annotations[index])
         for drop, current in dropped:
-            lost = drop.lost(current())
+            final = current()
+            lost = drop.lost(final)
             if lost:
-                logger.warning("%s", drop.message(lost))
+                logger.warning("%s", drop.message(lost, final))
         # Built after the annotations, which can fill an edge's fields.
         self._rel_index = build_relationship_index(list(self._relationships.values()))
 

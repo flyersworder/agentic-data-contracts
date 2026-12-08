@@ -326,7 +326,10 @@ when both values are mappings, which covers Ossie's
   `required_filter` and `preferred` (Ossie derives `type` from each
   product's own keys, so a shared dimension keyed in one product and not the
   other conflicts here);
-- metric impacts (every field).
+- a metric impact's `direction` and `confidence`, which change what the agent
+  concludes. Its `evidence`, `description` and `last_reviewed` are the data
+  team's stewardship text, so the first source that sets each wins silently,
+  as for a metric (see "Which metric fields count in a collision").
 
 Identical entities from two sources count once. A conflict is a load error
 naming both sources, unless a later source resolves it with `use`:

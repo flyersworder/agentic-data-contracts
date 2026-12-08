@@ -112,6 +112,11 @@ METRIC_IMPACT_KEYS = frozenset(
     }
 )
 
+#: Sections a layer's ``annotations`` block may carry: the per-entity facts a
+#: later layer states about entities an earlier layer defined. Exported so the
+#: merge in ``LayeredSource`` and this validator read one list.
+ANNOTATION_SECTIONS = frozenset({"metrics", "relationships", "metric_impacts"})
+
 
 def _sorted_keys(keys: Collection[Any]) -> list[Any]:
     """Order a key set for display without assuming the keys are strings.
@@ -203,6 +208,40 @@ def _check_entry_keys(
     )
 
 
+def _check_metric_keys(m: dict[str, Any], *, label: str, strict: bool) -> None:
+    """Apply :func:`_check_entry_keys` to one metric entry and its nested lists.
+
+    *label* locates the entry in messages: ``metrics[0] (name)`` for a file's
+    own metric, ``annotations.metrics['name']`` for a ``LayeredSource``
+    annotation parsed apart from its file.
+    """
+    _check_entry_keys(m, METRIC_KEYS, where=label, strict=strict)
+    for j, d in enumerate(
+        entry_list(m.get("decompositions"), where=f"{label} decompositions")
+    ):
+        _check_entry_keys(
+            d, DECOMPOSITION_KEYS, where=f"{label} decompositions[{j}]", strict=strict
+        )
+    for j, dd in enumerate(entry_list(m.get("drill_by"), where=f"{label} drill_by")):
+        _check_entry_keys(
+            dd, DRILL_BY_KEYS, where=f"{label} drill_by[{j}]", strict=strict
+        )
+    for j, sp in enumerate(
+        entry_list(m.get("sensitivity"), where=f"{label} sensitivity")
+    ):
+        _check_entry_keys(
+            sp, SENSITIVITY_KEYS, where=f"{label} sensitivity[{j}]", strict=strict
+        )
+        shadow = sp.get("shadow")
+        if isinstance(shadow, dict):
+            _check_entry_keys(
+                shadow,
+                SHADOW_KEYS,
+                where=f"{label} sensitivity[{j}] shadow",
+                strict=strict,
+            )
+
+
 def _check_nested_keys(
     raw: dict[str, Any],
     expected_extras: Collection[str] | None,
@@ -224,33 +263,9 @@ def _check_nested_keys(
         return entry_list(value, where=where)
 
     for i, m in enumerate(_entries(raw.get("metrics"), "metrics")):
-        label = f"metrics[{i}] ({m.get('name', '?')})"
-        _check_entry_keys(m, METRIC_KEYS, where=label, strict=strict)
-        for j, d in enumerate(
-            _entries(m.get("decompositions"), f"{label} decompositions")
-        ):
-            _check_entry_keys(
-                d,
-                DECOMPOSITION_KEYS,
-                where=f"{label} decompositions[{j}]",
-                strict=strict,
-            )
-        for j, dd in enumerate(_entries(m.get("drill_by"), f"{label} drill_by")):
-            _check_entry_keys(
-                dd, DRILL_BY_KEYS, where=f"{label} drill_by[{j}]", strict=strict
-            )
-        for j, sp in enumerate(_entries(m.get("sensitivity"), f"{label} sensitivity")):
-            _check_entry_keys(
-                sp, SENSITIVITY_KEYS, where=f"{label} sensitivity[{j}]", strict=strict
-            )
-            shadow = sp.get("shadow")
-            if isinstance(shadow, dict):
-                _check_entry_keys(
-                    shadow,
-                    SHADOW_KEYS,
-                    where=f"{label} sensitivity[{j}] shadow",
-                    strict=strict,
-                )
+        _check_metric_keys(
+            m, label=f"metrics[{i}] ({m.get('name', '?')})", strict=strict
+        )
 
     for i, t in enumerate(_entries(raw.get("tables"), "tables")):
         label = f"tables[{i}] ({t.get('schema', '?')}.{t.get('table', '?')})"
@@ -283,6 +298,23 @@ def _check_nested_keys(
         )
 
 
+def _read_layer_annotations(value: Any) -> dict[str, Any]:
+    """Validate a layer's ``annotations`` block; a bare header means none."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(
+            f"annotations must be a mapping of sections, got {type(value).__name__}"
+        )
+    unknown = _sorted_keys(set(value) - ANNOTATION_SECTIONS)
+    if unknown:
+        raise ValueError(
+            f"annotations: unknown section(s) {unknown}; expected among"
+            f" {sorted(ANNOTATION_SECTIONS)}"
+        )
+    return dict(value)
+
+
 def _shadow_from(raw: Any, *, where: str) -> Shadow:
     """Parse one ``shadow:`` block, refusing a non-mapping loudly.
 
@@ -301,6 +333,92 @@ def _shadow_from(raw: Any, *, where: str) -> Shadow:
     )
 
 
+def _parse_metric(m: dict[str, Any], *, where: str = "metrics[]") -> MetricDefinition:
+    """One metric entry as ``YamlSource`` reads it.
+
+    *where* prefixes the location in a value error. ``LayeredSource`` parses
+    an annotation with it set to ``annotations.metrics['name']``, so an
+    annotated value means, and fails, as the same entry written as an
+    addition would.
+    """
+    tier = as_list(m.get("tier"))
+    domains = as_list(m.get("domains"))
+    return MetricDefinition(
+        name=require_text(m.get("name"), where=f"{where} name"),
+        description=as_text(m.get("description")),
+        sql_expression=as_text(m.get("sql_expression")),
+        source_model=as_text(m.get("source_model")),
+        # `as_list`, not `list(... or [])`: the latter turned a
+        # single authored filter string into one bogus filter per
+        # character, and froze them into `contract_digest`.
+        filters=as_list(m.get("filters")),
+        domains=domains,
+        tier=tier,
+        indicator_kind=m.get("indicator_kind"),
+        business_owner=m.get("business_owner"),
+        operational_owner=m.get("operational_owner"),
+        last_reviewed=parse_review_date(m.get("last_reviewed")),
+        untranslated=(
+            None if m.get("untranslated") is None else as_text(m.get("untranslated"))
+        ),
+        # `require_text` when present: a blank FROM would read as
+        # declared while declaring nothing.
+        from_sql=(
+            None
+            if m.get("from_sql") is None
+            else require_text(m.get("from_sql"), where=f"{where} from_sql")
+        ),
+        grain=(
+            None
+            if m.get("grain") is None
+            else require_text(m.get("grain"), where=f"{where} grain")
+        ),
+        decompositions=[
+            Decomposition(
+                operator=require_text(
+                    d.get("operator"),
+                    where=f"{where} decompositions[] operator",
+                ),
+                operands=as_list(d.get("operands")),
+                convention=d.get("convention"),
+                convention_operand=d.get("convention_operand"),
+            )
+            for d in m.get("decompositions") or []
+        ],
+        drill_by=[
+            DrillDimension(
+                # `require_text`, not `as_text`: a blank dimension
+                # renders into `lookup_metric` as `{"dimension": ""}`
+                # and `validate_drill_by` checks only `column`, so
+                # nothing downstream would ever catch it.
+                dimension=require_text(
+                    dd.get("dimension"),
+                    where=f"{where} drill_by[] dimension",
+                ),
+                column=require_text(
+                    dd.get("column"), where=f"{where} drill_by[] column"
+                ),
+            )
+            for dd in m.get("drill_by") or []
+        ],
+        sensitivity=[
+            SensitivityProperty(
+                name=require_text(
+                    sp.get("name"),
+                    where=f"{where} sensitivity[] name",
+                ),
+                description=require_text(
+                    sp.get("description"),
+                    where=f"{where} sensitivity[] description",
+                ),
+                shadow=_shadow_from(sp.get("shadow"), where=f"{where} sensitivity[]"),
+                expect=as_text(sp.get("expect")),
+            )
+            for sp in m.get("sensitivity") or []
+        ],
+    )
+
+
 class YamlSource:
     """Loads metric and table definitions from a YAML file."""
 
@@ -309,10 +427,13 @@ class YamlSource:
         path: str | Path,
         *,
         expected_extras: Collection[str] | None = None,
+        _layered: bool = False,
     ) -> None:
         raw = yaml.safe_load(Path(path).read_text())
         self._load_from_raw(
-            raw if raw is not None else {}, expected_extras=expected_extras
+            raw if raw is not None else {},
+            expected_extras=expected_extras,
+            layered=_layered,
         )
 
     @classmethod
@@ -321,6 +442,7 @@ class YamlSource:
         raw: dict[str, Any],
         *,
         expected_extras: Collection[str] | None = None,
+        _layered: bool = False,
     ) -> YamlSource:
         """Build a source from already-parsed semantic data — no file access.
 
@@ -328,7 +450,7 @@ class YamlSource:
         its semantics inline and rebuild them on a consumer with no filesystem.
         """
         obj = cls.__new__(cls)
-        obj._load_from_raw(raw, expected_extras=expected_extras)
+        obj._load_from_raw(raw, expected_extras=expected_extras, layered=_layered)
         return obj
 
     def _load_from_raw(
@@ -336,6 +458,7 @@ class YamlSource:
         raw: dict[str, Any],
         *,
         expected_extras: Collection[str] | None = None,
+        layered: bool = False,
     ) -> None:
         if not isinstance(raw, dict):
             raise ValueError(
@@ -343,6 +466,27 @@ class YamlSource:
                 f" {type(raw).__name__}. Expected top-level keys among"
                 f" {sorted(SEMANTIC_KEYS)}."
             )
+        self._layer_annotations: dict[str, Any] | None = None
+        if layered:
+            # A layered snapshot is frozen into one source whose extras keys
+            # become `expected_extras` and `inline` keys, both text-only, so a
+            # non-text key would load here and fail only at freezing.
+            for key in raw:
+                if not isinstance(key, str):
+                    raise ValueError(
+                        f"top-level key {key!r} is not text (YAML reads it as"
+                        f" {type(key).__name__}), and freezing a layered source"
+                        f" needs text keys; quote it, as '{key}':"
+                    )
+            # `annotations` is this layer's vocabulary, not an extra: take it out
+            # before the extras split so `expected_extras` never sees it. Its
+            # presence is kept, even when empty: on the first source it is an
+            # error.
+            raw = dict(raw)
+            if "annotations" in raw:
+                self._layer_annotations = _read_layer_annotations(
+                    raw.pop("annotations")
+                )
         extras = {k: v for k, v in raw.items() if k not in SEMANTIC_KEYS}
         _apply_extras_policy(extras, expected_extras)
         _check_nested_keys(raw, expected_extras)
@@ -350,93 +494,21 @@ class YamlSource:
         default_convention = _parse_convention_default(
             raw.get("decomposition_convention")
         )
+        # Kept for `LayeredSource`: a decomposition this file writes as an
+        # annotation is parsed apart from the file, and must still get the
+        # file's default, as the same entry written as an addition would.
+        self._decomposition_convention = default_convention
+        # Kept for the same reason: an annotation's nested keys are checked
+        # as strictly as the file's own entries.
+        self._expected_extras = (
+            None if expected_extras is None else list(expected_extras)
+        )
         self._metrics = []
         # `or []` at every section: a bare `metrics:` header loads as None,
         # and the nested guard is already defensive about exactly this shape,
         # so without it the guard passes and this loop dies two lines later.
         for m in raw.get("metrics") or []:
-            tier = as_list(m.get("tier"))
-            domains = as_list(m.get("domains"))
-            self._metrics.append(
-                MetricDefinition(
-                    name=require_text(m.get("name"), where="metrics[] name"),
-                    description=as_text(m.get("description")),
-                    sql_expression=as_text(m.get("sql_expression")),
-                    source_model=as_text(m.get("source_model")),
-                    # `as_list`, not `list(... or [])`: the latter turned a
-                    # single authored filter string into one bogus filter per
-                    # character, and froze them into `contract_digest`.
-                    filters=as_list(m.get("filters")),
-                    domains=domains,
-                    tier=tier,
-                    indicator_kind=m.get("indicator_kind"),
-                    business_owner=m.get("business_owner"),
-                    operational_owner=m.get("operational_owner"),
-                    last_reviewed=parse_review_date(m.get("last_reviewed")),
-                    untranslated=(
-                        None
-                        if m.get("untranslated") is None
-                        else as_text(m.get("untranslated"))
-                    ),
-                    # `require_text` when present: a blank FROM would read as
-                    # declared while declaring nothing.
-                    from_sql=(
-                        None
-                        if m.get("from_sql") is None
-                        else require_text(m.get("from_sql"), where="metrics[] from_sql")
-                    ),
-                    grain=(
-                        None
-                        if m.get("grain") is None
-                        else require_text(m.get("grain"), where="metrics[] grain")
-                    ),
-                    decompositions=[
-                        Decomposition(
-                            operator=require_text(
-                                d.get("operator"),
-                                where="metrics[] decompositions[] operator",
-                            ),
-                            operands=as_list(d.get("operands")),
-                            convention=d.get("convention"),
-                            convention_operand=d.get("convention_operand"),
-                        )
-                        for d in m.get("decompositions") or []
-                    ],
-                    drill_by=[
-                        DrillDimension(
-                            # `require_text`, not `as_text`: a blank dimension
-                            # renders into `lookup_metric` as `{"dimension": ""}`
-                            # and `validate_drill_by` checks only `column`, so
-                            # nothing downstream would ever catch it.
-                            dimension=require_text(
-                                dd.get("dimension"),
-                                where="metrics[] drill_by[] dimension",
-                            ),
-                            column=require_text(
-                                dd.get("column"), where="metrics[] drill_by[] column"
-                            ),
-                        )
-                        for dd in m.get("drill_by") or []
-                    ],
-                    sensitivity=[
-                        SensitivityProperty(
-                            name=require_text(
-                                sp.get("name"),
-                                where="metrics[] sensitivity[] name",
-                            ),
-                            description=require_text(
-                                sp.get("description"),
-                                where="metrics[] sensitivity[] description",
-                            ),
-                            shadow=_shadow_from(
-                                sp.get("shadow"), where="metrics[] sensitivity[]"
-                            ),
-                            expect=as_text(sp.get("expect")),
-                        )
-                        for sp in m.get("sensitivity") or []
-                    ],
-                )
-            )
+            self._metrics.append(_parse_metric(m))
         self._tables: dict[str, TableSchema] = {}
         for t in raw.get("tables") or []:
             key = (
@@ -485,9 +557,24 @@ class YamlSource:
             for i in raw.get("metric_impacts") or []
         ]
         _apply_convention_default(self._metrics, default_convention)
-        validate_decompositions(self._metrics)
-        validate_drill_by(self._metrics, self._tables)
+        # A layer's operands and drill-by columns may be defined by another
+        # layer, so `LayeredSource` runs these two on the merged result.
+        # `validate_sensitivity` needs nothing outside the source.
+        if not layered:
+            validate_decompositions(self._metrics)
+            validate_drill_by(self._metrics, self._tables)
         validate_sensitivity(self._metrics)
+
+    @property
+    def layer_annotations(self) -> dict[str, Any] | None:
+        """The ``annotations`` block read in layered mode, ``{}`` when empty.
+
+        ``None`` when the document has no ``annotations`` key, or was not
+        loaded in layered mode.
+        """
+        if self._layer_annotations is None:
+            return None
+        return dict(self._layer_annotations)
 
     def get_metrics(self) -> list[MetricDefinition]:
         return list(self._metrics)

@@ -1,0 +1,30 @@
+# The agent team's yaml overlay, the last layer of `contract.yml`. It
+# annotates what the two Ossie products declare, and adds a metric that
+# decomposes into one metric from each product: a cross-product reference
+# that only validates against the merged result. Neither product lists
+# `customers.is_test`, which the join's required filter reads, so the overlay
+# declares it under its own `tables:`.
+annotations:
+  relationships:
+    - from: sales.orders.customer_id
+      to: sales.customers.customer_id
+      required_filter: "customers.is_test = FALSE"
+  metrics:
+    orders.revenue:
+      domains: [sales]
+      notes: "Excludes refunds."
+tables:
+  - schema: sales
+    table: customers
+    columns:
+      - name: is_test
+        type: boolean
+        description: Internal test account; excluded from every analysis
+metrics:
+  - name: revenue_per_customer
+    description: Revenue per distinct customer
+    sql_expression: SUM(orders.amount) / COUNT(DISTINCT customers.customer_id)
+    decompositions:
+      - operator: ratio
+        operands: [orders.revenue, customers.customer_count]
+column_hints: {}

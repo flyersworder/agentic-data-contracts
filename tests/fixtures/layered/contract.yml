@@ -1,0 +1,18 @@
+version: "1.0"
+name: layered-orders
+
+semantic:
+  allowed_tables:
+    - schema: sales
+      tables: [orders, customers]
+  sources:
+    - name: orders
+      type: ossie
+      path: orders.ossie.yml
+    - name: customers
+      type: ossie
+      path: customers.ossie.yml
+    - name: agent
+      type: yaml
+      path: overlay.yml
+      expected_extras: [column_hints]

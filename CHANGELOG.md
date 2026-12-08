@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.67.0] - 2026-12-08
+
+Layered semantic sources (#174, Part B). A contract can list several semantic sources and merge them at load, so a data team can publish Ossie documents per data product and an agent team can add what only an agent needs without editing them.
+
+**Pin `agentic-data-contracts>=0.67.0` in any deployment that adopts `semantic.sources`.** `SemanticConfig` does not reject unknown keys, so a library older than 0.67.0 silently ignores `semantic.sources` and loads such a contract with no semantic source at all: no metric or join enforcement, and no discovery tools.
+
+### Added
+
+- **`semantic.sources`**, a list of entries each with a required, unique `name` plus the settings a single `source` takes. Setting both `source` and `sources`, or `sources: []`, is a load error, as is an `inline` entry whose `type` is not `yaml`, since an inline entry is always read as yaml, and a blank `name` or one with leading or trailing whitespace, which a `use` could never match. A `yaml` entry's file with a non-text top-level key (an unquoted `2024:`) fails at load with a request to quote it, since freezing could not write it. An error loading one entry is prefixed `semantic.sources entry '<name>': ...`, and a missing file fails closed with `SemanticSourceUnavailableError` naming the entry.
+- **`LayeredSource`** (`semantic/layered.py`), which merges the entries eagerly and runs decomposition, `drill_by` and `sensitivity` validation on the merged result. Those errors name the source that declared the failing field. Entities that two sources both declare are compared on enforced fields (for a metric impact, `direction` and `confidence`; its `evidence`, `description` and `last_reviewed` are first-wins); a difference is a load error naming both sources and every differing field, resolved by `use: <source name>`. A `use` that discards a losing source's `sensitivity`, `decompositions`, `drill_by`, `required_filter` or `preferred`, in whole or in part, logs a warning once annotations have applied. Where the chosen definition left the field unset it says how to annotate the value back, or to change the annotation's value when the overlay's annotation already set another; where it set the field, it says to change the chosen definition or choose another source. A sensitivity list that keeps every losing entry, or a value equal to the loser's, does not warn. A `use` must sit in the last conflicting source or a source listed after it, a `use` with no conflict is an error, and an entity declared twice, differently, inside one source is its own error that `use` cannot resolve. Descriptive text is first-wins.
+- **`annotations` in a `yaml` entry** after the first (on the first entry it is a load error, even an empty block), which fills unset fields on earlier sources' metrics, relationships and metric impacts from an allowlist, and appends `notes` to a description. Annotated values are parsed as additions are, under the entry's `expected_extras` policy, and their messages locate them as `annotations.metrics[<name>]`. A target that no earlier source declares is a load error, so an upstream rename fails the load.
+- **Reference checks on overlay additions.** Relationship endpoints and metric impacts are checked against the merged result only when the winning definition comes from a `yaml` entry. `ossie`, `dbt` and `cube` entries validate on their own.
+- **Freezing and the digest.** `freeze_semantic_source()` writes the merged result as one inline `source` and clears `sources`. `sources` and `SemanticSource.name` are excluded from the digest, and `contract_canonical_bytes` refuses to content-address a contract whose `sources` survived freezing.
+- **Bridge and prompt.** The bridge's `source_of_truth` is a list of paths for a `sources` contract, and the prompt's semantic-source fallback renders one entry per source.
+
+### Changed
+
+- **The Ossie composite-join skip warning** no longer advises declaring the join in a `YamlSource` overlay, which no source can express. Composite joins stay out until `Relationship` supports several columns.
+
+### Notes
+
+- **No digest changes for contracts without `sources`.** The pinned round-trip digest is unchanged.
+
 ## [0.66.0] - 2026-12-08
 
 `OssieSource` reads the Ossie `0.3.0.dev0` core spec (#174), checked against apache/ossie commit `f990f4d` (2026-12-08). Three upstream changes since v0.63.0 each made a current-spec document fail to load or load as less than it says, without a warning. Part B of #174, layering several semantic sources in one contract, is not in this release.

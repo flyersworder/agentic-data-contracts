@@ -141,6 +141,8 @@ def test_composite_relationship_is_skipped_with_a_warning(
         for r in source.get_relationships()
     )
     assert "sales_to_returns" in caplog.text
+    assert "No semantic source can express a composite join yet" in caplog.text
+    assert "overlay" not in caplog.text
 
 
 def test_relationship_description_comes_from_ai_context_instructions(

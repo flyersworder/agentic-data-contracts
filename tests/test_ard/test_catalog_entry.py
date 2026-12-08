@@ -9,6 +9,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from agentic_data_contracts.ard import (
     build_ai_catalog,
     build_catalog_entry,
@@ -343,3 +345,20 @@ def test_contract_without_convention_keeps_stable_canonical_bytes(
     payload = json.loads(contract_canonical_bytes(contract))
     decomp = payload["semantic"]["source"]["inline"]["metrics"][0]["decompositions"][0]
     assert decomp == {"operator": "product", "operands": ["volume", "rate"]}
+
+
+def test_canonical_bytes_omit_sources_and_name(fixtures_dir):
+    payload = json.loads(contract_canonical_bytes(_contract(fixtures_dir)))
+    assert "sources" not in payload["semantic"]
+    assert "name" not in payload["semantic"]["source"]
+
+
+def test_canonical_bytes_refuse_when_sources_survive_freezing(
+    fixtures_dir, monkeypatch
+):
+    # `sources` is excluded from the digest, so a freeze that failed to consume
+    # it would make the digest silently omit the contract's semantics.
+    dc = DataContract.from_yaml(fixtures_dir / "layered" / "contract.yml")
+    monkeypatch.setattr(DataContract, "freeze_semantic_source", lambda self, **kw: None)
+    with pytest.raises(ValueError, match="semantic.sources was not frozen"):
+        contract_canonical_bytes(dc)

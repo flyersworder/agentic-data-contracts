@@ -94,6 +94,12 @@ def compile_to_contract(
     # source_of_truth rather than write a literal None pointer.
     if dc.schema.semantic.source and dc.schema.semantic.source.path is not None:
         metadata["source_of_truth"] = dc.schema.semantic.source.path
+    elif dc.schema.semantic.sources:
+        # A layered contract lists its entry paths in order; inline entries
+        # have no path to point at.
+        paths = [e.path for e in dc.schema.semantic.sources if e.path is not None]
+        if paths:
+            metadata["source_of_truth"] = paths
 
     for rule in dc.log_rules():
         metadata[f"log_rule_{rule.name}"] = rule.description

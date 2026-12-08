@@ -734,8 +734,8 @@ class OssieSource:
                     "OssieSource: relationship %r joins on %d column(s);"
                     " Relationship endpoints are single columns, so this edge"
                     " is skipped rather than split into independently-wrong"
-                    " pairs. Declare it in a YamlSource overlay if the agent"
-                    " needs it.",
+                    " pairs. No semantic source can express a composite join"
+                    " yet; the agent will not see this one.",
                     rel_name,
                     max(len(from_cols), len(to_cols)),
                 )

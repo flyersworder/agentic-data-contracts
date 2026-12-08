@@ -133,3 +133,47 @@ def test_compile_omits_source_of_truth_for_frozen_contract(fixtures_dir: Path) -
     dc.freeze_semantic_source()
     contract = compile_to_contract(dc, semantic_source=None)
     assert "source_of_truth" not in contract.metadata
+
+
+_SOURCES_YAML = """
+version: "1.0"
+name: layered
+semantic:
+  allowed_tables:
+    - schema: analytics
+      tables: [orders]
+  sources:
+{entries}
+"""
+
+
+def test_compile_sources_lists_paths_in_order() -> None:
+    """``metadata`` is ``dict[str, Any]`` and nothing reads ``source_of_truth``
+    back, so a layered contract writes a list of its entry paths."""
+    dc = DataContract.from_yaml_string(
+        _SOURCES_YAML.format(
+            entries="    - {name: a, type: dbt, path: vendor/orders.yml}\n"
+            "    - {name: b, type: yaml, path: overlay.yml}"
+        )
+    )
+    contract = compile_to_contract(dc, semantic_source=None)
+    assert contract.metadata["source_of_truth"] == ["vendor/orders.yml", "overlay.yml"]
+
+
+def test_compile_sources_skips_inline_entries_and_omits_when_none_has_path() -> None:
+    dc = DataContract.from_yaml_string(
+        _SOURCES_YAML.format(
+            entries="    - {name: a, type: yaml, inline: {metrics: []}}\n"
+            "    - {name: b, type: yaml, path: overlay.yml}"
+        )
+    )
+    contract = compile_to_contract(dc, semantic_source=None)
+    assert contract.metadata["source_of_truth"] == ["overlay.yml"]
+
+    dc = DataContract.from_yaml_string(
+        _SOURCES_YAML.format(
+            entries="    - {name: a, type: yaml, inline: {metrics: []}}"
+        )
+    )
+    contract = compile_to_contract(dc, semantic_source=None)
+    assert "source_of_truth" not in contract.metadata

@@ -12,6 +12,9 @@ import yaml
 if TYPE_CHECKING:
     from agentic_data_contracts.core.contract import DataContract
     from agentic_data_contracts.core.schema import SemanticRule
+    from agentic_data_contracts.core.schema import (
+        SemanticSource as SemanticSourceConfig,
+    )
     from agentic_data_contracts.semantic.base import SemanticSource
 
 logger = logging.getLogger(__name__)
@@ -206,7 +209,7 @@ class XmlPromptRenderer:
             metrics_lines = self._render_metrics(contract, semantic_source)
             if metrics_lines:
                 lines.extend(metrics_lines)
-            elif contract.schema.semantic.source:
+            elif contract.schema.semantic.source or contract.schema.semantic.sources:
                 lines.extend(self._render_semantic_source_fallback(contract))
 
         # 3. Table relationships
@@ -401,8 +404,15 @@ class XmlPromptRenderer:
         return lines
 
     def _render_semantic_source_fallback(self, contract: DataContract) -> list[str]:
-        src = contract.schema.semantic.source
-        assert src is not None
+        semantic = contract.schema.semantic
+        entries = [semantic.source] if semantic.source else (semantic.sources or [])
+        lines: list[str] = []
+        for entry in entries:
+            lines.extend(self._render_semantic_source_entry(entry))
+        return lines
+
+    @staticmethod
+    def _render_semantic_source_entry(src: SemanticSourceConfig) -> list[str]:
         lines = [
             "<semantic_source>",
             f"  <type>{src.type}</type>",

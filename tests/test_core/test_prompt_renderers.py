@@ -822,3 +822,31 @@ def test_legacy_subclass_renders_no_extras() -> None:
     contract = _make_minimal_contract()
     prompt = _LegacySubclass("x").render(contract, _ExtrasSource(_EXTRAS))
     assert "column_hints" not in prompt
+
+
+def test_semantic_source_fallback_renders_one_block_per_sources_entry() -> None:
+    from agentic_data_contracts.core.schema import (
+        SemanticSource as SemanticSourceConfig,
+    )
+
+    schema = DataContractSchema(
+        name="test",
+        semantic=SemanticConfig(
+            allowed_tables=[
+                AllowedTable.model_validate({"schema": "public", "tables": ["t"]})
+            ],
+            sources=[
+                SemanticSourceConfig(name="a", type="dbt", path="vendor/orders.yml"),
+                SemanticSourceConfig(name="b", type="yaml", inline={"metrics": []}),
+                SemanticSourceConfig(name="c", type="yaml", path="overlay.yml"),
+            ],
+        ),
+    )
+    output = XmlPromptRenderer().render(DataContract(schema), semantic_source=None)
+
+    assert output.count("<semantic_source>") == 3
+    assert output.count("</semantic_source>") == 3
+    assert "<path>vendor/orders.yml</path>" in output
+    assert "<path>overlay.yml</path>" in output
+    assert output.index("vendor/orders.yml") < output.index("overlay.yml")
+    assert output.count("Metric definitions are embedded in this contract.") == 1

@@ -112,6 +112,11 @@ METRIC_IMPACT_KEYS = frozenset(
     }
 )
 
+#: Sections a layer's ``annotations`` block may carry: the per-entity facts a
+#: later layer states about entities an earlier layer defined. Exported so the
+#: merge in ``LayeredSource`` and this validator read one list.
+ANNOTATION_SECTIONS = frozenset({"metrics", "relationships", "metric_impacts"})
+
 
 def _sorted_keys(keys: Collection[Any]) -> list[Any]:
     """Order a key set for display without assuming the keys are strings.
@@ -283,6 +288,23 @@ def _check_nested_keys(
         )
 
 
+def _read_layer_annotations(value: Any) -> dict[str, Any]:
+    """Validate a layer's ``annotations`` block; a bare header means none."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(
+            f"annotations must be a mapping of sections, got {type(value).__name__}"
+        )
+    unknown = _sorted_keys(set(value) - ANNOTATION_SECTIONS)
+    if unknown:
+        raise ValueError(
+            f"annotations: unknown section(s) {unknown}; expected among"
+            f" {sorted(ANNOTATION_SECTIONS)}"
+        )
+    return dict(value)
+
+
 def _shadow_from(raw: Any, *, where: str) -> Shadow:
     """Parse one ``shadow:`` block, refusing a non-mapping loudly.
 
@@ -309,10 +331,13 @@ class YamlSource:
         path: str | Path,
         *,
         expected_extras: Collection[str] | None = None,
+        _layered: bool = False,
     ) -> None:
         raw = yaml.safe_load(Path(path).read_text())
         self._load_from_raw(
-            raw if raw is not None else {}, expected_extras=expected_extras
+            raw if raw is not None else {},
+            expected_extras=expected_extras,
+            layered=_layered,
         )
 
     @classmethod
@@ -321,6 +346,7 @@ class YamlSource:
         raw: dict[str, Any],
         *,
         expected_extras: Collection[str] | None = None,
+        _layered: bool = False,
     ) -> YamlSource:
         """Build a source from already-parsed semantic data — no file access.
 
@@ -328,7 +354,7 @@ class YamlSource:
         its semantics inline and rebuild them on a consumer with no filesystem.
         """
         obj = cls.__new__(cls)
-        obj._load_from_raw(raw, expected_extras=expected_extras)
+        obj._load_from_raw(raw, expected_extras=expected_extras, layered=_layered)
         return obj
 
     def _load_from_raw(
@@ -336,12 +362,21 @@ class YamlSource:
         raw: dict[str, Any],
         *,
         expected_extras: Collection[str] | None = None,
+        layered: bool = False,
     ) -> None:
         if not isinstance(raw, dict):
             raise ValueError(
                 "A semantic source document must be a mapping of sections, got"
                 f" {type(raw).__name__}. Expected top-level keys among"
                 f" {sorted(SEMANTIC_KEYS)}."
+            )
+        self._layer_annotations: dict[str, Any] = {}
+        if layered:
+            # `annotations` is this layer's vocabulary, not an extra: take it out
+            # before the extras split so `expected_extras` never sees it.
+            raw = dict(raw)
+            self._layer_annotations = _read_layer_annotations(
+                raw.pop("annotations", None)
             )
         extras = {k: v for k, v in raw.items() if k not in SEMANTIC_KEYS}
         _apply_extras_policy(extras, expected_extras)
@@ -485,9 +520,18 @@ class YamlSource:
             for i in raw.get("metric_impacts") or []
         ]
         _apply_convention_default(self._metrics, default_convention)
-        validate_decompositions(self._metrics)
-        validate_drill_by(self._metrics, self._tables)
+        # A layer's operands and drill-by columns may be defined by another
+        # layer, so `LayeredSource` runs these two on the merged result.
+        # `validate_sensitivity` needs nothing outside the source.
+        if not layered:
+            validate_decompositions(self._metrics)
+            validate_drill_by(self._metrics, self._tables)
         validate_sensitivity(self._metrics)
+
+    @property
+    def layer_annotations(self) -> dict[str, Any]:
+        """The ``annotations`` block read in layered mode; ``{}`` otherwise."""
+        return dict(self._layer_annotations)
 
     def get_metrics(self) -> list[MetricDefinition]:
         return list(self._metrics)

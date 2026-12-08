@@ -118,13 +118,20 @@ class _Conflict[T]:
                 return name
         raise AssertionError(f"{self.kind} {self.key!r} recorded with no difference")
 
+    def sources(self) -> list[str]:
+        """The candidates' source names in layer order, each once."""
+        return list(dict.fromkeys(name for name, _ in self.candidates))
+
     def message(self) -> str:
-        names = ", ".join(repr(name) for name, _ in self.candidates)
+        sources = self.sources()
+        names = ", ".join(repr(name) for name in sources)
+        # The overlay may be a candidate itself (an explicit override), so the
+        # `use` can sit in any source after the first, not only a later one.
         return (
             f"{self.kind} {self.key!r} is defined differently by sources {names}:"
             f" they differ on {self.differing_field()!r}. Make the definitions"
-            " identical, or choose one with `use: <source name>` in a later"
-            " source's annotations."
+            " identical, or choose one: add `use: <source name>` for it under"
+            f" `annotations` in a source listed after {sources[0]!r}."
         )
 
 
@@ -150,21 +157,121 @@ def _collect[T](
     return candidates, first_layer
 
 
-def _conflicts[T](
-    kind: str, key: str, candidates: list[tuple[str, T]]
-) -> list[_Conflict[T]]:
+def _differs[T](kind: str, candidates: list[tuple[str, T]]) -> bool:
     compared = _COMPARED_BY_KIND[kind]
     _, first = candidates[0]
     ref = tuple(getattr(first, f) for f in compared)
-    if all(tuple(getattr(v, f) for f in compared) == ref for _, v in candidates):
-        return []
-    return [_Conflict(kind, key, candidates)]
+    return any(tuple(getattr(v, f) for f in compared) != ref for _, v in candidates)
+
+
+def _conflict[T](
+    kind: str, key: str, candidates: list[tuple[str, T]]
+) -> _Conflict[T] | None:
+    """The conflict among *candidates*, or None when they agree.
+
+    Copies from one source must agree among themselves first: `use` names a
+    source, so it cannot choose between two copies inside the same one.
+    """
+    by_source: dict[str, list[tuple[str, T]]] = {}
+    for name, item in candidates:
+        by_source.setdefault(name, []).append((name, item))
+    for name, own in by_source.items():
+        if _differs(kind, own):
+            field_name = _Conflict(kind, key, own).differing_field()
+            raise ValueError(
+                f"{kind} {key!r} is declared twice, differently, within source"
+                f" {name!r}: the copies differ on {field_name!r}. `use` names a"
+                " source, so it cannot choose between them; remove one."
+            )
+    if not _differs(kind, candidates):
+        return None
+    return _Conflict(kind, key, candidates)
 
 
 def _pick[T](candidates: list[tuple[str, T]], chosen: str | None) -> tuple[str, T]:
     if chosen is None:
         return candidates[0]
     return next(c for c in candidates if c[0] == chosen)
+
+
+@dataclass(frozen=True)
+class _Use:
+    """An annotation entry's ``use``: source *chosen* wins entity *ident*."""
+
+    index: int  # the layer holding the entry
+    source: str
+    kind: str
+    ident: Hashable  # as `_collect` keys the entity, so either edge direction matches
+    chosen: str
+
+
+def _read_uses(index: int, source: str, ann: _Annotations) -> list[_Use]:
+    def use(kind: str, ident: Hashable, entity: str, value: Any) -> _Use:
+        where = f"source {source!r} annotation on {entity} use"
+        return _Use(index, source, kind, ident, require_text(value, where=where))
+
+    uses = [
+        use("metric", key, f"metric {key!r}", entry["use"])
+        for key, entry in ann.metrics.items()
+        if "use" in entry
+    ]
+    for entry in ann.relationships:
+        if "use" in entry:
+            from_, to = _endpoints(source, "relationships", entry)
+            entity = f"relationship '{from_} -> {to}'"
+            ident = frozenset((from_, to))
+            uses.append(use("relationship", ident, entity, entry["use"]))
+    for entry in ann.metric_impacts:
+        if "use" in entry:
+            from_m, to_m = _endpoints(source, "metric_impacts", entry)
+            entity = f"metric_impact '{from_m} -> {to_m}'"
+            uses.append(use("metric_impact", (from_m, to_m), entity, entry["use"]))
+    return uses
+
+
+def _resolve_uses(
+    uses: Iterable[_Use],
+    keys: Mapping[tuple[str, Hashable], str],
+    first_layer: Mapping[tuple[str, Hashable], int],
+    conflicts: Mapping[tuple[str, Hashable], _Conflict[Any]],
+) -> dict[tuple[str, str], str]:
+    """``(kind, key) -> chosen source`` for every conflict a ``use`` resolves.
+
+    *keys*, *first_layer* and *conflicts* are indexed by ``(kind, identity)``.
+    """
+    choices: dict[tuple[str, str], str] = {}
+    resolved_by: dict[tuple[str, Hashable], str] = {}
+    for use in uses:
+        entity = (use.kind, use.ident)
+        first = first_layer.get(entity)
+        if first is None or first >= use.index:
+            # No earlier source declares it: the annotation pass reports that
+            # as it reports any unmatched annotation.
+            continue
+        key = keys[entity]
+        conflict = conflicts.get(entity)
+        if conflict is None:
+            raise ValueError(
+                f"source {use.source!r} has `use: {use.chosen!r}` on {use.kind}"
+                f" {key!r}, but there is no conflict on it to resolve. Remove the"
+                " stale `use`; left in place it would silently settle a future"
+                " conflict."
+            )
+        if use.chosen not in conflict.sources():
+            raise ValueError(
+                f"source {use.source!r} resolves {use.kind} {key!r} with"
+                f" use: {use.chosen!r}, which must name one of"
+                f" {conflict.sources()}, the sources that define it"
+            )
+        prior = resolved_by.get(entity)
+        if prior is not None:
+            raise ValueError(
+                f"{use.kind} {key!r} is resolved twice, by sources {prior!r} and"
+                f" {use.source!r}; keep one `use`"
+            )
+        resolved_by[entity] = use.source
+        choices[(conflict.kind, conflict.key)] = use.chosen
+    return choices
 
 
 def _edge_key(r: Relationship) -> str:
@@ -422,18 +529,40 @@ class LayeredSource:
             lambda i: (i.from_metric, i.to_metric),
         )
 
-        conflicts: list[_Conflict[Any]] = []
+        # Every compared entity indexed by (kind, identity): its candidates,
+        # display key and first layer, for conflict detection and `use`.
+        entity_cands: dict[tuple[str, Hashable], list[tuple[str, Any]]] = {}
+        keys: dict[tuple[str, Hashable], str] = {}
+        first_by_entity: dict[tuple[str, Hashable], int] = {}
         for name, cands in metric_cands.items():
-            conflicts += _conflicts("metric", name, cands)
-        for cands in rel_cands.values():
-            conflicts += _conflicts("relationship", _edge_key(cands[0][1]), cands)
-        for (from_m, to_m), cands in impact_cands.items():
-            conflicts += _conflicts("metric_impact", f"{from_m} -> {to_m}", cands)
+            entity_cands[("metric", name)] = cands
+            keys[("metric", name)] = name
+            first_by_entity[("metric", name)] = metric_first[name]
+        for ends, cands in rel_cands.items():
+            entity_cands[("relationship", ends)] = cands
+            keys[("relationship", ends)] = _edge_key(cands[0][1])
+            first_by_entity[("relationship", ends)] = rel_first[ends]
+        for ident, cands in impact_cands.items():
+            entity_cands[("metric_impact", ident)] = cands
+            keys[("metric_impact", ident)] = f"{ident[0]} -> {ident[1]}"
+            first_by_entity[("metric_impact", ident)] = impact_first[ident]
 
+        conflicts: dict[tuple[str, Hashable], _Conflict[Any]] = {}
+        for entity, cands in entity_cands.items():
+            conflict = _conflict(entity[0], keys[entity], cands)
+            if conflict is not None:
+                conflicts[entity] = conflict
+
+        annotations = [_read_annotations(layer) for layer in layers]
+        uses = [
+            use
+            for index, layer in enumerate(layers)
+            for use in _read_uses(index, layer.name, annotations[index])
+        ]
         # The one place a conflict gets resolved: (kind, key) -> the source
-        # whose definition wins. Nothing fills it yet, so every conflict stands.
-        choices: dict[tuple[str, str], str] = {}
-        unresolved = [c for c in conflicts if (c.kind, c.key) not in choices]
+        # whose definition wins, which `_pick` reads below.
+        choices = _resolve_uses(uses, keys, first_by_entity, conflicts)
+        unresolved = [c for c in conflicts.values() if (c.kind, c.key) not in choices]
         if unresolved:
             raise ValueError("\n".join(c.message() for c in unresolved))
 
@@ -476,8 +605,10 @@ class LayeredSource:
             self._record("table", key, table_first[key], {})
 
         self._extras = _merge_extras(layer.source for layer in layers)
+        # `use` has chosen the winners above; the rest of each entry (fields,
+        # `notes`) applies here to the merged entity under the fill-unset rule.
         for index, layer in enumerate(self._layers):
-            self._apply_annotations(index, layer.name, _read_annotations(layer))
+            self._apply_annotations(index, layer.name, annotations[index])
         # Built after the annotations, which can fill an edge's fields.
         self._rel_index = build_relationship_index(list(self._relationships.values()))
 
@@ -557,7 +688,7 @@ class LayeredSource:
             else ""
         )
         self._require_earlier("metric", key, index, source, hint)
-        # `use` picks a conflict's winner (the `choices` seam), not a field.
+        # `use` was read by `_read_uses` to pick a conflict's winner.
         values = {f: v for f, v in entry.items() if f in METRIC_ANNOTATABLE}
         updates: dict[str, Any] = {}
         if values:

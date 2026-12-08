@@ -546,31 +546,25 @@ def test_annotated_value_that_fails_to_parse_names_source_and_metric():
     assert exc.value.__cause__ is not None
 
 
-def test_use_key_accepted_and_ignored_for_now():
-    s = LayeredSource(
-        [
-            _layer("orders", P),
-            _ov(
-                {
-                    "metrics": {"orders.revenue": {"use": "orders"}},
-                    "relationships": [
-                        {"from": "s.o.pid", "to": "s.p.id", "use": "orders"}
-                    ],
-                }
-            ),
-        ]
-    )
-    assert _revenue(s).description == "Net revenue."
+def test_stale_relationship_use_rejected_in_its_merged_direction():
+    with pytest.raises(ValueError, match=r"'agent'.*s\.o\.pid -> s\.p\.id.*stale"):
+        LayeredSource(
+            [
+                _layer("orders", P),
+                _ov(
+                    {
+                        "relationships": [
+                            {"from": "s.p.id", "to": "s.o.pid", "use": "orders"}
+                        ]
+                    }
+                ),
+            ]
+        )
 
 
 def test_metric_impact_annotation_accepts_only_from_to_use():
+    # Acceptance of `use` is covered by test_use_resolves_a_metric_impact_conflict.
     p = {**P, "metric_impacts": [{"from": "a", "to": "b"}]}
-    LayeredSource(
-        [
-            _layer("orders", p),
-            _ov({"metric_impacts": [{"from": "a", "to": "b", "use": "orders"}]}),
-        ]
-    )
     with pytest.raises(ValueError, match=r"'agent'.*a -> b.*'evidence' is not"):
         LayeredSource(
             [
@@ -630,3 +624,198 @@ def test_annotated_decomposition_takes_the_overlay_convention_default():
     )
     [d] = _revenue(s).decompositions
     assert d.convention == "split_evenly"
+
+
+# --- use: resolving conflicts and explicit override ------------------------
+
+A = _layer("orders", {"metrics": [_metric("cust.count", "COUNT(id)")]})
+B = _layer("customers", {"metrics": [_metric("cust.count", "COUNT(DISTINCT id)")]})
+
+
+def _count(s):
+    m = s.get_metric("cust.count")
+    assert m is not None
+    return m
+
+
+def test_use_picks_one_conflicting_definition():
+    s = LayeredSource([A, B, _ov({"metrics": {"cust.count": {"use": "customers"}}})])
+    assert _count(s).sql_expression == "COUNT(DISTINCT id)"
+
+
+def test_use_naming_a_non_candidate_rejected():
+    with pytest.raises(
+        ValueError, match=r"use: 'crm'.*one of \['orders', 'customers'\]"
+    ):
+        LayeredSource([A, B, _ov({"metrics": {"cust.count": {"use": "crm"}}})])
+
+
+def test_stale_use_rejected():
+    with pytest.raises(ValueError, match=r"cust\.count.*no conflict.*stale"):
+        LayeredSource([A, _ov({"metrics": {"cust.count": {"use": "orders"}}})])
+
+
+def test_overlay_overrides_a_product_join_with_its_own_use():
+    p = {"relationships": [{"from": "s.o.cid", "to": "c.c.id", "type": "many_to_one"}]}
+    ov = _layer(
+        "agent",
+        {
+            "relationships": [
+                {"from": "s.o.cid", "to": "c.c.id", "type": "many_to_many"}
+            ],
+            "annotations": {
+                "relationships": [{"from": "s.o.cid", "to": "c.c.id", "use": "agent"}]
+            },
+        },
+        overlay=True,
+    )
+    [r] = LayeredSource([_layer("orders", p), ov]).get_relationships()
+    assert r.type == "many_to_many"
+
+
+def test_override_without_use_is_a_conflict():
+    p = {"relationships": [{"from": "s.o.cid", "to": "c.c.id", "type": "many_to_one"}]}
+    ov = _layer(
+        "agent",
+        {
+            "relationships": [
+                {"from": "s.o.cid", "to": "c.c.id", "type": "many_to_many"}
+            ]
+        },
+        overlay=True,
+    )
+    with pytest.raises(
+        ValueError, match=r"s\.o\.cid -> c\.c\.id.*'orders', 'agent'.*type"
+    ):
+        LayeredSource([_layer("orders", p), ov])
+
+
+def test_use_with_annotation_fields_applies_them_to_the_choice():
+    s = LayeredSource(
+        [
+            A,
+            B,
+            _ov(
+                {
+                    "metrics": {
+                        "cust.count": {
+                            "use": "customers",
+                            "domains": ["crm"],
+                            "notes": "Counts each customer once.",
+                        }
+                    }
+                }
+            ),
+        ]
+    )
+    m = _count(s)
+    assert m.sql_expression == "COUNT(DISTINCT id)"
+    assert m.domains == ["crm"]
+    assert m.description == "Counts each customer once."
+
+
+def test_use_resolves_a_metric_impact_conflict():
+    def impact(c):
+        return {"metric_impacts": [{"from": "m1", "to": "m2", "confidence": c}]}
+
+    s = LayeredSource(
+        [
+            _layer("orders", impact("verified")),
+            _layer("customers", impact("hypothesized")),
+            _ov({"metric_impacts": [{"from": "m1", "to": "m2", "use": "customers"}]}),
+        ]
+    )
+    [i] = s.get_metric_impacts()
+    assert i.confidence == "hypothesized"
+
+
+def test_two_layers_resolving_the_same_conflict_rejected():
+    with pytest.raises(
+        ValueError, match=r"cust\.count.*resolved twice.*'agent'.*'agent2'"
+    ):
+        LayeredSource(
+            [
+                A,
+                B,
+                _ov({"metrics": {"cust.count": {"use": "customers"}}}),
+                _layer(
+                    "agent2",
+                    {"annotations": {"metrics": {"cust.count": {"use": "orders"}}}},
+                    overlay=True,
+                ),
+            ]
+        )
+
+
+def test_use_records_the_chosen_source_as_provenance():
+    s = LayeredSource([A, B, _ov({"metrics": {"cust.count": {"use": "customers"}}})])
+    assert s._provenance[("metric", "cust.count", "sql_expression")] == "customers"
+
+
+def test_reverse_direction_use_resolves_a_relationship_conflict():
+    s = LayeredSource(
+        [
+            _layer(
+                "orders",
+                {
+                    "relationships": [
+                        {"from": "s.o.cid", "to": "s.c.id", "type": "many_to_one"}
+                    ]
+                },
+            ),
+            _layer(
+                "customers",
+                {
+                    "relationships": [
+                        {"from": "s.c.id", "to": "s.o.cid", "type": "many_to_one"}
+                    ]
+                },
+            ),
+            _ov(
+                {
+                    "relationships": [
+                        {"from": "s.c.id", "to": "s.o.cid", "use": "customers"}
+                    ]
+                }
+            ),
+        ]
+    )
+    # The winner keeps the first source's direction, its type flipped to match.
+    [r] = s.get_relationships()
+    assert (r.from_, r.to, r.type) == ("s.o.cid", "s.c.id", "one_to_many")
+    key = "s.o.cid -> s.c.id"
+    assert s._provenance[("relationship", key, "type")] == "customers"
+
+
+def test_entity_declared_twice_differently_within_one_source_rejected():
+    with pytest.raises(
+        ValueError,
+        match=r"metric 'm'.*declared twice, differently, within source 'a'"
+        r".*sql_expression.*cannot",
+    ):
+        LayeredSource(
+            [
+                _layer(
+                    "a", {"metrics": [_metric("m", "SUM(x)"), _metric("m", "SUM(y)")]}
+                ),
+                _layer("b", {}),
+            ]
+        )
+
+
+def test_identical_duplicates_within_one_source_count_once():
+    s = LayeredSource(
+        [
+            _layer("a", {"metrics": [_metric("m"), _metric("m")]}),
+            _layer("b", {"metrics": [_metric("m", "SUM(y)")]}),
+            _ov({"metrics": {"m": {"use": "b"}}}),
+        ]
+    )
+    assert [m.sql_expression for m in s.get_metrics()] == ["SUM(y)"]
+
+
+def test_conflict_message_points_at_use_after_the_first_source():
+    with pytest.raises(
+        ValueError, match=r"'orders', 'customers'.*`use: <source name>`.*after 'orders'"
+    ):
+        LayeredSource([A, B])

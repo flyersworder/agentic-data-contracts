@@ -385,6 +385,10 @@ class YamlSource:
         default_convention = _parse_convention_default(
             raw.get("decomposition_convention")
         )
+        # Kept for `LayeredSource`: a decomposition this file writes as an
+        # annotation is parsed apart from the file, and must still get the
+        # file's default, as the same entry written as an addition would.
+        self._decomposition_convention = default_convention
         self._metrics = []
         # `or []` at every section: a bare `metrics:` header loads as None,
         # and the nested guard is already defensive about exactly this shape,

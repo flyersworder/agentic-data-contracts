@@ -613,3 +613,20 @@ def test_bare_annotation_section_header_is_empty():
         ]
     )
     assert _revenue(s).description == "Net revenue."
+
+
+def test_annotated_decomposition_takes_the_overlay_convention_default():
+    # The same entry written as an addition in the overlay file would get the
+    # file's default; an annotation must mean what an addition means.
+    decomp = {"operator": "product", "operands": ["orders.count", "orders.aov"]}
+    s = LayeredSource(
+        [
+            _layer("orders", P),
+            _ov(
+                {"metrics": {"orders.revenue": {"decompositions": [decomp]}}},
+                decomposition_convention={"convention": "split_evenly"},
+            ),
+        ]
+    )
+    [d] = _revenue(s).decompositions
+    assert d.convention == "split_evenly"

@@ -349,17 +349,19 @@ def _endpoints(source: str, section: str, entry: Mapping[str, Any]) -> tuple[str
 
 
 def _parse_metric_fields(
-    source: str, key: str, values: Mapping[str, Any]
+    source: str, key: str, values: Mapping[str, Any], convention: str | None
 ) -> MetricDefinition:
     """Annotated values read by ``YamlSource``'s own parser.
 
     So a value means what it would in an addition: ``tier: gold`` becomes
-    ``["gold"]`` and a sensitivity entry becomes a ``SensitivityProperty``.
+    ``["gold"]``, a sensitivity entry becomes a ``SensitivityProperty``, and a
+    decomposition gets the annotating file's *convention* default.
     """
+    raw: dict[str, Any] = {"metrics": [{"name": key, **values}]}
+    if convention is not None:
+        raw["decomposition_convention"] = {"convention": convention}
     try:
-        parsed = YamlSource.from_raw(
-            {"metrics": [{"name": key, **values}]}, _layered=True
-        ).get_metric(key)
+        parsed = YamlSource.from_raw(raw, _layered=True).get_metric(key)
     except ValueError as e:
         raise ValueError(
             f"source {source!r} annotates metric {key!r} with a value that"
@@ -559,7 +561,13 @@ class LayeredSource:
         values = {f: v for f, v in entry.items() if f in METRIC_ANNOTATABLE}
         updates: dict[str, Any] = {}
         if values:
-            parsed = _parse_metric_fields(source, key, values)
+            layer_source = self._layers[index].source
+            convention = (
+                layer_source._decomposition_convention
+                if isinstance(layer_source, YamlSource)
+                else None
+            )
+            parsed = _parse_metric_fields(source, key, values, convention)
             for f in values:
                 self._claim("metric", key, f, source)
                 updates[f] = getattr(parsed, f)

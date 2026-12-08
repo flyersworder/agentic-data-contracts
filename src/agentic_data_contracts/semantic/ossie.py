@@ -197,13 +197,14 @@ _CARDINALITY: dict[tuple[bool, bool], str] = {
 
 
 def _is_key(columns: list[str], keys: list[tuple[str, ...]]) -> bool:
-    """Whether *columns* are one of *keys*: a set of fields, names in any case.
+    """Whether *columns* are one of *keys*, compared as sets of field names.
 
-    The spec resolves field names case-insensitively and defines a key as the
-    set of its fields, so neither case nor order may decide uniqueness.
+    Names match exactly, as relationship endpoints are resolved to fields.
+    The spec resolves names case-insensitively; folding case here alone would
+    recognise a key whose endpoint then resolves to a different column.
     """
-    wanted = frozenset(str(c).casefold() for c in columns)
-    return any(frozenset(str(k).casefold() for k in key) == wanted for key in keys)
+    wanted = frozenset(map(str, columns))
+    return any(frozenset(map(str, key)) == wanted for key in keys)
 
 
 def _normalize_ai_context(value: Any) -> dict[str, Any] | None:
@@ -727,6 +728,10 @@ class OssieSource:
             model.get("relationships"), where=f"{model_name} relationships"
         ):
             rel_name = rel.get("name", "<unnamed>")
+            # Carried before any skip below: a join this module cannot use is
+            # still a relationship whose payload the spec says to preserve.
+            self._record_ai_context(model_name, "relationships", rel_name, rel)
+            self._record_entity_extensions(model_name, "relationships", rel_name, rel)
             from_cols = rel.get("from_columns") or []
             to_cols = rel.get("to_columns") or []
             if len(from_cols) != 1 or len(to_cols) != 1:
@@ -765,8 +770,6 @@ class OssieSource:
                 )
                 continue
 
-            self._record_ai_context(model_name, "relationships", rel_name, rel)
-            self._record_entity_extensions(model_name, "relationships", rel_name, rel)
             ai = _normalize_ai_context(rel.get("ai_context")) or {}
             declared = rel.get("cardinality")
             claim, explicit = self._cardinality_claim(rel_name, declared)

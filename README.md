@@ -947,7 +947,7 @@ Ossie standardises what a metric *is*; this library enforces what an agent may *
 | --- | --- |
 | A `semantic_model` list of models | One model per document, at the root (apache/ossie#383) |
 | `expression.dialects` | `expression.nonportable_dialects` (apache/ossie#817). If an expression has both, `dialects` is ignored |
-| `custom_extensions`, `data` a JSON string | `nonportable_extensions`, `data` an object (apache/ossie#522). If an entity has both, `custom_extensions` is ignored |
+| `custom_extensions`, `data` a JSON string | `nonportable_extensions`, `data` an object (apache/ossie#522). If an entity has both, both are read, and a vendor in both keeps its `nonportable_extensions` block |
 
 A document is one model, with its `name`, `datasets`, `relationships` and `metrics` at the root, as the current spec defines it. A model-level key the spec does not define is named in a warning rather than dropped. Nothing in a model is dropped silently: a file with neither shape or a model with no datasets is refused at load, as is a dataset, field or metric with no name or a metric with no expression, rather than loading as less than it declares.
 
@@ -962,7 +962,7 @@ A document is one model, with its `name`, `datasets`, `relationships` and `metri
 
 Metric expressions, of either scope, are passed through unchanged. They name the model's datasets and fields, which may be renamed or computed, not physical columns, so Ossie gives a metric no `source_model`: set one in our vendor block when the expression does read one table as written.
 
-**Cardinality.** A relationship may declare `cardinality`: `ManyToOne` (the default when absent), `OneToMany` or `OneToOne` (apache/ossie#794). A declared cardinality is the relationship's type. With none declared, the type is read off the keys one side at a time: a side whose dataset declares keys is unique exactly when its columns are one of them (in any case or order, as the spec resolves field names), and a side with no keys is taken at the `ManyToOne` default:
+**Cardinality.** A relationship may declare `cardinality`: `ManyToOne` (the default when absent), `OneToMany` or `OneToOne` (apache/ossie#794). A declared cardinality is the relationship's type. With none declared, the type is read off the keys one side at a time: a side whose dataset declares keys is unique exactly when its columns are one of them (names match exactly, as relationship endpoints are resolved), and a side with no keys is taken at the `ManyToOne` default:
 
 | `from` side unique | `to` side unique | Type |
 | --- | --- | --- |
@@ -1006,7 +1006,7 @@ nonportable_extensions:
 
 `dialect` applies only to an Ossie source, and on any other logs a warning. Like `expected_extras` it is not part of `contract_digest`: freezing the contract snapshots the expressions the dialect chose and clears the setting, so the digest covers its effect. Versions before 0.66.0 ignore the key without a warning.
 
-> The spec is at `0.2.0.dev0` with no tagged releases yet, so expect churn. `dialect` is deliberately treated as an opaque string and never validated, as the spec itself accepts any non-empty string. Producers that export Ossie, such as NVIDIA Auto-Ontology's Import / Export, are read directly; `tests/fixtures/ossie_flat_nvidia_auto_ontology.yml` is that converter's real output. It is a record of what a producer emits, not a spec-valid example: its metric reads `orders.subtotal`, a column that no field declares, which the spec's name-resolution rules do not allow.
+> The spec is at `0.3.0.dev0` with no tagged release yet, so expect churn. `dialect` is deliberately treated as an opaque string and never validated, as the spec itself accepts any non-empty string. Producers that export Ossie, such as NVIDIA Auto-Ontology's Import / Export, are read directly; `tests/fixtures/ossie_flat_nvidia_auto_ontology.yml` is that converter's real output. It is a record of what a producer emits, not a spec-valid example: its metric reads `orders.subtotal`, a column that no field declares, which the spec's name-resolution rules do not allow.
 
 ## Table Relationships
 

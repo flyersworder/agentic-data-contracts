@@ -519,14 +519,36 @@ def test_a_contradiction_that_implies_no_fan_out_keeps_the_declaration(
     assert "fanning out" not in record.getMessage()
 
 
-def test_keys_are_matched_to_columns_ignoring_case(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+def test_key_names_match_columns_exactly_as_endpoints_do(tmp_path: Path) -> None:
+    """A key is matched as a relationship endpoint is resolved: by exact name.
+
+    Folding case for keys alone would recognise ``Customer_ID`` as a key while
+    the endpoint still resolved as a column named ``customer_id``, and would
+    change the type, and so the frozen digest, of documents that loaded the
+    same way before.
+    """
+    assert _type(tmp_path, _joined(None, from_keys=["Customer_ID"])) == "many_to_one"
+
+
+def test_a_skipped_relationship_keeps_its_vendor_block_and_ai_context(
+    tmp_path: Path,
 ) -> None:
-    """Ossie field names resolve case-insensitively; a key is no exception."""
-    doc = _joined("OneToOne", from_keys=["Customer_ID"], to_keys=["CUSTOMER_ID"])
-    with caplog.at_level(logging.WARNING):
-        assert _type(tmp_path, doc) == "one_to_one"
-    assert caplog.records == []
+    """A composite join is no edge, but its payload is still carried."""
+    doc = _joined(None)
+    rel = doc["relationships"][0]
+    rel["from_columns"] = ["customer_id", "id"]
+    rel["to_columns"] = ["customer_id", "id"]
+    rel["nonportable_extensions"] = [{"vendor_name": "ACME", "data": {"tag": "keep"}}]
+    rel["ai_context"] = "joins on both"
+    source = _load(tmp_path, doc)
+    assert source.get_relationships() == []
+    extras = source.get_extras()
+    assert extras["ossie_entity_extensions"] == {
+        "sales": {"relationships": {"r": {"ACME": {"tag": "keep"}}}}
+    }
+    assert extras["ossie_ai_context"]["sales"]["relationships"] == {
+        "r": {"instructions": "joins on both"}
+    }
 
 
 def test_keys_that_contradict_the_cardinality_win_and_are_named(

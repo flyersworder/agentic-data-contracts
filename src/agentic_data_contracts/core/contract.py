@@ -376,8 +376,33 @@ class DataContract:
         is no ``path`` to (re)load from. Loads from the external source, so it
         fails closed (:class:`SemanticSourceUnavailableError`) if it is
         unavailable.
+
+        A layered contract (``semantic.sources``) freezes into the same shape:
+        the entries are loaded and merged, the result becomes one inline
+        ``source``, and ``sources`` is cleared. ``expected_extras`` is then the
+        sorted extras keys present in the merged result when any entry declared
+        a policy (so the snapshot rehydrates strictly, ``ossie_*`` sections
+        included), else ``None``. ``force`` is ignored there: a layered contract
+        always has entries to load from, and is never already frozen while
+        ``sources`` is set.
         """
         from agentic_data_contracts.semantic.base import dump_semantic_source
+
+        semantic = self.schema.semantic
+        if semantic.sources is not None:
+            from agentic_data_contracts.core.schema import (
+                SemanticSource as SemanticSourceConfig,
+            )
+
+            merged = self._load_layered_source()
+            has_policy = any(e.expected_extras is not None for e in semantic.sources)
+            semantic.source = SemanticSourceConfig(
+                type="yaml",
+                inline=dump_semantic_source(merged),
+                expected_extras=sorted(merged.get_extras()) if has_policy else None,
+            )
+            semantic.sources = None
+            return
 
         source_config = self.schema.semantic.source
         if source_config is None:

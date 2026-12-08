@@ -817,9 +817,9 @@ says more to the agent than it did. But a published ARD attestation over such a
 contract needs re-pinning, and the second group above are the authors least
 likely to expect it.
 
-`tier`, `indicator_kind`, and `domains` are all optional. For dbt and Cube sources, these fields live under the metric's `meta:` block and are read through the same field names. For Ossie, they live in the model's `custom_extensions` block (see [Apache Ossie](#apache-ossie) below).
+`tier`, `indicator_kind`, and `domains` are all optional. For dbt and Cube sources, these fields live under the metric's `meta:` block and are read through the same field names. For Ossie, they live in the model's `nonportable_extensions` block (see [Apache Ossie](#apache-ossie) below).
 
-**Ownership & review cadence (optional).** `business_owner` / `operational_owner` (always *teams*, not individuals — owners outlive any one person) and `last_reviewed` declare who owns a metric's definition vs. its data health, and when it was last vetted. `last_reviewed` feeds `DataContract.find_stale()` (see [Governance Staleness](docs/architecture.md#governance-staleness)) and surfaces in `lookup_metric` / `lookup_domain` as a `stale` flag so the agent can disclose drift at query time. The same three fields are accepted on a `domain`. They are read from the **YAML source** and from an **Ossie** model's `custom_extensions` block; dbt/Cube metrics default to unset.
+**Ownership & review cadence (optional).** `business_owner` / `operational_owner` (always *teams*, not individuals — owners outlive any one person) and `last_reviewed` declare who owns a metric's definition vs. its data health, and when it was last vetted. `last_reviewed` feeds `DataContract.find_stale()` (see [Governance Staleness](docs/architecture.md#governance-staleness)) and surfaces in `lookup_metric` / `lookup_domain` as a `stale` flag so the agent can disclose drift at query time. The same three fields are accepted on a `domain`. They are read from the **YAML source** and from an **Ossie** model's `nonportable_extensions` block; dbt/Cube metrics default to unset.
 
 **Metrics over several tables (optional).** A metric whose `sql_expression` reads more than its `source_model` declares the FROM clause it is written against in `from_sql`, and what one row of that FROM is in `grain`:
 
@@ -936,71 +936,77 @@ semantic:
   source:
     type: ossie
     path: "./semantic/model.yml"
+    dialect: DUCKDB   # optional: prefer this engine's expressions
 ```
 
-Ossie standardises what a metric *is*; this library enforces what an agent may *do* with it. So the spec is a strict subset of the vocabulary here — an Ossie `Metric` carries only `name`, `expression`, `description`, `datatype`, `ai_context`, and `custom_extensions`.
+Ossie standardises what a metric *is*; this library enforces what an agent may *do* with it. So the spec is a strict subset of the vocabulary here — an Ossie `Metric` carries only `name`, `expression`, `description`, `datatype`, `ai_context`, and `nonportable_extensions` (plus `display_name` and `extended_metadata`, which are not read).
 
-A document is one model, with its `name`, `datasets`, `relationships` and `metrics` at the root, as the current spec defines it. A file in the earlier shape, with models in a `semantic_model` list, is still read and logs a warning saying it is legacy. Nothing in a model is dropped silently: a file with neither shape or a model with no datasets is refused at load, as is a dataset, field or metric with no name or a metric with no expression, rather than loading as less than it declares.
+**Supported spec.** `OssieSource` reads spec version `0.3.0.dev0`, checked against apache/ossie commit [`f990f4d`](https://github.com/apache/ossie/tree/f990f4de98fed7a116ec2c2abd2badd746ba5269/core-spec) (2026-12-08). The spec is unreleased, so the version string alone does not pin it. A document that declares any other `version` than `0.3.0.dev0`, `0.2.0.dev0` or `0.1.1` loads with a warning. Earlier shapes are still read, each with one warning per document naming the current spelling:
+
+| Legacy shape | Current spec |
+| --- | --- |
+| A `semantic_model` list of models | One model per document, at the root (apache/ossie#383) |
+| `expression.dialects` | `expression.nonportable_dialects` (apache/ossie#817). If an expression has both, `dialects` is ignored |
+| `custom_extensions`, `data` a JSON string | `nonportable_extensions`, `data` an object (apache/ossie#522). If an entity has both, both are read, and a vendor in both keeps its `nonportable_extensions` block |
+
+A document is one model, with its `name`, `datasets`, `relationships` and `metrics` at the root, as the current spec defines it. A model-level key the spec does not define is named in a warning rather than dropped. Nothing in a model is dropped silently: a file with neither shape or a model with no datasets is refused at load, as is a dataset, field or metric with no name or a metric with no expression, rather than loading as less than it declares.
 
 | Ossie | Read as |
 | --- | --- |
 | `datasets[].source` + `fields[]` | Table schemas of *physical* columns. A field's column is the one its expression reads, in any identifier quoting: a field `customer_name` over `name` registers `name`, and a computed field (`subtotal - discount`) registers none. Because metric expressions still name fields, `describe_table` carries the bridge: the column's description ends `(Ossie field: customer_name)`, and the table's lists its computed fields as `net_total = subtotal - discount`. A `drill_by` in our vendor block names the physical column. A three-part `database.schema.table` is keyed on its trailing `schema.table`; a query-backed dataset registers no table |
-| `metrics[].expression` | `sql_expression`, resolved deterministically — your `dialect=` first, then `ANSI_SQL`, then Ossie SQL (`expression.sql`, which overrides a `dialects` entry for `OSSIE_SQL_2026`), then the first declared entry that is SQL. Dialect names are matched ignoring case. A formula language from Ossie's dialect registry (`TABLEAU`, `DAX`, `MDX`, `MAQL`, `SIGMA`, `THOUGHTSPOT`, `HOLISTICS_AQL`, `SPARQL`) is never the fallback, though you get it if you ask for it with `dialect=`. A metric written only in those keeps an empty `sql_expression`, and its `untranslated` reason, which `lookup_metric` shows the agent, quotes the formula |
+| `metrics[].expression` | `sql_expression`, resolved deterministically — your dialect first (`semantic.source.dialect` in the contract, or `OssieSource(dialect=...)`), then `ANSI_SQL`, then Ossie SQL (`expression.sql`, which overrides a `nonportable_dialects` entry for `OSSIE_SQL_2026`), then the first declared entry that is SQL. Dialect names are matched ignoring case. A formula language from Ossie's dialect registry (`TABLEAU`, `DAX`, `MDX`, `MAQL`, `SIGMA`, `THOUGHTSPOT`, `HOLISTICS_AQL`, `SPARQL`) is never the fallback, though you get it if you ask for it by name. A metric written only in those keeps an empty `sql_expression`, and its `untranslated` reason, which `lookup_metric` shows the agent, quotes the formula |
 | `datasets[].metrics[]` | A metric named `dataset.metric`, as the spec references it |
-| `relationships[]` | `Relationship` between the physical columns its fields read, with cardinality *derived from both sides* — see below |
+| `relationships[]` | `Relationship` between the physical columns its fields read, with its `cardinality` checked against the keys on both sides — see below |
 | `ai_context` (anywhere) | Carried into `get_extras()["ossie_ai_context"]`, keyed by model then entity kind, never interpreted |
-| `custom_extensions[]` | Ours, at the model level, read as real vocabulary. Every other vendor's carried: model-level blocks into `get_extras()["ossie_custom_extensions"]` (by model, then vendor), and blocks on a dataset, field, metric or relationship into `get_extras()["ossie_entity_extensions"]` (by model, entity kind, entity name, then vendor) |
+| `nonportable_extensions[]` | Ours, at the model level, read as real vocabulary. Every other vendor's carried: model-level blocks into `get_extras()["ossie_custom_extensions"]` (by model, then vendor), and blocks on a dataset, field, metric or relationship into `get_extras()["ossie_entity_extensions"]` (by model, entity kind, entity name, then vendor) |
 
 Metric expressions, of either scope, are passed through unchanged. They name the model's datasets and fields, which may be renamed or computed, not physical columns, so Ossie gives a metric no `source_model`: set one in our vendor block when the expression does read one table as written.
 
-**Cardinality.** Ossie never writes the join type down; it is implied by which endpoints are keys. The spec documents `to` as the one side, but nothing validates that — and trusting it is not free, because `RelationshipChecker` fires its fan-out warning only on `one_to_many`. So both sides are checked:
+**Cardinality.** A relationship may declare `cardinality`: `ManyToOne` (the default when absent), `OneToMany` or `OneToOne` (apache/ossie#794). A declared cardinality is the relationship's type. With none declared, the type is read off the keys one side at a time: a side whose dataset declares keys is unique exactly when its columns are one of them (names match exactly, as relationship endpoints are resolved), and a side with no keys is taken at the `ManyToOne` default:
 
-| `from_columns` a key | `to_columns` a key | Type |
+| `from` side unique | `to` side unique | Type |
 | --- | --- | --- |
 | ✓ | ✓ | `one_to_one` |
 | ✗ | ✓ | `many_to_one` |
 | ✓ | ✗ | `one_to_many` |
 | ✗ | ✗ | `many_to_many` |
 
-Keys are optional in Ossie, and their absence is not evidence of fan-out — when the `to` dataset declares no keys at all, the spec's declaration stands and the join reads as `many_to_one`.
+A declared cardinality the keys contradict is named in a warning, and stands, with one exception: when the keys read `one_to_many`, that is the type. `RelationshipChecker` fires its fan-out warning only on `one_to_many`, so keys may add that flag to a declaration but never take it away. Keys are optional in Ossie, and their absence is not evidence of fan-out, so a dataset with no keys contradicts nothing. `OneToMany`, `one_to_many` and `one-to-many` are all accepted; `ManyToMany`, which the spec does not define, is read as `many_to_many` with a warning, and any other value is named and read as if absent.
 
 Composite-key relationships are **skipped with a warning** rather than split into one edge per column pair — our `Relationship` has single-column endpoints, and splitting would assert two joins that are each individually wrong. Declare those in a `YamlSource` overlay.
 
-**Governance fields.** Ownership, review dates, tiers, decompositions, and the metric-impact graph have no home in the Ossie spec, and every entity in its JSON Schema (model, dataset, field, metric, relationship) sets `additionalProperties: false` — so they cannot be added as extra keys. They ride in the spec's own escape hatch, `custom_extensions`, under this project's vendor name, in the model-level block. Metrics are keyed by name, a dataset-scoped one as `dataset.metric`:
+**Governance fields.** Ownership, review dates, tiers, decompositions, and the metric-impact graph have no home in the Ossie spec, and every entity in its JSON Schema (model, dataset, field, metric, relationship) sets `additionalProperties: false` — so they cannot be added as extra keys. They ride in the spec's own escape hatch, `nonportable_extensions`, under this project's vendor name, in the model-level block. Metrics are keyed by name, a dataset-scoped one as `dataset.metric`:
 
 ```yaml
-custom_extensions:
+nonportable_extensions:
   - vendor_name: AGENTIC_DATA_CONTRACTS
-    data: |
-      {
-        "metrics": {
-          "total_sales": {
-            "business_owner": "revenue-analytics",
-            "operational_owner": "data-platform",
-            "last_reviewed": "2026-05-01",
-            "tier": ["gold"],
-            "domains": ["sales"],
-            "decompositions": [
-              {"operator": "sum", "operands": ["total_profit", "total_cost"]}
-            ],
-            "drill_by": [
-              {"dimension": "region", "column": "public.customer.c_region"}
-            ]
-          }
-        },
-        "metric_impacts": [
-          {"from": "total_cost", "to": "total_profit",
-           "direction": "negative", "confidence": "verified",
-           "evidence": "Margin bridge reconciled 2026-Q1."}
-        ]
-      }
+    data:
+      metrics:
+        total_sales:
+          business_owner: revenue-analytics
+          operational_owner: data-platform
+          last_reviewed: "2026-05-01"
+          tier: [gold]
+          domains: [sales]
+          decompositions:
+            - {operator: sum, operands: [total_profit, total_cost]}
+          drill_by:
+            - {dimension: region, column: public.customer.c_region}
+      metric_impacts:
+        - from: total_cost
+          to: total_profit
+          direction: negative
+          confidence: verified
+          evidence: Margin bridge reconciled 2026-Q1.
 ```
 
-Ossie stores extension payloads as a JSON *string*, so `data` is JSON nested inside YAML (a plain YAML mapping is accepted too). Restored decompositions and `drill_by` go through the same validators as `YamlSource`, failing loudly at load, and a bare `"tier": "gold"` is promoted to a list exactly as `YamlSource` does. Another vendor's malformed payload is carried verbatim and logged rather than raised on — a neighbour's typo must not stop your contract from being enforced.
+`data` is an object. The legacy `custom_extensions` stored it as a JSON *string*; that form is still read, with a warning. Restored decompositions and `drill_by` go through the same validators as `YamlSource`, failing loudly at load, and a bare `"tier": "gold"` is promoted to a list exactly as `YamlSource` does. Another vendor's malformed payload is carried verbatim and logged rather than raised on — a neighbour's typo must not stop your contract from being enforced.
 
-`expected_extras` does not apply to an Ossie source: its extras are synthesized by the parser under fixed keys, not authored as free top-level sections. Declaring it on a non-`yaml` source logs a warning rather than being silently dropped.
+`expected_extras` does not apply to an Ossie source: its extras are synthesized by the parser under fixed keys, not authored as free top-level sections. Declaring it on a non-`yaml` source logs a warning rather than being silently dropped. The extras keep their names, `ossie_custom_extensions` included, so a renderer configured with them keeps working.
 
-> The spec is at `0.2.0.dev0` with no tagged releases yet, so expect churn. `dialect` is deliberately treated as an opaque string and never validated, as the spec itself accepts any non-empty string. Producers that export Ossie, such as NVIDIA Auto-Ontology's Import / Export, are read directly; `tests/fixtures/ossie_flat_nvidia_auto_ontology.yml` is that converter's real output. It is a record of what a producer emits, not a spec-valid example: its metric reads `orders.subtotal`, a column that no field declares, which the spec's name-resolution rules do not allow.
+`dialect` applies only to an Ossie source, and on any other logs a warning. Like `expected_extras` it is not part of `contract_digest`: freezing the contract snapshots the expressions the dialect chose and clears the setting, so the digest covers its effect. Versions before 0.66.0 ignore the key without a warning.
+
+> The spec is at `0.3.0.dev0` with no tagged release yet, so expect churn. `dialect` is deliberately treated as an opaque string and never validated, as the spec itself accepts any non-empty string. Producers that export Ossie, such as NVIDIA Auto-Ontology's Import / Export, are read directly; `tests/fixtures/ossie_flat_nvidia_auto_ontology.yml` is that converter's real output. It is a record of what a producer emits, not a spec-valid example: its metric reads `orders.subtotal`, a column that no field declares, which the spec's name-resolution rules do not allow.
 
 ## Table Relationships
 
@@ -1217,7 +1223,7 @@ decomposition operand comes back under one direction, as two edges. An identity
 walk that finds nothing where edges exist on the other side says so in a `note`
 rather than returning a bare `[]`.
 
-Today `decompositions` / `drill_by` are declared directly in YAML contracts or in an Ossie model's `custom_extensions`; dbt/Cube extraction is deferred. Variance diagnosis itself is left to the agent, which already performs it from this grounding.
+Today `decompositions` / `drill_by` are declared directly in YAML contracts or in an Ossie model's `nonportable_extensions`; dbt/Cube extraction is deferred. Variance diagnosis itself is left to the agent, which already performs it from this grounding.
 
 ## Checking declarations against the live schema
 

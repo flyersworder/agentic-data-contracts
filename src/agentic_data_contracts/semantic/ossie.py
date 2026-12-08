@@ -9,7 +9,8 @@ Scope, and why it is drawn here
 Ossie standardises what a metric *is*; this library enforces what an agent
 may *do* with it. The spec is therefore a strict subset of our semantic
 vocabulary: an Ossie ``Metric`` carries only ``name``, ``expression``,
-``description``, ``datatype``, ``ai_context`` and ``custom_extensions``.
+``description``, ``datatype``, ``ai_context`` and ``nonportable_extensions``,
+plus display-only ``display_name`` and ``extended_metadata``, not read here.
 Ownership, review dates, tiers, decompositions, drill-by dimensions and the
 metric-impact graph have no home in the spec (they sit on its roadmap as
 discussions #40 and #53).
@@ -17,8 +18,8 @@ discussions #40 and #53).
 Every entity in ``ossie-schema.json`` (model, dataset, field, metric,
 relationship) sets ``additionalProperties: false``, so those cannot be
 smuggled in as extra keys. The spec's own escape hatch is
-``custom_extensions``, a list of ``{vendor_name, data}`` where ``data`` is a
-*JSON string*. We read our own model-level vendor block back into real
+``nonportable_extensions``, a list of ``{vendor_name, data}`` where ``data`` is
+an object. We read our own model-level vendor block back into real
 vocabulary and carry every other vendor's block, at any level, verbatim
 through ``get_extras()`` — the same boundary ``YamlSource`` draws: the
 framework carries extras and, on request, places them in the prompt, but
@@ -36,11 +37,15 @@ datasets and fields, and translating them to physical SQL is not done here.
 
 Churn
 -----
-The spec is ``0.2.0.dev0`` with no tagged releases yet (apache/ossie#102),
+The spec is ``0.3.0.dev0`` with no tagged release yet (apache/ossie#102),
 and it has changed shape under this module: the ``semantic_model`` wrapper
-was removed (#383), ``expression.sql`` was added (#617), and metrics may sit
-on a dataset (#591). ``dialect`` is treated as an opaque string and never
-validated, as the spec itself now accepts any non-empty string.
+was removed (#383), ``expression.sql`` was added (#617), metrics may sit on a
+dataset (#591), ``Relationship.cardinality`` was added (#794), and
+``expression.dialects`` and ``custom_extensions`` were renamed
+``nonportable_dialects`` (#817) and ``nonportable_extensions`` (#522), the
+latter with object ``data``. Each legacy shape is still read and named once
+per document. ``dialect`` is treated as an opaque string and never validated,
+as the spec itself accepts any non-empty string.
 """
 
 from __future__ import annotations
@@ -79,7 +84,7 @@ from agentic_data_contracts.semantic.base import (
 
 logger = logging.getLogger(__name__)
 
-#: Vendor key this project claims in ``custom_extensions``. Ossie's ``Vendor``
+#: Vendor key this project claims in ``nonportable_extensions``. Ossie's ``Vendor``
 #: is a free-form string, so a namespace is claimed by convention, not registry.
 OSSIE_VENDOR = "AGENTIC_DATA_CONTRACTS"
 
@@ -117,14 +122,88 @@ _NON_SQL_DIALECTS = frozenset(
 #: SQL: BigQuery reads a backtick-quoted identifier, T-SQL a bracketed one.
 _QUOTING_DIALECTS = ("bigquery", "tsql")
 
-#: Cardinality by ``(from_columns are a key, to_columns are a key)``. Ossie
-#: never states the join type, so it is read off which endpoints are unique.
+#: The ``version`` this module reads (``ossie-schema.json`` pins it with
+#: ``const``), and the earlier ones whose shapes it still reads as legacy. The
+#: spec is unreleased, so the version alone does not pin it: the commit this
+#: module was checked against is named in docs/architecture.md.
+_SPEC_VERSION = "0.3.0.dev0"
+_KNOWN_VERSIONS = frozenset({_SPEC_VERSION, "0.2.0.dev0", "0.1.1"})
+
+#: Root keys of a legacy ``semantic_model`` document. ``dialects`` and
+#: ``vendors`` were root declarations of the dialects and vendors in use,
+#: which the current spec's migration note says to drop; they carry nothing
+#: to read.
+_WRAPPER_KEYS = frozenset({"version", "semantic_model", "dialects", "vendors"})
+
+#: Keys ``0.3.0.dev0`` renamed: current name -> (old name, what changed).
+#: With both on one entity, dialects take the current key alone: one dialect
+#: in both lists is the likely case, and the fallback to the first declared
+#: entry would otherwise depend on list order. Extension blocks are merged,
+#: the current key's block kept for a vendor in both: two vendors' blocks
+#: under the two spellings are a producer upgraded beside an author who was
+#: not, and dropping either loses a whole vendor.
+_MERGED_ON_BOTH = frozenset({"nonportable_extensions"})
+_RENAMED_KEYS: dict[str, tuple[str, str]] = {
+    "nonportable_dialects": (
+        "dialects",
+        "calls it `nonportable_dialects` (apache/ossie#817)",
+    ),
+    "nonportable_extensions": (
+        "custom_extensions",
+        "calls it `nonportable_extensions`, with `data` an object rather than"
+        " a JSON string (apache/ossie#522)",
+    ),
+}
+
+#: Keys a model may hold: the current spec's root properties, plus the legacy
+#: ``custom_extensions``. Ossie sets ``additionalProperties: false``, so any
+#: other key is an authoring slip or a rename this module has not caught up
+#: with, and is named rather than dropped.
+_MODEL_KEYS = frozenset(
+    {
+        "version",
+        "name",
+        "description",
+        "ai_context",
+        "datasets",
+        "relationships",
+        "metrics",
+        "nonportable_extensions",
+        "custom_extensions",
+    }
+)
+
+#: What each declared ``Relationship.cardinality`` claims, as
+#: ``(from side unique, to side unique)`` (apache/ossie#794). Matched with case
+#: and underscores ignored, so ``one_to_many`` reads as ``OneToMany``. The spec
+#: has no many-to-many; it is read when written, and named.
+_CARDINALITY_CLAIMS: dict[str, tuple[bool, bool]] = {
+    "manytoone": (False, True),
+    "onetomany": (True, False),
+    "onetoone": (True, True),
+    "manytomany": (False, False),
+}
+
+#: An absent cardinality means ``ManyToOne`` in the spec.
+_DEFAULT_CLAIM = _CARDINALITY_CLAIMS["manytoone"]
+
+#: Cardinality by ``(from_columns are a key, to_columns are a key)``.
 _CARDINALITY: dict[tuple[bool, bool], str] = {
     (True, True): "one_to_one",
     (False, True): "many_to_one",
     (True, False): "one_to_many",
     (False, False): "many_to_many",
 }
+
+
+def _is_key(columns: list[str], keys: list[tuple[str, ...]]) -> bool:
+    """Whether *columns* are exactly one of *keys*, as before #794.
+
+    Names match exactly, as relationship endpoints are resolved to fields.
+    The spec resolves names case-insensitively; folding case here alone would
+    recognise a key whose endpoint then resolves to a different column.
+    """
+    return tuple(columns) in {tuple(k) for k in keys}
 
 
 def _normalize_ai_context(value: Any) -> dict[str, Any] | None:
@@ -177,23 +256,19 @@ def _table_key(source: str) -> str | None:
 
 
 def _extension_blocks(entries: Any, *, where: str) -> dict[str, Any]:
-    """Each vendor's ``custom_extensions`` payload, parsed, keyed by vendor.
+    """Each vendor's extension payload, parsed, keyed by vendor.
 
-    Ossie stores extension payloads as a JSON *string*, so a neighbouring
-    vendor's malformed block is a real possibility. It is carried verbatim
-    rather than raised on: another vendor's typo must not stop this library
-    from enforcing a contract.
-
-    Only string payloads are put through ``json.loads``. Authors do write the
-    block as a YAML mapping despite the spec, and that value is already
-    usable — parsing it would raise ``TypeError`` and produce a "not valid
-    JSON" warning pointing at a non-problem.
+    The current spec's ``nonportable_extensions`` holds ``data`` as an object,
+    used as it is. The legacy ``custom_extensions`` held it as a JSON
+    *string*, so a neighbouring vendor's malformed block is a real
+    possibility. It is carried verbatim rather than raised on: another
+    vendor's typo must not stop this library from enforcing a contract.
 
     The schema does not forbid one vendor twice in a list. The later block
     wins, and the earlier one is named rather than dropped silently.
     """
     blocks: dict[str, Any] = {}
-    for extension in entry_list(entries, where=f"{where} custom_extensions"):
+    for extension in entry_list(entries, where=f"{where} extensions"):
         vendor = extension.get("vendor_name")
         if not vendor:
             continue
@@ -203,13 +278,13 @@ def _extension_blocks(entries: Any, *, where: str) -> dict[str, Any]:
                 payload = json.loads(payload)
             except ValueError:
                 logger.warning(
-                    "OssieSource: custom_extensions payload for vendor %r is"
+                    "OssieSource: the extension payload for vendor %r is"
                     " not valid JSON; carried verbatim as a string.",
                     vendor,
                 )
         if vendor in blocks:
             logger.warning(
-                "OssieSource: %s declares vendor %r in custom_extensions more"
+                "OssieSource: %s declares vendor %r in its extensions more"
                 " than once; the last block is kept and the earlier dropped.",
                 where,
                 vendor,
@@ -294,6 +369,15 @@ def _models(raw: Any, path: str | Path) -> list[dict[str, Any]]:
             " Ossie document is one model, with `name` and `datasets` at the"
             " root (the earlier `semantic_model` list is also read)."
         )
+    stray = sorted(str(k) for k in raw if k not in _WRAPPER_KEYS)
+    if stray:
+        logger.warning(
+            "OssieSource: %s has key(s) beside its `semantic_model` list, which"
+            " are not read: %s. In a legacy document every model property sits"
+            " inside a `semantic_model` entry.",
+            path,
+            ", ".join(stray),
+        )
     models = entry_list(raw.get("semantic_model"), where="semantic_model")
     if not models:
         raise ValueError(
@@ -329,10 +413,21 @@ class OssieSource:
                 a metric or field has no expression in it, selection falls
                 back to ``ANSI_SQL``, then Ossie SQL (``expression.sql`` or an
                 ``OSSIE_SQL_2026`` entry), then the first declared dialect.
-            vendor: ``custom_extensions`` vendor name to read back as real
+            vendor: Extension vendor name to read back as real
                 vocabulary. Everything under any other vendor rides in extras.
         """
         raw = yaml.safe_load(Path(path).read_text()) or {}
+        version = raw.get("version") if isinstance(raw, dict) else None
+        # Absent is read without remark, as a document from before #691.
+        if version is not None and str(version) not in _KNOWN_VERSIONS:
+            logger.warning(
+                "OssieSource: %s declares Ossie spec version %r; this module"
+                " reads %s and earlier, so keys added or renamed since may be"
+                " misread or dropped.",
+                path,
+                str(version),
+                _SPEC_VERSION,
+            )
         self._dialect_preference: tuple[str, ...] = tuple(
             d.casefold()
             for d in (
@@ -355,9 +450,15 @@ class OssieSource:
         self._ai_context: dict[str, dict[str, dict[str, Any]]] = {}
         self._foreign_extensions: dict[str, dict[str, Any]] = {}
         self._entity_extensions: dict[str, dict[str, dict[str, Any]]] = {}
+        # (current key, legacy one ignored beside it) -> places using the
+        # legacy key. Warned once per key after the load: a pre-0.3 document
+        # uses the old spelling everywhere, and one warning per expression
+        # would bury every other one.
+        self._legacy_uses: dict[tuple[str, bool], int] = {}
 
         for model in _models(raw, path):
             self._load_model(model)
+        self._warn_legacy_keys(path)
 
         self._rel_index = build_relationship_index(self._relationships)
         validate_decompositions(self._metrics)
@@ -373,6 +474,14 @@ class OssieSource:
         declare a ``customer`` dataset pointing at different tables.
         """
         model_name = str(model.get("name", ""))
+        unknown = sorted(str(k) for k in model if k not in _MODEL_KEYS)
+        if unknown:
+            logger.warning(
+                "OssieSource: model %r has key(s) the Ossie spec does not"
+                " define, which are not read: %s.",
+                model_name,
+                ", ".join(unknown),
+            )
         self._record_ai_context(model_name, "models", model_name, model)
 
         name_to_table: dict[str, str] = {}
@@ -588,22 +697,25 @@ class OssieSource:
         """Translate Ossie relationships into single-column edges.
 
         Ossie relationships are dataset-to-dataset with parallel
-        ``from_columns``/``to_columns`` lists, and cardinality is never
-        written down — it is implied by which endpoints are keys, so it is
-        derived from *both* sides here.
+        ``from_columns``/``to_columns`` lists, and a ``cardinality``
+        (apache/ossie#794) that is ``ManyToOne`` when absent.
 
-        The spec documents ``to`` as the one side, but nothing validates that,
-        and trusting it is not free: ``RelationshipChecker._check_fan_out``
-        fires only on ``one_to_many``, so reading a backwards-declared join as
-        ``one_to_one`` silently disables the row-multiplication warning on an
-        aggregate. When ``to_columns`` are demonstrably not a key of the
-        ``to`` dataset, the join fans out and is reported as such.
+        The keys are read one side at a time: a side whose dataset declares
+        keys is unique exactly when its columns are one of them, and a side
+        with no keys is taken at the cardinality. With no cardinality declared
+        (or an unknown one), that reading is the type, as before #794.
 
-        Keys are optional in Ossie, though, and absence of a key is not
-        evidence of fan-out. When the ``to`` dataset declares no keys at all
-        there is nothing to contradict the spec's declaration, so it stands —
-        otherwise every model that simply omits keys would flood the fan-out
-        checker with false positives.
+        A declared cardinality stands, with one exception: when the keys read
+        ``one_to_many``, that is the type. ``RelationshipChecker._check_fan_out``
+        fires only on ``one_to_many``, so the keys may add the fan-out flag
+        but must never take it away; reading a contradicted ``OneToMany`` as
+        the keys' ``many_to_many`` would silence the warning the author asked
+        for. A declaration the keys contradict is named either way.
+
+        Keys are optional in Ossie, and absence of a key is not evidence of
+        fan-out, so a dataset with no keys contradicts nothing — otherwise
+        every model that simply omits keys would flood the fan-out checker
+        with false positives.
 
         Composite joins are skipped rather than split. Our ``Relationship``
         has single-column endpoints, so emitting one edge per column pair
@@ -656,21 +768,78 @@ class OssieSource:
             self._record_ai_context(model_name, "relationships", rel_name, rel)
             self._record_entity_extensions(model_name, "relationships", rel_name, rel)
             ai = _normalize_ai_context(rel.get("ai_context")) or {}
+            declared = rel.get("cardinality")
+            claim, explicit = self._cardinality_claim(rel_name, declared)
             from_keys = keys_by_dataset.get(rel.get("from", ""), [])
             to_keys = keys_by_dataset.get(rel.get("to", ""), [])
-            from_unique = tuple(from_cols) in {tuple(k) for k in from_keys}
-            # No keys declared on the target: nothing contradicts the spec's
-            # "``to`` is the one side", so take it at its word.
-            to_unique = not to_keys or tuple(to_cols) in {tuple(k) for k in to_keys}
+            # What the keys say, a side without keys taken at the claim.
+            from_unique = _is_key(from_cols, from_keys) if from_keys else claim[0]
+            to_unique = _is_key(to_cols, to_keys) if to_keys else claim[1]
+            by_keys = _CARDINALITY[(from_unique, to_unique)]
+            rel_type = by_keys
+            if explicit:
+                # The declaration stands, unless the keys say the join fans
+                # out: the fan-out check reads only one_to_many, so the keys
+                # may add that flag but never take it away.
+                rel_type = by_keys if by_keys == "one_to_many" else _CARDINALITY[claim]
+                contradicted = [
+                    side
+                    for side, claimed, keyed, unique in (
+                        ("from", claim[0], bool(from_keys), from_unique),
+                        ("to", claim[1], bool(to_keys), to_unique),
+                    )
+                    if claimed and keyed and not unique
+                ]
+                if contradicted:
+                    logger.warning(
+                        "OssieSource: relationship %r declares cardinality %r,"
+                        " but its %s columns are not a declared key of that"
+                        " dataset; it is read as %s.",
+                        rel_name,
+                        declared,
+                        " and ".join(contradicted),
+                        rel_type,
+                    )
 
             self._relationships.append(
                 Relationship(
                     from_=f"{from_table}.{from_column}",
                     to=f"{to_table}.{to_column}",
-                    type=_CARDINALITY[(from_unique, to_unique)],
+                    type=rel_type,
                     description=str(ai.get("instructions", "")),
                 )
             )
+
+    @staticmethod
+    def _cardinality_claim(
+        rel_name: str, declared: Any
+    ) -> tuple[tuple[bool, bool], bool]:
+        """What a cardinality says of each side, and whether it was declared.
+
+        An unknown value is named and read as if absent: the default, with
+        the keys deciding, as before #794.
+        """
+        if declared is None:
+            return _DEFAULT_CLAIM, False
+        spelled = "".join(c for c in str(declared) if c not in "_- ").casefold()
+        claim = _CARDINALITY_CLAIMS.get(spelled)
+        if claim is None:
+            logger.warning(
+                "OssieSource: relationship %r declares cardinality %r, which is"
+                " not ManyToOne, OneToMany or OneToOne; it is read as if"
+                " absent, from the keys.",
+                rel_name,
+                declared,
+            )
+            return _DEFAULT_CLAIM, False
+        if claim == _CARDINALITY_CLAIMS["manytomany"]:
+            logger.warning(
+                "OssieSource: relationship %r declares cardinality %r, which the"
+                " Ossie spec does not define; it is read as many_to_many.",
+                rel_name,
+                declared,
+            )
+        return claim, True
 
     def _load_metrics(
         self,
@@ -702,7 +871,8 @@ class OssieSource:
             if not expression and not formulas:
                 raise ValueError(
                     f"Ossie metric {name!r} has no expression: expected"
-                    " `expression.sql` or a non-empty `expression.dialects`."
+                    " `expression.sql` or a non-empty"
+                    " `expression.nonportable_dialects`."
                 )
             if name in self._metric_names:
                 logger.warning(
@@ -790,12 +960,11 @@ class OssieSource:
         # payload is a list — has no dialects or `sql` to read, so it yields "".
         if not isinstance(expression, dict):
             return ""
-        raw_dialects = expression.get("dialects")
         # An entry with an empty expression is no expression: kept, it would
         # be chosen ahead of a real one in a later dialect or in `sql`.
         dialects = [
             d
-            for d in (raw_dialects or [])
+            for d in self._dialect_entries(expression)
             if isinstance(d, dict) and as_text(d.get("expression"))
         ]
         by_dialect = {
@@ -818,29 +987,86 @@ class OssieSource:
                 return as_text(d.get("expression"))
         return ""
 
-    @staticmethod
-    def _bi_formulas(entity: dict[str, Any]) -> list[str]:
+    def _bi_formulas(self, entity: dict[str, Any]) -> list[str]:
         """``DIALECT: formula`` for each non-SQL entry an entity declares."""
         expression = entity.get("expression")
         if not isinstance(expression, dict):
             return []
         return [
             f"{as_text(d.get('dialect'))}: {as_text(d.get('expression'))}"
-            for d in expression.get("dialects") or []
+            for d in self._dialect_entries(expression, count=False)
             if isinstance(d, dict)
             and as_text(d.get("dialect")).casefold() in _NON_SQL_DIALECTS
         ]
 
+    def _dialect_entries(
+        self, expression: dict[str, Any], *, count: bool = True
+    ) -> list[Any]:
+        """An expression's per-dialect entries; ``count`` off for a re-read."""
+        entries = self._renamed(expression, "nonportable_dialects", count=count)
+        return entries if isinstance(entries, list) else []
+
+    def _renamed(self, entity: dict[str, Any], key: str, *, count: bool = True) -> Any:
+        """*entity*'s value under *key*, or under the name it had before 0.3.
+
+        The old name is still read and counted, for one warning per document
+        after the load (:meth:`_warn_legacy_keys`). An entity with both is
+        read as ``_MERGED_ON_BOTH`` says.
+        """
+        legacy_key = _RENAMED_KEYS[key][0]
+        current, legacy = entity.get(key), entity.get(legacy_key)
+        if legacy is not None and count:
+            use = (key, current is not None)
+            self._legacy_uses[use] = self._legacy_uses.get(use, 0) + 1
+        if (
+            key in _MERGED_ON_BOTH
+            and isinstance(current, list)
+            and isinstance(legacy, list)
+        ):
+            # Legacy first: a vendor in both keeps the later, current block,
+            # and `_extension_blocks` names it.
+            return legacy + current
+        return current if current is not None else legacy
+
+    def _warn_legacy_keys(self, path: str | Path) -> None:
+        """One warning per legacy key the document uses, with its count."""
+        for (key, ignored), uses in self._legacy_uses.items():
+            legacy_key, change = _RENAMED_KEYS[key]
+            if ignored:
+                outcome = (
+                    f"both are read, and a vendor in both keeps its `{key}` block"
+                    if key in _MERGED_ON_BOTH
+                    else f"`{legacy_key}` is ignored there"
+                )
+                logger.warning(
+                    "OssieSource: %s has %d entity(ies) with both `%s` and `%s`; %s.",
+                    path,
+                    uses,
+                    legacy_key,
+                    key,
+                    outcome,
+                )
+            else:
+                logger.warning(
+                    "OssieSource: %s uses `%s` in %d place(s); the current spec"
+                    " %s. It is still read.",
+                    path,
+                    legacy_key,
+                    uses,
+                    change,
+                )
+
     # -- extensions -------------------------------------------------------
 
     def _vendor_overlay(self, model: dict[str, Any], model_name: str) -> dict[str, Any]:
-        """Split model-level ``custom_extensions`` into ours and foreign extras.
+        """Split model-level extension blocks into ours and foreign extras.
 
         Parsing, and the handling of malformed or repeated blocks, is
         :func:`_extension_blocks`'s.
         """
         blocks = _extension_blocks(
-            model.get("custom_extensions"), where=f"model {model_name!r}"
+            self._renamed(model, "nonportable_extensions"),
+            where=f"model {model_name!r}",
         )
         payload = blocks.pop(self._vendor, {})
         if blocks:
@@ -848,7 +1074,7 @@ class OssieSource:
         if isinstance(payload, dict):
             return payload
         logger.warning(
-            "OssieSource: our own custom_extensions block (vendor %r) did not"
+            "OssieSource: our own extension block (vendor %r) did not"
             " parse to an object; ignoring it.",
             self._vendor,
         )
@@ -859,13 +1085,13 @@ class OssieSource:
     ) -> None:
         """Carry the vendor blocks a dataset, field, metric or relationship holds.
 
-        The schema allows ``custom_extensions`` on each, and producers use
+        The schema allows ``nonportable_extensions`` on each, and producers use
         them: NVIDIA Auto-Ontology puts a metric's physical SQL on the metric.
         Our own block is read only at the model level, where it is keyed by
         metric name, so one found here is named rather than half-applied.
         """
         blocks = _extension_blocks(
-            entity.get("custom_extensions"), where=f"{kind} {name!r}"
+            self._renamed(entity, "nonportable_extensions"), where=f"{kind} {name!r}"
         )
         if blocks.pop(self._vendor, None) is not None:
             logger.warning(
@@ -935,7 +1161,9 @@ class OssieSource:
 
         ``ossie_custom_extensions``
             Every model-level vendor block *except* ours, grouped by model
-            then by vendor name, parsed from its JSON string where possible.
+            then by vendor name; a legacy JSON-string payload is parsed where
+            possible. The name predates ``nonportable_extensions`` and is
+            kept, since renderers and frozen contracts name it.
 
         ``ossie_entity_extensions``
             Every vendor block on a dataset, field, metric or relationship,

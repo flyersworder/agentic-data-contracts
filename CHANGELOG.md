@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.66.0] - 2026-12-08
+
+`OssieSource` reads the Ossie `0.3.0.dev0` core spec (#174), checked against apache/ossie commit `f990f4d` (2026-12-08). Three upstream changes since v0.63.0 each made a current-spec document fail to load or load as less than it says, without a warning. Part B of #174, layering several semantic sources in one contract, is not in this release.
+
+### Fixed
+
+- **A metric written only in `nonportable_dialects` no longer fails the load** (apache/ossie#817 renamed `expression.dialects`). Before, the whole document was refused with "has no expression". Fields read the new key too, so a field written only in a dialect registers its column again.
+- **Our vendor block under `nonportable_extensions` is read** (apache/ossie#522 renamed `custom_extensions` and made `data` an object). Before, it was never read, so a metric's `domains`, `tier`, owners, `decompositions`, `drill_by` and the metric-impact graph were dropped with no warning. Other vendors' blocks under the new key are carried in extras again, under the unchanged `ossie_custom_extensions` and `ossie_entity_extensions` keys.
+- **`Relationship.cardinality` is read** (apache/ossie#794). Before, an explicit `OneToMany` on a `to` dataset with no keys read as `one_to_one`, which turned the fan-out check off. A declared cardinality is the type, except that when the dataset keys read `one_to_many` that is the type: the fan-out check fires only on `one_to_many`, so keys can add that flag and never take it away. A declaration the keys contradict is named in a warning. With no cardinality, or an unknown value (named in a warning), the type is read off the keys as before. `OneToMany`, `one_to_many` and `one-to-many` are all accepted; `ManyToMany`, which the spec does not define, is read as `many_to_many` with a warning.
+
+### Added
+
+- **`semantic.source.dialect`.** A contract can now choose the expression dialect of an `ossie` source, as `OssieSource(dialect=...)` already could. Without it, the portable `sql` always beat an engine-specific `nonportable_dialects` entry. It is not part of `contract_digest`: `freeze_semantic_source` snapshots the expressions it chose and clears the setting, so published digests do not move. On any other source type it is ignored with a warning. Versions before 0.66.0 ignore the key silently and load the portable expression.
+- **Load warnings for document drift.** A root `version` other than `0.3.0.dev0`, `0.2.0.dev0` or `0.1.1` is named (an absent one is not, as a document from before apache/ossie#691). A model-level key the spec does not define is named instead of being dropped.
+
+### Changed
+
+- **Legacy Ossie shapes are still read, each with one warning per document** that names the current spelling and counts its uses: the `semantic_model` list (already warned since v0.63.0), `expression.dialects`, and `custom_extensions` with a JSON-string `data`. When an expression carries both `dialects` and `nonportable_dialects`, the legacy key is ignored; extension blocks under both spellings are merged, the current key's block kept for a vendor in both. Either case is warned about. A key beside a legacy `semantic_model` list, other than `version` and the old root `dialects` / `vendors` declarations, is named instead of vanishing. A document that uses only the legacy spellings loads with the same content as before, plus these warnings, so a contract frozen from it keeps its digest.
+
+### Documentation
+
+- README and `docs/architecture.md` name the supported spec commit and version, list the legacy shapes still read, document `semantic.source.dialect`, and describe the side-by-side cardinality rule. The governance example now writes the vendor block as `nonportable_extensions` with object `data`.
+
 ## [0.65.0] - 2026-11-29
 
 Shortens an agent's path to a metric definition (#139). Governed agents spent more turns than the same agent given plain SQL access, for the same accuracy: they browsed with `list_metrics` to learn metric names and inspected every query before running it. The domain and metric lookups just before a metric query are the step that earns accuracy, so they stay; the hops around them go.

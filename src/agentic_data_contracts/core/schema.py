@@ -41,6 +41,14 @@ class SemanticSource(BaseModel):
     # round-trips a contract locally would silently lose the declaration and get
     # back the warning it had silenced.
     expected_extras: list[str] | None = None
+    # Preferred expression dialect for an ``ossie`` source, threaded into
+    # ``OssieSource(dialect=...)``: an engine-specific
+    # ``nonportable_dialects`` entry in it beats the portable ``sql``. Ignored,
+    # with a warning, by the other loaders. A load-time choice like
+    # ``expected_extras``, and kept out of ``contract_digest`` the same way:
+    # the frozen snapshot holds the expressions it chose, so the digest already
+    # covers its effect. ``freeze_semantic_source`` clears it.
+    dialect: str | None = None
 
     @model_validator(mode="after")
     def path_or_inline_required(self) -> Self:

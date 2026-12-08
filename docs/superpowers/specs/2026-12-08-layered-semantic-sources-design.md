@@ -80,7 +80,7 @@ mixes ownership in one file.
   - Against: a product bump is only checked when someone recompiles, which
     gives up the load-time rename check.
 
-The user chose A.
+Chosen: A.
 
 ## Design
 
@@ -89,7 +89,7 @@ The user chose A.
 ```yaml
 semantic:
   sources:
-    - name: orders                       # optional; defaults to path
+    - name: orders                       # required, unique in the list
       type: ossie
       path: vendor/orders-1.4.0.yaml
       dialect: DUCKDB
@@ -103,9 +103,13 @@ semantic:
 ```
 
 - **`sources` reuses the `SemanticSource` model.** Each entry is today's
-  `SemanticSource`, plus an optional `name`. `name` identifies the source in
-  error messages and in metric-conflict resolution. It defaults to the
-  entry's `path`.
+  `SemanticSource`, plus a `name`. `name` identifies the source in error
+  messages and in conflict resolution (`use`).
+- **`name` is required in `sources` and unique within it.** It is not
+  defaulted to `path`: product paths carry a version
+  (`vendor/orders-1.4.0.yaml`), so a defaulted name would change on every
+  bump and break every `use` that names it. A missing or repeated `name` is
+  a load error. On a single `source`, `name` is not used.
 - **`source` and `sources` don't mix.** Setting both is a load error.
   `sources: []` is a load error.
 - **A single `source` is unchanged.** It keeps meaning exactly what it means
@@ -135,11 +139,26 @@ semantic:
 4. Load failure of any entry fails closed with
    `SemanticSourceUnavailableError`, naming the entry.
 
-**Deferred validation.** Entries after the first are loaded with
-`YamlSource`'s cross-reference validation deferred. That is a private
-constructor option used only by `LayeredSource`; without it, an overlay metric
-that decomposes into a product's metric would fail before the merge. A
-single `source` is still validated in its constructor exactly as today.
+**Layered mode for `YamlSource`.** A `yaml` entry after the first is loaded
+through a private constructor option used only by `LayeredSource`. The
+option does two things:
+- **Defers cross-reference validation** to the merged result. Without it, an
+  overlay metric that decomposes into a product's metric would fail before
+  the merge.
+- **Reads `annotations` as vocabulary,** not as an extra. Without it, an
+  overlay that declares `expected_extras` (strict mode) refuses its own
+  `annotations` section: today `YamlSource(..., expected_extras=["column_hints"])`
+  on a file with `annotations:` raises `unexpected top-level keys
+  ['annotations']`. `expected_extras` therefore never needs to list
+  `annotations`.
+
+A single `source` is still validated in its constructor exactly as today.
+
+**Limit: non-`yaml` entries validate on their own.** `OssieSource`,
+`DbtSource` and `CubeSource` run their own validation in their constructors.
+So a later Ossie product whose vendor block decomposes a metric into another
+product's metric fails before the merge. Cross-product references belong in
+the agent team's `yaml` overlay, which is validated on the merged result.
 
 `LayeredSource` merges eagerly in its constructor and stores plain lists and
 dicts. Every getter then returns the merged result, the same way the
@@ -153,6 +172,12 @@ Renames must fail loudly for additions as well as annotations:
   but whose column is not is a load error naming the source. A table that is
   absent from the merged schemas (e.g. a query-backed Ossie dataset) is
   skipped, as `validate_drill_by` does.
+  - An Ossie dataset registers only the columns its fields read, so a
+    product may not list a physical column the overlay wants to join on.
+    The overlay is not stuck: it declares that column in its own `tables:`
+    section, and the merged table takes the union of columns. That column is
+    then the overlay's own claim and is not checked for upstream renames;
+    the drift check against the live schema still covers it.
 - A `metric_impacts` endpoint or decomposition operand must name a metric
   in the merged result. `validate_decompositions` already enforces this for
   operands; impacts get the same check.
@@ -177,13 +202,15 @@ relationships:                 # additions: e.g. joins between products
 
 annotations:
   metrics:
-    orders.revenue:            # must exist in an earlier source
+    orders.revenue:            # dataset.metric; must exist in an earlier source
       domains: [sales]
       sensitivity: [...]
+      notes: >-                # appended to the product's description
+        Refunds land as negative rows a day later; month-end figures move.
     customers.customer_count:
       use: customers           # metric-conflict resolution, see below
   relationships:
-    - from: sales.orders.product_id      # must match an earlier edge exactly
+    - from: sales.orders.product_id      # either direction matches the edge
       to: sales.products.product_id
       required_filter: "sales.products.is_current"
       preferred: true
@@ -199,25 +226,52 @@ column_hints: { ... }          # extras, as today
   That is `dataset.metric` for an Ossie dataset-scoped metric, the bare name
   otherwise. On a miss, the error names the source and suggests a
   `*.name` match, as `OssieSource` already does for its vendor block.
-- **Relationship annotation key:** the edge's `(from_, to)` column
-  references, exactly as `get_relationships()` reports them. Ossie composite
-  joins are skipped by `OssieSource` and so cannot be annotated. The overlay
-  adds them as single-column edges instead, which is the advice the skip
-  warning already gives.
-- **Annotatable fields:**
-  - on a metric: every `MetricDefinition` field except `name` and
-    `sql_expression`;
-  - on a relationship: `description`, `required_filter`, `preferred`;
-  - `type` is not annotatable. To change a product's join type, the overlay
-    adds its own version of the edge and resolves the conflict with
-    `use: <overlay name>` (see "Explicit override").
-  - Writing a non-annotatable field is a load error.
+- **Relationship annotation key:** the edge's two column references, as
+  `get_relationships()` reports them, **in either order**. Which end an
+  author calls `from` is a choice, not part of the join, so
+  `{from: a, to: b}` matches an edge declared `b -> a`. The same identity is
+  used for collisions (see below).
+- **Composite joins cannot be annotated or added.** `OssieSource` skips them,
+  and no source can express them: `Relationship` endpoints are single
+  columns, and one single-column edge per column pair asserts joins that are
+  each wrong, which is why `OssieSource` skips them in the first place. They
+  stay out until `Relationship` supports several columns (out of scope). The
+  skip warning in `ossie.py` currently advises declaring the join "in a
+  YamlSource overlay"; that advice is corrected as part of this work.
+- **Annotatable fields are an allowlist.** An annotation adds what the agent
+  needs; it never changes what a product's metric computes or which rows a
+  join returns.
+  - On a metric: `domains`, `tier`, `indicator_kind`, `decompositions`,
+    `drill_by`, `sensitivity`, and `notes`.
+  - On a relationship: `required_filter`, `preferred`, and `notes`.
+  - **Not annotatable, because they define the metric or the join:**
+    `description`, `sql_expression`, `source_model`, `filters`, `from_sql`,
+    `grain`, `untranslated`, and a relationship's `type`. Filling `filters`
+    would change what a product's metric computes, and filling
+    `untranslated` on a metric that has SQL would put a reason in front of
+    the agent instead of the SQL. To change any of these, the overlay adds
+    its own version and resolves the conflict with `use: <overlay name>`
+    (see "Explicit override").
+  - **Not annotatable, because the data team owns them:** `business_owner`,
+    `operational_owner`, `last_reviewed`.
+  - Writing a field outside the allowlist is a load error that names the
+    field and, for a definitional one, points at `use`.
+- **`notes` appends; it is the agent team's channel for guidance.** A
+  product's description is the data team's, and fill-unset-only would let the
+  agent team add guidance only where the product wrote none. `notes` is
+  appended to the target's `description` as a new paragraph, after the
+  product's text, in list order when several sources annotate one entity.
+  No new model field: the merged `description` carries it, so the prompt,
+  `lookup_metric`, the frozen form and the digest need no change. `notes` is
+  exempt from the "set" rule below.
 - **"Set":**
   - In an annotation, a field is set when its key is present in the YAML.
     That is read from the raw document, not from loaded values.
   - In an earlier source, a field is set when its loaded value differs from
-    the `MetricDefinition` or `Relationship` default (`""`, `[]`, `None`,
-    `False`).
+    the `MetricDefinition` or `Relationship` default (`[]`, `None`,
+    `False`). A product that writes a default explicitly (`preferred: false`)
+    is read as unset; that is accepted, since the loaded value is all a
+    non-`yaml` source exposes.
   - An annotation that sets a field the earlier source has set is a load
     error naming both sources and the field.
   - Otherwise the annotation's value fills the field. List fields are filled
@@ -235,6 +289,17 @@ column_hints: { ... }          # extras, as today
 When two sources each *add* the same entity, the rule depends on whether
 the differing data is descriptive or enforced.
 
+**Identity.** A metric is the same entity when its merged name is the same.
+A relationship is the same entity when it joins the same two columns, **in
+either direction**. Two sources declaring one join in opposite directions
+would otherwise become two edges with no conflict, and the join graph would
+carry it twice. Before comparing, the later edge is oriented like the first
+one, flipping its `type` (`many_to_one` read from the other end is
+`one_to_many`). So `orders -> customers, many_to_one` and
+`customers -> orders, one_to_many` are identical, while
+`customers -> orders, many_to_one` is a conflict. The merged edge keeps the
+first source's orientation.
+
 **Descriptive data: the first source in list order wins, silently.** This
 covers:
 - table and column descriptions, column `type`, and `nullable`;
@@ -251,9 +316,10 @@ when both values are mappings, which covers Ossie's
 
 **Enforced data: a difference is a conflict.** This covers:
 - metric definitions (every field);
-- a relationship's `type`, `required_filter` and `preferred` (Ossie derives
-  `type` from each product's own keys, so a shared dimension keyed in one
-  product and not the other conflicts here);
+- a relationship's `type` (after orienting, see "Identity"),
+  `required_filter` and `preferred` (Ossie derives `type` from each
+  product's own keys, so a shared dimension keyed in one product and not the
+  other conflicts here);
 - metric impacts (every field).
 
 Identical entities from two sources count once. A conflict is a load error
@@ -274,12 +340,12 @@ annotations:
   disagreement between products, so they are never stuck waiting on the
   data team.
 - **`use` can be combined with annotation fields.** An entry with `use` may
-  also carry ordinary annotation fields, applied to the chosen definition
-  under the normal "set" rule.
+  also carry annotation fields from the allowlist, applied to the chosen
+  definition under the normal "set" rule (`notes` appends).
 - **A stale `use` is an error.** A `use` on an entity with no conflict is a
   load error, because it would hide a future conflict.
 
-### Explicit override (decided by the user)
+### Explicit override
 
 The agent team may replace a product's definition with its own, but only by
 saying so:
@@ -348,40 +414,54 @@ Every layered load error names the sources involved by `name`, the entity
 are `ValueError` at construction, matching how the single-source loaders
 refuse invalid content.
 
-## Decided by the user
+## Decisions
 
-- The approach: A.
-- The agent team may explicitly override a product's definition with its own
-  (`use: <overlay>`), not only choose between products.
-- Overlap is expected, and shared dimensions are normal.
-- The overlay resolves conflicting metrics, so agent teams are never stuck.
-- Annotations follow the issue's rules: fill-unset-only, a conflict is an
-  error, an unmatched annotation is an error.
-
-## My calls (correct if wrong)
-
-- First-listed source wins on descriptions, silently.
-- Additions and annotations live in separate sections (`annotations:`).
-- `type` on a relationship is not annotatable.
-- List fields are filled whole by an annotation, not appended to.
-- A single `source` keeps its own code path, rather than becoming a list of
-  one.
-- A stale `use` (no conflict) is an error.
-- Descriptive data (descriptions, column types, `nullable`, relationship
-  descriptions, extras): first source wins, silently. Enforced data (metric
-  definitions, relationship type/filter/preference, impacts): conflict,
-  resolvable with `use`.
-- Overlay entries are loaded with cross-reference validation deferred to the
-  merged result. References from additions into earlier sources are checked
-  there.
-- A frozen layered contract's `expected_extras` is the merged extras keys
-  when any entry declared a policy.
-- `annotations` in a single `source` stays an extras key, so no existing
+- **Approach A:** a list of sources in the contract.
+- **Overlap is expected,** and shared dimensions are normal.
+- **The overlay resolves conflicts with `use`,** so agent teams are never
+  stuck waiting on the data team. It may also override a product's
+  definition with its own (`use: <overlay>`), not only choose between
+  products.
+- **A stale `use` (no conflict) is an error.**
+- **Annotations fill only what is unset,** from an allowlist of fields that
+  add what the agent needs without changing what a metric computes or which
+  rows a join returns. A conflict is an error, and an unmatched annotation is
+  an error.
+- **`notes` appends** to a product's description; it is the agent team's
+  channel for guidance and is exempt from fill-unset.
+- **Additions and annotations live in separate sections** (`annotations:`).
+- **List fields are filled whole** by an annotation, not appended to.
+- **A relationship is identified by its two columns, in either direction;**
+  `type` is compared after orienting.
+- **Composite joins stay out** of every source until `Relationship` supports
+  several columns.
+- **Descriptive data** (table and column text, column types, `nullable`,
+  relationship descriptions, extras): the first source wins, silently. So
+  reordering `sources` can change that text and the digest. **Enforced data**
+  (metric definitions, relationship type/filter/preference, impacts): a
+  difference is a conflict, resolvable with `use`.
+- **A table's text is owned by the first source that declares it.** The
+  overlay adds columns but does not annotate table or column text.
+- **A single `source` keeps its own code path,** rather than becoming a list
+  of one, and `annotations` in it stays an extras key, so no existing
   contract changes.
-- A table's text is owned by the first source that declares the table. The
-  overlay does not annotate table or column text; the issue's overlay needs
-  don't include it.
-- Sources are named by an optional `name`, defaulting to `path`.
+- **`yaml` overlay entries load in layered mode:** cross-reference
+  validation is deferred to the merged result, and `annotations` is
+  vocabulary. References from additions into earlier sources are checked on
+  the merged result.
+- **`name` is required in `sources`,** unique, and never defaulted to `path`.
+- **A frozen layered contract's `expected_extras`** is the merged extras keys
+  when any entry declared a policy.
+
+## Open questions
+
+- **Which metric fields count in a collision?** "Every field" makes a metric
+  that two products share conflict whenever one of them updates
+  `last_reviewed`, owners or the description wording, which churns `use`
+  entries on routine bumps. Proposal: compare the definitional fields
+  (`sql_expression`, `source_model`, `filters`, `from_sql`, `grain`,
+  `untranslated`) and let the first source win on the rest, as for other
+  descriptive data.
 
 ## Left to the builder
 
@@ -395,3 +475,4 @@ refuse invalid content.
   `tests/test_semantic/test_layered.py`.
 - The docs: README section and `docs/architecture.md` entry, and the
   CHANGELOG entry for v0.67.0.
+- The corrected composite-join skip warning in `semantic/ossie.py`.

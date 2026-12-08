@@ -245,14 +245,15 @@ column_hints: { ... }          # extras, as today
     `drill_by`, `sensitivity`, and `notes`.
   - On a relationship: `required_filter`, `preferred`, and `notes`.
   - **Not annotatable, because they define the metric or the join:**
-    `description`, `sql_expression`, `source_model`, `filters`, `from_sql`,
+    `sql_expression`, `source_model`, `filters`, `from_sql`,
     `grain`, `untranslated`, and a relationship's `type`. Filling `filters`
     would change what a product's metric computes, and filling
     `untranslated` on a metric that has SQL would put a reason in front of
     the agent instead of the SQL. To change any of these, the overlay adds
     its own version and resolves the conflict with `use: <overlay name>`
     (see "Explicit override").
-  - **Not annotatable, because the data team owns them:** `business_owner`,
+  - **Not annotatable, because the data team owns them:** `description`
+    (the product's text; add to it with `notes`), `business_owner`,
     `operational_owner`, `last_reviewed`.
   - Writing a field outside the allowlist is a load error that names the
     field and, for a definitional one, points at `use`.
@@ -315,7 +316,12 @@ when both values are mappings, which covers Ossie's
 `get_extras()` returns the merged dict through `jsonify_extras`.
 
 **Enforced data: a difference is a conflict.** This covers:
-- metric definitions (every field);
+- a metric's definitional fields (`sql_expression`, `source_model`,
+  `filters`, `from_sql`, `grain`, `untranslated`) and its checked fields
+  (`sensitivity`, `decompositions`, `drill_by`). Validators read the checked
+  fields: `validation/sensitivity.py`, `validation/reconciliation.py` and
+  `validation/attribution.py`, plus `validate_drill_by` at load. If the
+  first source won silently, a second product's checks would disappear;
 - a relationship's `type` (after orienting, see "Identity"),
   `required_filter` and `preferred` (Ossie derives `type` from each
   product's own keys, so a shared dimension keyed in one product and not the
@@ -435,10 +441,14 @@ refuse invalid content.
   `type` is compared after orienting.
 - **Composite joins stay out** of every source until `Relationship` supports
   several columns.
+- **A metric collision compares** the definitional fields plus the
+  validator-checked `sensitivity`, `decompositions` and `drill_by`; the
+  first source wins on description, tier, domains, indicator kind, owners
+  and `last_reviewed` (see "Which metric fields count in a collision").
 - **Descriptive data** (table and column text, column types, `nullable`,
   relationship descriptions, extras): the first source wins, silently. So
   reordering `sources` can change that text and the digest. **Enforced data**
-  (metric definitions, relationship type/filter/preference, impacts): a
+  (a metric's compared fields, relationship type/filter/preference, impacts): a
   difference is a conflict, resolvable with `use`.
 - **A table's text is owned by the first source that declares it.** The
   overlay adds columns but does not annotate table or column text.
@@ -453,15 +463,28 @@ refuse invalid content.
 - **A frozen layered contract's `expected_extras`** is the merged extras keys
   when any entry declared a policy.
 
-## Open questions
+## Which metric fields count in a collision
 
-- **Which metric fields count in a collision?** "Every field" makes a metric
-  that two products share conflict whenever one of them updates
-  `last_reviewed`, owners or the description wording, which churns `use`
-  entries on routine bumps. Proposal: compare the definitional fields
-  (`sql_expression`, `source_model`, `filters`, `from_sql`, `grain`,
-  `untranslated`) and let the first source win on the rest, as for other
-  descriptive data.
+Settled on PR #179. "Every field" would make a metric that two products
+share conflict whenever one of them updates `last_reviewed`, its owners or
+its description wording. That would churn `use` entries on routine version
+bumps. A metric's fields therefore fall into two groups:
+
+- **Compared; a difference is a conflict, resolvable with `use`:**
+  - the definitional fields: `sql_expression`, `source_model`, `filters`,
+    `from_sql`, `grain`, `untranslated`;
+  - the fields validators check: `sensitivity`, `decompositions`,
+    `drill_by`.
+- **First source in list order with a non-default value wins, silently:**
+  - `description`, `tier`, `domains`, `indicator_kind`. These are only shown
+    to the agent or used for filtering and prompt grouping
+    (`tools/factory.py`, `core/prompt.py`); nothing enforces them.
+  - `business_owner`, `operational_owner`, `last_reviewed`: the data team's
+    stewardship. One consequence: `find_stale` reads `last_reviewed` from
+    the first-listed product that sets it.
+
+A `use` entry is needed only when a compared field differs, so a stale-`use`
+check never fires on a stewardship-only change.
 
 ## Left to the builder
 

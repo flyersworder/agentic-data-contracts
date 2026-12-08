@@ -42,14 +42,16 @@ DATA_CONTRACT_ATTESTATION_TYPE = "data-contract"
 #: Fields kept out of the content-addressed bytes. ``semantic.source
 #: .expected_extras`` is a load-time lint policy — it does not change what the
 #: agent sees — so serializing it would move every published digest for a
-#: setting no consumer of the bytes can act on.
+#: setting no consumer of the bytes can act on. ``semantic.source.dialect``
+#: does change what the agent sees, but only through the expressions it
+#: chooses, which the frozen snapshot already carries; freezing clears it.
 #:
 #: Excluded here rather than with ``Field(exclude=True)`` on the model: a
 #: field-level exclusion applies to *every* ``model_dump()``, which silently
 #: drops the declaration from an ordinary local round trip. The exclusion
 #: belongs to the digest, so it lives with the digest. Paths use pydantic
 #: **field** names, not aliases, even under ``by_alias=True``.
-_CANONICAL_EXCLUDE = {"semantic": {"source": {"expected_extras"}}}
+_CANONICAL_EXCLUDE = {"semantic": {"source": {"expected_extras", "dialect"}}}
 
 
 def contract_canonical_bytes(contract: DataContract) -> bytes:

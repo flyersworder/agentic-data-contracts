@@ -237,6 +237,17 @@ class DataContract:
         # ``additionalProperties: false`` throughout, so the typo this policy
         # guards against fails in the model's own validator, not here.
         kwargs: dict[str, object] = {}
+        if loader_cls is OssieSource:
+            kwargs["dialect"] = source_config.dialect
+        elif source_config.dialect is not None:
+            logger.warning(
+                "Contract %r declares dialect %r on a %r semantic source, but"
+                " the setting applies only to 'ossie' sources and is being"
+                " ignored.",
+                self.name,
+                source_config.dialect,
+                source_type,
+            )
         if loader_cls is YamlSource:
             kwargs["expected_extras"] = source_config.expected_extras
         elif source_config.expected_extras is not None:
@@ -282,7 +293,8 @@ class DataContract:
         contract, e.g. as an ARD ``data-contract`` attestation). Captures metrics,
         relationships, metric impacts, and table column-schemas.
 
-        Clears the external ``path`` and normalizes ``type`` to ``"yaml"`` once
+        Clears the external ``path`` and ``dialect`` (spent: the snapshot holds
+        the expressions it chose) and normalizes ``type`` to ``"yaml"`` once
         frozen: the path is machine-specific (so it must not enter the content
         address or leak into a published catalog), and the inline snapshot always
         rehydrates as a :class:`YamlSource`. Idempotent; a no-op when no source is
@@ -306,6 +318,8 @@ class DataContract:
         source_config.inline = dump_semantic_source(loaded)
         source_config.path = None
         source_config.type = "yaml"
+        # Spent: the snapshot holds the expressions it chose.
+        source_config.dialect = None
 
     def find_stale(
         self,

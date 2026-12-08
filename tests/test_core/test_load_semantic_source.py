@@ -444,3 +444,94 @@ def test_expected_extras_on_a_non_yaml_source_warns(
         DataContract(schema).load_semantic_source()
     assert "expected_extras" in caplog.text
     assert "ossie" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# semantic.source.dialect — the expression dialect an ossie source prefers
+# ---------------------------------------------------------------------------
+
+_DIALECT_MODEL = """\
+version: "0.3.0.dev0"
+name: shop
+datasets:
+  - name: orders
+    source: db.sales.orders
+    fields:
+      - name: order_id
+        expression: {sql: order_id}
+metrics:
+  - name: order_count
+    expression:
+      sql: COUNT(DISTINCT orders.order_id)
+      nonportable_dialects:
+        - dialect: DUCKDB
+          expression: COUNT(DISTINCT order_id)
+"""
+
+
+def _ossie_contract(tmp_path: Path, dialect: str = "") -> DataContract:
+    (tmp_path / "model.yml").write_text(_DIALECT_MODEL)
+    (tmp_path / "contract.yml").write_text(
+        "name: dialect\n"
+        "semantic:\n"
+        "  allowed_tables:\n"
+        "    - schema: sales\n"
+        "      tables: [orders]\n"
+        "  source:\n"
+        "    type: ossie\n"
+        "    path: model.yml\n" + (f"    dialect: {dialect}\n" if dialect else "")
+    )
+    return DataContract.from_yaml(tmp_path / "contract.yml")
+
+
+def _order_count(dc: DataContract) -> str:
+    source = dc.load_semantic_source()
+    assert source is not None
+    metric = source.get_metric("order_count")
+    assert metric is not None
+    return metric.sql_expression
+
+
+def test_a_contract_chooses_the_ossie_expression_dialect(tmp_path: Path) -> None:
+    dc = _ossie_contract(tmp_path, dialect="DUCKDB")
+    assert _order_count(dc) == "COUNT(DISTINCT order_id)"
+
+
+def test_without_a_dialect_the_portable_sql_is_chosen(tmp_path: Path) -> None:
+    assert _order_count(_ossie_contract(tmp_path)) == "COUNT(DISTINCT orders.order_id)"
+
+
+def test_freezing_keeps_the_chosen_dialect_and_drops_the_setting(
+    tmp_path: Path,
+) -> None:
+    """The snapshot holds the expression the dialect chose; the setting is spent.
+
+    Left on a frozen source, now ``type: yaml``, it would claim a choice the
+    inline snapshot can no longer make.
+    """
+    dc = _ossie_contract(tmp_path, dialect="DUCKDB")
+    dc.freeze_semantic_source()
+    (tmp_path / "model.yml").unlink()
+    assert dc.schema.semantic.source is not None
+    assert dc.schema.semantic.source.dialect is None
+    assert _order_count(dc) == "COUNT(DISTINCT order_id)"
+
+
+def test_a_dialect_on_a_non_ossie_source_warns(
+    fixtures_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    schema = DataContractSchema(
+        name="test",
+        semantic=SemanticConfig(
+            source=SemanticSourceConfig(
+                type="dbt",
+                path=str(fixtures_dir / "sample_dbt_manifest.json"),
+                dialect="SNOWFLAKE",
+            ),
+        ),
+    )
+    with caplog.at_level(logging.WARNING):
+        source = DataContract(schema).load_semantic_source()
+    assert isinstance(source, DbtSource)
+    assert "dialect" in caplog.text
+    assert "dbt" in caplog.text

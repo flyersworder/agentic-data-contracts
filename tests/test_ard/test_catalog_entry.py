@@ -281,6 +281,20 @@ def test_expected_extras_is_absent_from_the_canonical_bytes(fixtures_dir: Path) 
     assert b"expected_extras" not in contract_canonical_bytes(contract)
 
 
+def test_dialect_is_not_digest_bearing(fixtures_dir: Path) -> None:
+    """``dialect`` chooses which expression the source yields, at load.
+
+    The frozen snapshot already holds that choice, so the digest covers its
+    effect; the setting itself must leave the content address where it was.
+    """
+    contract = _contract(fixtures_dir)
+    source = contract.schema.semantic.source
+    assert source is not None
+    source.dialect = "DUCKDB"
+    assert contract_digest(contract) == _PINNED_ROUNDTRIP_DIGEST
+    assert b"dialect" not in contract_canonical_bytes(contract)
+
+
 def test_extras_change_the_contract_digest() -> None:
     """Extras are resident prompt text, so they belong to the contract identity.
 

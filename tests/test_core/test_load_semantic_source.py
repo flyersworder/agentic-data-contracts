@@ -18,6 +18,7 @@ from agentic_data_contracts.core.schema import (
 )
 from agentic_data_contracts.semantic.cube import CubeSource
 from agentic_data_contracts.semantic.dbt import DbtSource
+from agentic_data_contracts.semantic.layered import LayeredSource
 from agentic_data_contracts.semantic.ossie import OssieSource
 from agentic_data_contracts.semantic.yaml_source import YamlSource
 
@@ -535,3 +536,188 @@ def test_a_dialect_on_a_non_ossie_source_warns(
     assert isinstance(source, DbtSource)
     assert "dialect" in caplog.text
     assert "dbt" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# semantic.sources — several named sources loaded as one LayeredSource
+# ---------------------------------------------------------------------------
+
+
+def _sources_contract(tmp_path: Path, entries: str) -> DataContract:
+    """A contract at ``tmp_path`` whose ``semantic.sources`` is *entries*.
+
+    *entries* is spliced in as raw YAML, list items indented four spaces, so
+    the tests go through the real parse path, relative paths included.
+    """
+    (tmp_path / "contract.yml").write_text(
+        "name: layered\nsemantic:\n  sources:\n" + entries
+    )
+    return DataContract.from_yaml(tmp_path / "contract.yml")
+
+
+def test_sources_load_as_layered_source(fixtures_dir: Path) -> None:
+    dc = DataContract.from_yaml(fixtures_dir / "layered" / "contract.yml")
+    src = dc.load_semantic_source()
+    assert isinstance(src, LayeredSource)
+
+    revenue = src.get_metric("orders.revenue")
+    assert revenue is not None
+    assert revenue.domains == ["sales"]
+    assert revenue.description == "Total order revenue\n\nExcludes refunds."
+
+    customers = src.get_table_schema("sales", "customers")
+    assert customers is not None
+    assert {c.name for c in customers.columns} >= {"customer_id", "region"}
+
+    (join,) = src.get_relationships()
+    assert (join.from_, join.to) == (
+        "sales.orders.customer_id",
+        "sales.customers.customer_id",
+    )
+    assert join.required_filter == "customers.is_test = FALSE"
+
+    added = src.get_metric("revenue_per_customer")
+    assert added is not None
+    assert added.decompositions[0].operands == [
+        "orders.revenue",
+        "customers.customer_count",
+    ]
+    # The products' `ai_context` and the overlay's declared extra both survive
+    # the merge; a later freeze snapshots them from here.
+    assert {"ossie_ai_context", "column_hints"} <= set(src.get_extras())
+
+
+def test_sources_load_with_no_warnings(
+    fixtures_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The overlay's `annotations` is layer vocabulary, not an undeclared extra."""
+    dc = DataContract.from_yaml(fixtures_dir / "layered" / "contract.yml")
+    with caplog.at_level(logging.WARNING):
+        dc.load_semantic_source()
+    assert caplog.records == []
+
+
+def test_missing_entry_file_fails_closed_naming_the_entry(tmp_path: Path) -> None:
+    dc = _sources_contract(
+        tmp_path, "    - {name: orders, type: yaml, path: missing.yml}\n"
+    )
+    with pytest.raises(SemanticSourceUnavailableError, match="entry 'orders'") as e:
+        dc.load_semantic_source()
+    assert "remove the entry from `semantic.sources`" in str(e.value)
+    assert "`semantic.source` from" not in str(e.value)
+
+
+def test_unparseable_entry_fails_closed_naming_the_entry(tmp_path: Path) -> None:
+    (tmp_path / "overlay.yml").write_text("metrics: [unclosed\n")
+    dc = _sources_contract(
+        tmp_path,
+        "    - {name: base, type: yaml, inline: {metrics: []}}\n"
+        "    - {name: agent, type: yaml, path: overlay.yml}\n",
+    )
+    with pytest.raises(SemanticSourceUnavailableError, match="entry 'agent'"):
+        dc.load_semantic_source()
+
+
+@pytest.mark.parametrize(
+    ("overlay", "inline"),
+    [
+        pytest.param("annotations: [1]\n", False, id="annotations-not-a-mapping"),
+        pytest.param("annotations: {tables: {}}\n", False, id="unknown-section"),
+        pytest.param("metrics: [{description: no name}]\n", False, id="content"),
+        pytest.param("annotations: [1]\n", True, id="inline"),
+    ],
+)
+def test_entry_content_errors_name_the_entry(
+    tmp_path: Path, overlay: str, inline: bool
+) -> None:
+    """A content error inside one entry says which entry it came from."""
+    if inline:
+        entry = "    - {name: agent, type: yaml, inline: {annotations: [1]}}\n"
+    else:
+        (tmp_path / "overlay.yml").write_text(overlay)
+        entry = "    - {name: agent, type: yaml, path: overlay.yml}\n"
+    dc = _sources_contract(
+        tmp_path, "    - {name: base, type: yaml, inline: {metrics: []}}\n" + entry
+    )
+    with pytest.raises(ValueError, match="^semantic.sources entry 'agent': ") as e:
+        dc.load_semantic_source()
+    assert isinstance(e.value.__cause__, ValueError)
+
+
+def test_merge_errors_are_not_wrapped_again(tmp_path: Path) -> None:
+    """`LayeredSource` names the sources itself; a second prefix is noise."""
+    dc = _sources_contract(
+        tmp_path,
+        "    - name: base\n"
+        "      type: yaml\n"
+        "      inline: {annotations: {metrics: {m: {domains: [x]}}}}\n"
+        "    - {name: agent, type: yaml, inline: {metrics: []}}\n",
+    )
+    with pytest.raises(ValueError, match="^source 'base' carries annotations"):
+        dc.load_semantic_source()
+
+
+def test_entry_warnings_name_the_entry(
+    fixtures_dir: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    dc = _sources_contract(
+        tmp_path,
+        "    - name: orders\n"
+        "      type: ossie\n"
+        f"      path: {fixtures_dir / 'layered' / 'orders.ossie.yml'}\n"
+        "      expected_extras: []\n"
+        "    - name: customers\n"
+        "      type: ossie\n"
+        f"      path: {fixtures_dir / 'layered' / 'customers.ossie.yml'}\n"
+        "    - name: agent\n"
+        "      type: yaml\n"
+        f"      path: {fixtures_dir / 'layered' / 'overlay.yml'}\n"
+        "      expected_extras: [column_hints]\n"
+        "      dialect: DUCKDB\n",
+    )
+    with caplog.at_level(logging.WARNING):
+        dc.load_semantic_source()
+    assert "dialect 'DUCKDB' on semantic.sources entry 'agent'" in caplog.text
+    assert "expected_extras on semantic.sources entry 'orders'" in caplog.text
+
+
+def test_inline_entry_is_accepted(tmp_path: Path) -> None:
+    """Freezing never writes an inline entry, but an author may."""
+    dc = _sources_contract(
+        tmp_path,
+        "    - name: base\n"
+        "      type: yaml\n"
+        "      inline:\n"
+        "        metrics:\n"
+        "          - {name: revenue, sql_expression: SUM(amount)}\n"
+        "    - name: agent\n"
+        "      type: yaml\n"
+        "      expected_extras: []\n"
+        "      inline:\n"
+        "        annotations:\n"
+        "          metrics:\n"
+        "            revenue: {domains: [sales]}\n",
+    )
+    src = dc.load_semantic_source()
+    assert isinstance(src, LayeredSource)
+    revenue = src.get_metric("revenue")
+    assert revenue is not None
+    assert revenue.domains == ["sales"]
+
+
+def test_single_source_contract_unchanged(fixtures_dir: Path, tmp_path: Path) -> None:
+    """A single `source` keeps its own path: no `LayeredSource` around it."""
+    dc = DataContract.from_yaml(fixtures_dir / "roundtrip_contract.yml")
+    assert dc.schema.semantic.source is not None
+    src = dc.load_semantic_source()
+    assert isinstance(src, YamlSource)
+    assert not isinstance(src, LayeredSource)
+
+    # And `annotations` on a single source is still an extra, as before.
+    (tmp_path / "semantic.yml").write_text("annotations: {metrics: {}}\n")
+    (tmp_path / "contract.yml").write_text(
+        "name: single\nsemantic:\n  source:\n    type: yaml\n    path: semantic.yml\n"
+    )
+    single = DataContract.from_yaml(tmp_path / "contract.yml").load_semantic_source()
+    assert isinstance(single, YamlSource)
+    assert "annotations" in single.get_extras()

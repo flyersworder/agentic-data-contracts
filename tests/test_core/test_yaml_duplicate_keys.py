@@ -55,6 +55,37 @@ edge:
     assert load_yaml(text)["edge"] == {"required_filter": "b", "preferred": False}
 
 
+def test_an_anchor_inside_a_merge_value_is_not_a_duplicate_when_aliased() -> None:
+    """PyYAML flattens a merged mapping in place.
+
+    ``&mid`` holds the ``x`` it merges from ``base`` once ``mid`` is built, so
+    a check on its keys when ``other`` reaches it through the alias saw ``x``
+    twice. ``yaml.safe_load`` reads this document.
+    """
+    text = """\
+base: &base {x: 1}
+mid:
+  <<: &mid
+    <<: *base
+    x: 2
+  y: 1
+other: *mid
+"""
+    assert load_yaml(text) == yaml.safe_load(text)
+
+
+def test_a_duplicate_inside_an_anchored_merge_value_is_still_found() -> None:
+    text = """\
+mid:
+  <<: &mid
+    x: 1
+    x: 2
+  y: 1
+"""
+    with pytest.raises(yaml.YAMLError, match="duplicate key 'x'"):
+        load_yaml(text)
+
+
 def test_keys_that_resolve_to_the_same_value_collide() -> None:
     """``on:`` and ``yes:`` both load as ``True``; one would erase the other."""
     with pytest.raises(yaml.YAMLError, match="duplicate key True"):
@@ -123,3 +154,21 @@ def test_a_contract_fails_closed_on_a_semantic_source_with_a_duplicate(
     )
     with pytest.raises(SemanticSourceUnavailableError, match="duplicate key"):
         contract.load_semantic_source()
+
+
+def test_a_duplicate_in_a_semantic_sources_overlay_fails_closed(
+    tmp_path: Path, fixtures_dir: Path
+) -> None:
+    base = tmp_path / "base.yml"
+    base.write_text((fixtures_dir / "semantic_source.yml").read_text())
+    overlay = tmp_path / "overlay.yml"
+    overlay.write_text("relationships: []\nrelationships: []\n")
+    contract = DataContract.from_yaml_string(
+        "version: '1.0'\nname: c\nsemantic:\n  sources:\n"
+        f"    - name: base\n      type: yaml\n      path: {base}\n"
+        f"    - name: overlay\n      type: yaml\n      path: {overlay}\n"
+    )
+    with pytest.raises(SemanticSourceUnavailableError) as info:
+        contract.load_semantic_source()
+    assert "duplicate key 'relationships'" in str(info.value)
+    assert str(overlay) in str(info.value)

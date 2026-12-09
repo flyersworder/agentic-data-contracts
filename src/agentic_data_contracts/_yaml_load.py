@@ -20,15 +20,28 @@ _MERGE_TAG = "tag:yaml.org,2002:merge"
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
-    def construct_mapping(self, node: MappingNode, deep: bool = False) -> Any:
-        # Checked before ``flatten_mapping`` folds merged keys in: a key that
+    def __init__(self, stream: str) -> None:
+        super().__init__(stream)
+        self._checked: set[int] = set()
+
+    def flatten_mapping(self, node: MappingNode) -> None:
+        # Checked here, before ``super`` folds merged keys in: a key that
         # overrides one brought in by ``<<: *anchor`` is legal YAML, not a
-        # repeat.
+        # repeat. ``flatten_mapping`` reaches every mapping, a merge value
+        # included, before it is changed, and it changes the node in place:
+        # an anchored merge value reached again through an alias already holds
+        # the merged keys, so each node is checked once.
+        if id(node) not in self._checked:
+            self._checked.add(id(node))
+            self._check_unique(node)
+        super().flatten_mapping(node)
+
+    def _check_unique(self, node: MappingNode) -> None:
         first: dict[Any, int] = {}
         for key_node, _ in node.value:
             if key_node.tag == _MERGE_TAG:
                 continue
-            key = self.construct_object(key_node, deep=deep)
+            key = self.construct_object(key_node)
             try:
                 line = first.get(key)
             except TypeError:
@@ -42,7 +55,6 @@ class _UniqueKeyLoader(yaml.SafeLoader):
                     key_node.start_mark,
                 )
             first[key] = key_node.start_mark.line + 1
-        return super().construct_mapping(node, deep=deep)
 
 
 def load_yaml(text: str, *, name: str | None = None) -> Any:

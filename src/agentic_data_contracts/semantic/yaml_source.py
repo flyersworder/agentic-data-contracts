@@ -7,8 +7,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic.base import (
     Decomposition,
@@ -429,7 +428,7 @@ class YamlSource:
         expected_extras: Collection[str] | None = None,
         _layered: bool = False,
     ) -> None:
-        raw = yaml.safe_load(Path(path).read_text())
+        raw = load_yaml(Path(path).read_text(), name=str(path))
         self._load_from_raw(
             raw if raw is not None else {},
             expected_extras=expected_extras,

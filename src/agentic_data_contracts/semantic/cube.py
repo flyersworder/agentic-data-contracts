@@ -6,8 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic._assembly import assemble
 from agentic_data_contracts.semantic.base import (
@@ -44,7 +43,7 @@ class CubeSource:
     """Loads metric and table definitions from a Cube schema YAML file."""
 
     def __init__(self, path: str | Path) -> None:
-        raw = yaml.safe_load(Path(path).read_text())
+        raw = load_yaml(Path(path).read_text(), name=str(path))
         self._metrics: list[MetricDefinition] = []
         self._tables: dict[str, TableSchema] = {}
         cubes = entry_list(raw.get("cubes"), where="cubes")

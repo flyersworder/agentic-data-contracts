@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 
+from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.core.principal import principal_in_scope
 from agentic_data_contracts.core.schema import (
     DataContractSchema,
@@ -74,14 +75,17 @@ class DataContract:
     @classmethod
     def from_yaml(cls, path: str | Path) -> DataContract:
         resolved = Path(path).resolve()
-        text = resolved.read_text()
-        contract = cls.from_yaml_string(text)
+        contract = cls._from_text(resolved.read_text(), name=str(resolved))
         contract._source_dir = resolved.parent
         return contract
 
     @classmethod
     def from_yaml_string(cls, text: str) -> DataContract:
-        raw = yaml.safe_load(text)
+        return cls._from_text(text)
+
+    @classmethod
+    def _from_text(cls, text: str, *, name: str | None = None) -> DataContract:
+        raw = load_yaml(text, name=name)
         schema = DataContractSchema.model_validate(raw)
         return cls(schema=schema)
 

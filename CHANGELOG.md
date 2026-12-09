@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.69.0] - 2026-12-09
+
+A repeated mapping key in any YAML the library reads is a load error (#180). PyYAML keeps the last value of a repeated key and raises nothing, so the earlier value vanished before any validation saw it.
+
+**A file with a duplicate key stops loading.** That is the point, but check your contracts and semantic sources before upgrading. None of the 266 YAML files in this repository, the frozen DABStep artifacts included, has one.
+
+### Fixed
+
+- **Duplicate keys are rejected** in contracts (`DataContract.from_yaml`, `from_yaml_string`) and in `yaml` (overlays in `semantic.sources` included), `ossie` and `cube` semantic sources. Before, a pasted `required_filter: null` under a relationship's `required_filter`, or a second `metrics:` section, loaded with the earlier value erased and nothing logged. The error is a `yaml.YAMLError` naming the key, the line it first appeared on, and the file and line of the repeat; a semantic source with one fails closed as `SemanticSourceUnavailableError`, as a malformed source already does. Keys that load as the same value collide too: `on:` and `yes:` are both `True`. A key that overrides one brought in by a merge (`<<: *anchor`) is not a repeat. The dbt manifest is JSON written by dbt and is not affected.
 ## [0.68.0] - 2026-12-09
 
 The fan-out warning fires on `many_to_many` joins (#176). A `many_to_many` join multiplies rows on both sides, but only `one_to_many` was flagged, so an aggregate across one drew no warning.

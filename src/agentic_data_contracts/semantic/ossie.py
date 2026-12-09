@@ -56,10 +56,10 @@ from pathlib import Path
 from typing import Any
 
 import sqlglot
-import yaml
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
+from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic.base import (
     FAN_OUT_TYPES,
@@ -417,7 +417,7 @@ class OssieSource:
             vendor: Extension vendor name to read back as real
                 vocabulary. Everything under any other vendor rides in extras.
         """
-        raw = yaml.safe_load(Path(path).read_text()) or {}
+        raw = load_yaml(Path(path).read_text(), name=str(path)) or {}
         version = raw.get("version") if isinstance(raw, dict) else None
         # Absent is read without remark, as a document from before #691.
         if version is not None and str(version) not in _KNOWN_VERSIONS:

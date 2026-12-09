@@ -1295,7 +1295,8 @@ class RelationshipChecker:
     ) -> list[str]:
         """Warn if query aggregates across a join that multiplies rows."""
         # Imported here: semantic.base imports adapters.base, which imports
-        # this module, so a module-level import is circular.
+        # validation.explain, and the validation package imports this module,
+        # so a module-level import is circular.
         from agentic_data_contracts.semantic.base import FAN_OUT_TYPES
 
         if not RelationshipChecker._has_aggregation(ast):

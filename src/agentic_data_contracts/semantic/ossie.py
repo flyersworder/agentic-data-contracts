@@ -707,12 +707,14 @@ class OssieSource:
         (or an unknown one), that reading is the type, as before #794.
 
         A declared cardinality stands, with one exception: when the keys read
-        a type in ``FAN_OUT_TYPES``, that is the type.
-        ``RelationshipChecker._check_fan_out`` fires only on those types, so
-        the keys may add the fan-out flag but must never take it away: a
-        ``ManyToOne`` whose ``to`` side is keyed on another column matches
-        several rows per order, and reading the declaration would keep the
-        check off (#176). A declaration the keys contradict is named either way.
+        a type in ``FAN_OUT_TYPES`` and the declaration is not one, the keys'
+        reading is the type. ``RelationshipChecker._check_fan_out`` fires only
+        on those types, so the keys may add the fan-out flag but must never
+        take it away: a ``ManyToOne`` whose ``to`` side is keyed on another
+        column matches several ``to`` rows per ``from`` row, and reading the
+        declaration would keep the check off (#176). A declaration that
+        already fans out stands, so its type, and a frozen digest, does not
+        move. A declaration the keys contradict is named either way.
 
         Keys are optional in Ossie, and absence of a key is not evidence of
         fan-out, so a dataset with no keys contradicts nothing — otherwise
@@ -781,8 +783,13 @@ class OssieSource:
             rel_type = by_keys
             if explicit:
                 # The declaration stands, unless the keys say the join fans
-                # out: the keys may add the fan-out flag but never take it away.
-                rel_type = by_keys if by_keys in FAN_OUT_TYPES else _CARDINALITY[claim]
+                # out and it does not: keys may add the fan-out flag but never
+                # take it away.
+                declared_type = _CARDINALITY[claim]
+                adds_fan_out = (
+                    by_keys in FAN_OUT_TYPES and declared_type not in FAN_OUT_TYPES
+                )
+                rel_type = by_keys if adds_fan_out else declared_type
                 contradicted = [
                     side
                     for side, claimed, keyed, unique in (

@@ -50,6 +50,7 @@ as the spec itself accepts any non-empty string.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 from pathlib import Path
@@ -63,14 +64,11 @@ from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic.base import (
     FAN_OUT_TYPES,
-    Decomposition,
-    DrillDimension,
     MetricDefinition,
     MetricImpact,
     Relationship,
     _apply_convention_default,
     _parse_convention_default,
-    as_list,
     as_text,
     build_relationship_index,
     entry_list,
@@ -81,6 +79,15 @@ from agentic_data_contracts.semantic.base import (
     require_text,
     validate_decompositions,
     validate_drill_by,
+    validate_sensitivity,
+)
+from agentic_data_contracts.semantic.yaml_source import (
+    DECOMPOSITION_CONVENTION_KEYS,
+    METRIC_IMPACT_KEYS,
+    METRIC_KEYS,
+    _check_entry_keys,
+    _check_metric_keys,
+    _parse_metric,
 )
 
 logger = logging.getLogger(__name__)
@@ -88,6 +95,14 @@ logger = logging.getLogger(__name__)
 #: Vendor key this project claims in ``nonportable_extensions``. Ossie's ``Vendor``
 #: is a free-form string, so a namespace is claimed by convention, not registry.
 OSSIE_VENDOR = "AGENTIC_DATA_CONTRACTS"
+
+#: The top-level keys of our vendor block that are read; any other is named.
+VENDOR_BLOCK_KEYS = frozenset({"metrics", "metric_impacts", "decomposition_convention"})
+#: A vendor-block metric entry reads what a ``yaml`` metric entry does, except
+#: what the Ossie metric itself supplies: its name, description and expression,
+#: and ``untranslated``, which is set from the expression (#183).
+_OSSIE_SUPPLIED = frozenset({"name", "description", "sql_expression", "untranslated"})
+VENDOR_METRIC_KEYS = METRIC_KEYS - _OSSIE_SUPPLIED
 
 #: The one dialect the spec defines, and the language of ``expression.sql``.
 _OSSIE_SQL = "OSSIE_SQL_2026"
@@ -464,6 +479,7 @@ class OssieSource:
         self._rel_index = build_relationship_index(self._relationships)
         validate_decompositions(self._metrics)
         validate_drill_by(self._metrics, self._tables)
+        validate_sensitivity(self._metrics)
 
     # -- parsing ----------------------------------------------------------
 
@@ -566,6 +582,9 @@ class OssieSource:
         overlay_metrics = entry_mapping(
             overlay.get("metrics"), where="vendor block metrics"
         )
+        self._check_overlay_keys(
+            overlay, overlay_metrics, model_name, {n for n, _ in metrics}
+        )
         self._warn_unmatched_overlay(overlay_metrics, [n for n, _ in metrics])
         # Scoped to the metrics this model contributes: ``self._metrics``
         # accumulates across a legacy document's models, so applying the
@@ -651,6 +670,81 @@ class OssieSource:
             (prefix + require_text(m.get("name"), where=f"{where} name"), m)
             for m in entry_list(entries, where=where)
         ]
+
+    def _check_overlay_keys(
+        self,
+        overlay: dict[str, Any],
+        overlay_metrics: dict[str, Any],
+        model_name: str,
+        declared: set[str],
+    ) -> None:
+        """Name every vendor-block key that is not read (#183).
+
+        The checks are ``YamlSource``'s, so a key means and is reported the
+        same in either source. Three slips get their own message: a field the
+        Ossie metric supplies, a metric the model does not declare (named by
+        ``_warn_unmatched_overlay``, and not checked further, since its
+        settings apply to nothing), and a top-level ``relationships``, since
+        an agent team's ``required_filter`` or ``preferred`` has no Ossie home.
+        """
+        block = f"{self._vendor} block of model {model_name!r}"
+        if "relationships" in overlay:
+            logger.warning(
+                "OssieSource: the %s has a 'relationships' key, which it does"
+                " not read: relationships come from the Ossie model's own"
+                " `relationships`. A `required_filter` or `preferred` has no"
+                " Ossie home; declare it in a `yaml` entry under the"
+                " contract's `semantic.sources`: in its"
+                " `annotations.relationships` for an edge the Ossie model"
+                " declares, or in its own `relationships` for a new one.",
+                block,
+            )
+        _check_entry_keys(
+            {k: v for k, v in overlay.items() if k != "relationships"},
+            VENDOR_BLOCK_KEYS,
+            where=block,
+            strict=False,
+            source="OssieSource",
+        )
+        for name, entry in overlay_metrics.items():
+            if name not in declared:
+                continue
+            where = f"{block} metrics[{name!r}]"
+            supplied = sorted(set(entry) & _OSSIE_SUPPLIED)
+            if supplied:
+                logger.warning(
+                    "OssieSource: the %s sets %s, which the Ossie metric"
+                    " itself supplies; the block's value is not applied. Set"
+                    " it on the metric.",
+                    where,
+                    supplied,
+                )
+            _check_metric_keys(
+                {k: v for k, v in entry.items() if k not in _OSSIE_SUPPLIED},
+                known=VENDOR_METRIC_KEYS,
+                label=where,
+                strict=False,
+                source="OssieSource",
+            )
+        for i, impact in enumerate(
+            entry_list(overlay.get("metric_impacts"), where=f"{block} metric_impacts")
+        ):
+            _check_entry_keys(
+                impact,
+                METRIC_IMPACT_KEYS,
+                where=f"{block} metric_impacts[{i}]",
+                strict=False,
+                source="OssieSource",
+            )
+        convention = overlay.get("decomposition_convention")
+        if isinstance(convention, dict):
+            _check_entry_keys(
+                convention,
+                DECOMPOSITION_CONVENTION_KEYS,
+                where=f"{block} decomposition_convention",
+                strict=False,
+                source="OssieSource",
+            )
 
     def _warn_unmatched_overlay(
         self, overlay_metrics: dict[str, Any], names: list[str]
@@ -889,49 +983,23 @@ class OssieSource:
                     name,
                 )
             self._metric_names.add(name)
+            # Our vendor block's fields, read by ``YamlSource``'s own parser so
+            # the block reads every field a yaml metric does (#183). Keys the
+            # Ossie metric supplies were named by ``_check_overlay_keys``.
             extra = overlay.get(name, {})
+            governance = _parse_metric(
+                {
+                    **{k: v for k, v in extra.items() if k in VENDOR_METRIC_KEYS},
+                    "name": name,
+                },
+                where=f"{self._vendor} block metrics[{name!r}]",
+            )
             self._metrics.append(
-                MetricDefinition(
-                    name=name,
+                dataclasses.replace(
+                    governance,
                     description=as_text(metric.get("description")),
                     sql_expression=expression,
                     untranslated=untranslated,
-                    source_model=as_text(extra.get("source_model")),
-                    filters=as_list(extra.get("filters")),
-                    domains=as_list(extra.get("domains")),
-                    tier=as_list(extra.get("tier")),
-                    indicator_kind=extra.get("indicator_kind"),
-                    business_owner=extra.get("business_owner"),
-                    operational_owner=extra.get("operational_owner"),
-                    last_reviewed=parse_review_date(extra.get("last_reviewed")),
-                    decompositions=[
-                        Decomposition(
-                            operator=require_text(
-                                d.get("operator"),
-                                where="Ossie decompositions[] operator",
-                            ),
-                            operands=as_list(d.get("operands")),
-                            convention=d.get("convention"),
-                            convention_operand=d.get("convention_operand"),
-                        )
-                        for d in entry_list(
-                            extra.get("decompositions"),
-                            where=f"{name} decompositions",
-                        )
-                    ],
-                    drill_by=[
-                        DrillDimension(
-                            dimension=require_text(
-                                dd.get("dimension"), where="Ossie drill_by[] dimension"
-                            ),
-                            column=require_text(
-                                dd.get("column"), where="Ossie drill_by[] column"
-                            ),
-                        )
-                        for dd in entry_list(
-                            extra.get("drill_by"), where=f"{name} drill_by"
-                        )
-                    ],
                 )
             )
 

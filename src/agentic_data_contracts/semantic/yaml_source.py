@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import logging
 from collections.abc import Collection
 from pathlib import Path
@@ -170,12 +171,27 @@ def _apply_extras_policy(
         )
 
 
+def _close_key_hint(unknown: list[Any], known: Collection[str]) -> str:
+    """`` Did you mean 'domains' for 'domian'?``, for each unknown key near one."""
+    pairs = [
+        f"{match[0]!r} for {key!r}"
+        for key in unknown
+        if isinstance(key, str)
+        # 0.75, not difflib's 0.6: ``domian`` -> ``domains`` scores 0.77, while
+        # ``convention_operand``, a real key elsewhere, scores 0.71 against
+        # ``convention`` and ``description`` 0.64 against ``decompositions``.
+        and (match := difflib.get_close_matches(key, sorted(known), n=1, cutoff=0.75))
+    ]
+    return f" Did you mean {', '.join(pairs)}?" if pairs else ""
+
+
 def _check_entry_keys(
     entry: dict[str, Any],
     known: Collection[str],
     *,
     where: str,
     strict: bool,
+    source: str = "YamlSource",
 ) -> None:
     """Warn about, or reject, keys inside one list entry that are not read.
 
@@ -190,46 +206,69 @@ def _check_entry_keys(
     unknown = _sorted_keys(set(entry) - set(known))
     if not unknown:
         return
+    hint = _close_key_hint(unknown, known)
     if strict:
         raise ValueError(
-            f"YamlSource: unexpected keys {unknown} in {where}; interpreted keys"
+            f"{source}: unexpected keys {unknown} in {where}; interpreted keys"
             f" here are {sorted(known)}. Nested keys are not carried as extras,"
-            " so this content would be dropped."
+            f" so this content would be dropped.{hint}"
         )
     logger.warning(
-        "YamlSource: keys not interpreted in %s: %s (interpreted keys here: %s)."
+        "%s: keys not interpreted in %s: %s (interpreted keys here: %s)."
         " Unlike a top-level section these are NOT carried -- they are dropped,"
         " and reach neither a prompt nor contract_digest(). If one is a typo,"
-        " that content is not being read at all.",
+        " that content is not being read at all.%s",
+        source,
         where,
         unknown,
         sorted(known),
+        hint,
     )
 
 
-def _check_metric_keys(m: dict[str, Any], *, label: str, strict: bool) -> None:
+def _check_metric_keys(
+    m: dict[str, Any],
+    *,
+    label: str,
+    strict: bool,
+    known: Collection[str] = METRIC_KEYS,
+    source: str = "YamlSource",
+) -> None:
     """Apply :func:`_check_entry_keys` to one metric entry and its nested lists.
 
     *label* locates the entry in messages: ``metrics[0] (name)`` for a file's
     own metric, ``annotations.metrics['name']`` for a ``LayeredSource``
-    annotation parsed apart from its file.
+    annotation parsed apart from its file. ``OssieSource`` checks its vendor
+    block with *known* narrowed to the keys that block reads.
     """
-    _check_entry_keys(m, METRIC_KEYS, where=label, strict=strict)
+    _check_entry_keys(m, known, where=label, strict=strict, source=source)
     for j, d in enumerate(
         entry_list(m.get("decompositions"), where=f"{label} decompositions")
     ):
         _check_entry_keys(
-            d, DECOMPOSITION_KEYS, where=f"{label} decompositions[{j}]", strict=strict
+            d,
+            DECOMPOSITION_KEYS,
+            where=f"{label} decompositions[{j}]",
+            strict=strict,
+            source=source,
         )
     for j, dd in enumerate(entry_list(m.get("drill_by"), where=f"{label} drill_by")):
         _check_entry_keys(
-            dd, DRILL_BY_KEYS, where=f"{label} drill_by[{j}]", strict=strict
+            dd,
+            DRILL_BY_KEYS,
+            where=f"{label} drill_by[{j}]",
+            strict=strict,
+            source=source,
         )
     for j, sp in enumerate(
         entry_list(m.get("sensitivity"), where=f"{label} sensitivity")
     ):
         _check_entry_keys(
-            sp, SENSITIVITY_KEYS, where=f"{label} sensitivity[{j}]", strict=strict
+            sp,
+            SENSITIVITY_KEYS,
+            where=f"{label} sensitivity[{j}]",
+            strict=strict,
+            source=source,
         )
         shadow = sp.get("shadow")
         if isinstance(shadow, dict):
@@ -238,6 +277,7 @@ def _check_metric_keys(m: dict[str, Any], *, label: str, strict: bool) -> None:
                 SHADOW_KEYS,
                 where=f"{label} sensitivity[{j}] shadow",
                 strict=strict,
+                source=source,
             )
 
 

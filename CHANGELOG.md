@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.70.0] - 2026-12-09
+
+`OssieSource` reads its `AGENTIC_DATA_CONTRACTS` vendor block the way a `yaml` source reads a metric, and names every key it does not read (#183). Before, the block read a fixed set of keys and dropped every other one without a log line, which broke the v0.63.0 rule that a source never loads less than it declares.
+
+### Fixed
+
+- **An unread key in the vendor block is named in a warning**, naming the model, at the top of `data`, in a metric entry, and inside its `decompositions`, `drill_by`, `sensitivity` and `metric_impacts` entries, with the nearest read key when there is one (`domian` → `domains`). A metric entry's `name`, `description`, `sql_expression` or `untranslated` gets its own warning: the Ossie metric supplies those, and the block's copy is not applied. Settings for a metric the model does not declare are still only named as applying to nothing. A top-level `relationships` gets its own pointer to a `yaml` entry under `semantic.sources`, since a `required_filter` or `preferred` has no Ossie home: its `annotations.relationships` for an edge the Ossie model declares, or its own `relationships` for a new one.
+- **`sensitivity`, `from_sql` and `grain` set in the vendor block load onto the metric.** A metric's entry is now parsed by `YamlSource`'s own parser, so the block reads every `MetricDefinition` field a `yaml` source does, and `sensitivity` is validated as it is there. A document that set them before, and saw them dropped, now loads them, and an invalid `sensitivity` entry now fails the load. A `from_sql` runs only if it aliases each table by its Ossie dataset's name and the expression's fields keep their columns' names; `validate_metric_from_sql` checks it, as for any source.
+
+### Changed
+
+- **`YamlSource`'s unread-key warnings and strict-mode errors suggest the nearest read key**, as the Ossie ones do, when one is close (`difflib` ratio 0.75 or more).
+
 ## [0.69.0] - 2026-12-09
 
 A repeated mapping key in any YAML the library reads is a load error (#180). PyYAML keeps the last value of a repeated key and raises nothing, so the earlier value vanished before any validation saw it.

@@ -177,7 +177,10 @@ def _close_key_hint(unknown: list[Any], known: Collection[str]) -> str:
         f"{match[0]!r} for {key!r}"
         for key in unknown
         if isinstance(key, str)
-        and (match := difflib.get_close_matches(key, sorted(known), n=1))
+        # 0.75, not difflib's 0.6: ``domian`` -> ``domains`` scores 0.77, while
+        # ``convention_operand``, a real key elsewhere, scores 0.71 against
+        # ``convention`` and ``description`` 0.64 against ``decompositions``.
+        and (match := difflib.get_close_matches(key, sorted(known), n=1, cutoff=0.75))
     ]
     return f" Did you mean {', '.join(pairs)}?" if pairs else ""
 

@@ -149,7 +149,9 @@ def test_a_top_level_relationships_key_points_at_a_yaml_overlay(
     [message] = _messages(caplog)
     assert "'relationships'" in message
     assert "semantic.sources" in message
-    assert "annotations" in message
+    assert "annotations.relationships" in message
+    # A new edge, like this one, goes in the yaml layer's own relationships.
+    assert "its own `relationships`" in message
 
 
 def test_an_unknown_top_level_key_is_named(
@@ -165,13 +167,40 @@ def test_an_unknown_top_level_key_is_named(
 def test_a_core_field_in_the_vendor_block_is_named_not_applied(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The Ossie metric owns its description; a second one would be dropped."""
+    """The Ossie metric owns its description; a second one would be dropped.
+
+    The warning says so, rather than suggesting a vendor-block key.
+    """
     block = {"metrics": {"order_count": {"description": "Overridden."}}}
     with caplog.at_level(logging.WARNING):
         metric = _metric(_load(tmp_path, block))
     assert metric.description == "Orders placed."
     [message] = _messages(caplog)
     assert "'description'" in message
+    assert "Ossie metric" in message
+    assert "did you mean" not in message.lower()
+
+
+def test_warnings_name_the_model(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A legacy document holds several models; each one's block is its own."""
+    with caplog.at_level(logging.WARNING):
+        _load(tmp_path, {"metrics": {"order_count": {"domian": ["x"]}}})
+    [message] = _messages(caplog)
+    assert "model 'shop'" in message
+
+
+def test_settings_for_an_undeclared_metric_are_not_checked_further(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """They apply to nothing, which is the one thing worth saying about them."""
+    block = {"metrics": {"ghost": {"decompositions": "not a list", "domian": 1}}}
+    with caplog.at_level(logging.WARNING):
+        _load(tmp_path, block)
+    [message] = _messages(caplog)
+    assert "'ghost'" in message
+    assert "applies to nothing" in message or "apply to nothing" in message
 
 
 def test_an_unknown_key_in_a_nested_entry_is_named(
@@ -235,3 +264,22 @@ def test_yaml_source_suggests_the_close_key_too(
     [message] = _messages(caplog)
     assert message.startswith("YamlSource:")
     assert "did you mean 'domains'" in message.lower()
+
+
+def test_a_suggestion_needs_a_close_match(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """``convention_operand`` is a real key elsewhere, not a typo of ``convention``."""
+    with caplog.at_level(logging.WARNING):
+        YamlSource.from_raw(
+            {
+                "decomposition_convention": {
+                    "convention": "explicit",
+                    "convention_operand": "rate",
+                },
+                "metrics": [{"name": "m", "sql_expression": "1"}],
+            }
+        )
+    [message] = _messages(caplog)
+    assert "'convention_operand'" in message
+    assert "did you mean" not in message.lower()

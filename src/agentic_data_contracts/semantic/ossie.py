@@ -101,12 +101,8 @@ VENDOR_BLOCK_KEYS = frozenset({"metrics", "metric_impacts", "decomposition_conve
 #: A vendor-block metric entry reads what a ``yaml`` metric entry does, except
 #: what the Ossie metric itself supplies: its name, description and expression,
 #: and ``untranslated``, which is set from the expression (#183).
-VENDOR_METRIC_KEYS = METRIC_KEYS - {
-    "name",
-    "description",
-    "sql_expression",
-    "untranslated",
-}
+_OSSIE_SUPPLIED = frozenset({"name", "description", "sql_expression", "untranslated"})
+VENDOR_METRIC_KEYS = METRIC_KEYS - _OSSIE_SUPPLIED
 
 #: The one dialect the spec defines, and the language of ``expression.sql``.
 _OSSIE_SQL = "OSSIE_SQL_2026"
@@ -586,7 +582,9 @@ class OssieSource:
         overlay_metrics = entry_mapping(
             overlay.get("metrics"), where="vendor block metrics"
         )
-        self._check_overlay_keys(overlay, overlay_metrics)
+        self._check_overlay_keys(
+            overlay, overlay_metrics, model_name, {n for n, _ in metrics}
+        )
         self._warn_unmatched_overlay(overlay_metrics, [n for n, _ in metrics])
         # Scoped to the metrics this model contributes: ``self._metrics``
         # accumulates across a legacy document's models, so applying the
@@ -674,24 +672,31 @@ class OssieSource:
         ]
 
     def _check_overlay_keys(
-        self, overlay: dict[str, Any], overlay_metrics: dict[str, Any]
+        self,
+        overlay: dict[str, Any],
+        overlay_metrics: dict[str, Any],
+        model_name: str,
+        declared: set[str],
     ) -> None:
         """Name every vendor-block key that is not read (#183).
 
         The checks are ``YamlSource``'s, so a key means and is reported the
-        same in either source. A top-level ``relationships`` is the likeliest
-        slip: an agent team's ``required_filter`` or ``preferred`` has no Ossie
-        home, so the warning points at the overlay that has one.
+        same in either source. Three slips get their own message: a field the
+        Ossie metric supplies, a metric the model does not declare (named by
+        ``_warn_unmatched_overlay``, and not checked further, since its
+        settings apply to nothing), and a top-level ``relationships``, since
+        an agent team's ``required_filter`` or ``preferred`` has no Ossie home.
         """
-        block = f"{self._vendor} block"
+        block = f"{self._vendor} block of model {model_name!r}"
         if "relationships" in overlay:
             logger.warning(
                 "OssieSource: the %s has a 'relationships' key, which it does"
                 " not read: relationships come from the Ossie model's own"
                 " `relationships`. A `required_filter` or `preferred` has no"
-                " Ossie home; declare it in a `yaml` entry's"
-                " `annotations.relationships` under the contract's"
-                " `semantic.sources`.",
+                " Ossie home; declare it in a `yaml` entry under the"
+                " contract's `semantic.sources`: in its"
+                " `annotations.relationships` for an edge the Ossie model"
+                " declares, or in its own `relationships` for a new one.",
                 block,
             )
         _check_entry_keys(
@@ -702,10 +707,22 @@ class OssieSource:
             source="OssieSource",
         )
         for name, entry in overlay_metrics.items():
+            if name not in declared:
+                continue
+            where = f"{block} metrics[{name!r}]"
+            supplied = sorted(set(entry) & _OSSIE_SUPPLIED)
+            if supplied:
+                logger.warning(
+                    "OssieSource: the %s sets %s, which the Ossie metric"
+                    " itself supplies; the block's value is not applied. Set"
+                    " it on the metric.",
+                    where,
+                    supplied,
+                )
             _check_metric_keys(
-                entry,
+                {k: v for k, v in entry.items() if k not in _OSSIE_SUPPLIED},
                 known=VENDOR_METRIC_KEYS,
-                label=f"{block} metrics[{name!r}]",
+                label=where,
                 strict=False,
                 source="OssieSource",
             )

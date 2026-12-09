@@ -971,7 +971,7 @@ Metric expressions, of either scope, are passed through unchanged. They name the
 | ✓ | ✗ | `one_to_many` |
 | ✗ | ✗ | `many_to_many` |
 
-A declared cardinality the keys contradict is named in a warning, and stands, with one exception: when the keys read `one_to_many`, that is the type. `RelationshipChecker` fires its fan-out warning only on `one_to_many`, so keys may add that flag to a declaration but never take it away. Keys are optional in Ossie, and their absence is not evidence of fan-out, so a dataset with no keys contradicts nothing. `OneToMany`, `one_to_many` and `one-to-many` are all accepted; `ManyToMany`, which the spec does not define, is read as `many_to_many` with a warning, and any other value is named and read as if absent.
+A declared cardinality the keys contradict is named in a warning, and stands, with one exception: when the keys read `one_to_many` or `many_to_many`, that is the type. `RelationshipChecker` fires its fan-out warning only on those two types, so keys may add that flag to a declaration but never take it away: a `ManyToOne` whose `to` side is keyed on another column reads as `many_to_many`. Keys are optional in Ossie, and their absence is not evidence of fan-out, so a dataset with no keys contradicts nothing. `OneToMany`, `one_to_many` and `one-to-many` are all accepted; `ManyToMany`, which the spec does not define, is read as `many_to_many` with a warning, and any other value is named and read as if absent.
 
 Composite-key relationships are **skipped with a warning** rather than split into one edge per column pair — our `Relationship` has single-column endpoints, and splitting would assert two joins that are each individually wrong. Declare those in a `YamlSource` overlay.
 
@@ -1153,7 +1153,7 @@ When a `SemanticSource` is passed to the `Validator`, declared relationships are
 |-------|---------|---------|
 | **Join-key correctness** | Agent joins on columns that match no declared relationship for the table pair (one pair may declare several); extra equalities beside a matching key are fine | "uses `orders.email`, `customers.email` but declared relationship specifies `orders.customer_id` -> `customers.id`" |
 | **Required-filter missing** | Join has `required_filter` but neither WHERE nor that join's ON clause includes it (the join key itself does not count; in an outer join's ON, only the null-extended side counts) | "has required filter `status != 'cancelled'` but query does not filter on: status" |
-| **Fan-out risk** | Aggregation (SUM, COUNT, etc.) across a `one_to_many` join | "Results may be inflated by row multiplication" |
+| **Fan-out risk** | Aggregation (SUM, COUNT, etc.) across a `one_to_many` or `many_to_many` join | "Query aggregates across a many_to_many join (`orders` -> `tags`). Results may be inflated by row multiplication" |
 
 A join is recognised in `JOIN ... ON`, `USING`, or in `WHERE` for a comma or `CROSS` join. A `WHERE` equality between tables already joined by `ON`, or one that correlates a subquery with its outer query, is a filter, not a join. A key may be wrapped: parentheses and casts (`CAST(i.item_id AS VARCHAR)`, `i.item_id::VARCHAR`) are seen through, and an expression over exactly one column (`LOWER(x)`, `COALESCE(x, '')`) is keyed on that column. An expression over several columns, or a subquery, is not a join key.
 

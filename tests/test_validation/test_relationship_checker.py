@@ -547,6 +547,52 @@ class TestFanOutDetection:
         assert "one_to_many" in warnings[0]
 
 
+class TestFanOutManyToMany:
+    """A many_to_many join multiplies rows on both sides, so it fans out too.
+
+    Regression for #176: the warning fired only on one_to_many.
+    """
+
+    _SQL = (
+        "SELECT {select} FROM sales.orders AS o"
+        " JOIN sales.tags AS t ON o.customer_id = t.customer_id"
+    )
+
+    @staticmethod
+    def _checker(typ: str) -> RelationshipChecker:
+        return RelationshipChecker(
+            [
+                Relationship(
+                    from_="sales.orders.customer_id",
+                    to="sales.tags.customer_id",
+                    type=typ,
+                )
+            ]
+        )
+
+    def test_aggregation_across_many_to_many_warns_naming_the_type(self) -> None:
+        warnings = self._checker("many_to_many").check_joins(
+            _parse(self._SQL.format(select="SUM(o.amount)"))
+        )
+        assert warnings == [
+            "Query aggregates across a many_to_many join (`orders` -> `tags`)."
+            " Results may be inflated by row multiplication."
+        ]
+
+    def test_many_to_many_without_aggregation_no_warning(self) -> None:
+        warnings = self._checker("many_to_many").check_joins(
+            _parse(self._SQL.format(select="o.amount, t.tag"))
+        )
+        assert warnings == []
+
+    @pytest.mark.parametrize("typ", ["many_to_one", "one_to_one"])
+    def test_types_that_do_not_fan_out_stay_silent(self, typ: str) -> None:
+        warnings = self._checker(typ).check_joins(
+            _parse(self._SQL.format(select="SUM(o.amount)"))
+        )
+        assert warnings == []
+
+
 class TestJoinShapes:
     """A join is recognised whatever its shape, and a required filter is found
     wherever it is written.

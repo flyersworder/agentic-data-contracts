@@ -494,29 +494,54 @@ def test_a_declared_cardinality_stands_beside_a_key_it_does_not_contradict(
 def test_keys_never_take_the_fan_out_flag_off_a_declaration(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A keyed ``from`` side that contradicts OneToMany must not yield many_to_many.
+    """A keyed ``from`` side that contradicts OneToMany reads as many_to_many.
 
-    The fan-out check fires only on one_to_many, so reading the keys here
-    would silence the warning the author's declaration asks for.
+    Both types fan out (#176), so the keys may say which one without
+    taking the warning the author's declaration asks for away.
     """
     doc = _joined("OneToMany", from_keys=["id"])
     with caplog.at_level(logging.WARNING):
-        assert _type(tmp_path, doc) == "one_to_many"
+        assert _type(tmp_path, doc) == "many_to_many"
     [record] = caplog.records
     assert "'r'" in record.getMessage()
     assert "from" in record.getMessage()
 
 
+@pytest.mark.parametrize(
+    ("cardinality", "from_keys"), [("ManyToOne", None), ("OneToOne", ["id"])]
+)
+def test_keys_that_read_many_to_many_override_a_declaration_and_are_named(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    cardinality: str,
+    from_keys: list[str] | None,
+) -> None:
+    """A ``to`` side keyed on another column matches several rows (#176).
+
+    Each order matches several customers, so reading the declaration would
+    keep the fan-out check off for a join that multiplies rows.
+    """
+    doc = _joined(cardinality, from_keys=from_keys, to_keys=["id"])
+    with caplog.at_level(logging.WARNING):
+        assert _type(tmp_path, doc) == "many_to_many"
+    [record] = caplog.records
+    assert "'r'" in record.getMessage()
+    assert cardinality in record.getMessage()
+
+
 def test_a_contradiction_that_implies_no_fan_out_keeps_the_declaration(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """ManyToOne whose ``to`` side is keyed elsewhere: named, and kept as declared."""
-    doc = _joined("ManyToOne", to_keys=["id"])
+    """OneToOne whose ``from`` side is keyed elsewhere: named, kept as declared.
+
+    The keys read many_to_one, which multiplies nothing, so the declaration
+    stands.
+    """
+    doc = _joined("OneToOne", from_keys=["id"])
     with caplog.at_level(logging.WARNING):
-        assert _type(tmp_path, doc) == "many_to_one"
+        assert _type(tmp_path, doc) == "one_to_one"
     [record] = caplog.records
     assert "'r'" in record.getMessage()
-    assert "fanning out" not in record.getMessage()
 
 
 def test_key_names_match_columns_exactly_as_endpoints_do(tmp_path: Path) -> None:

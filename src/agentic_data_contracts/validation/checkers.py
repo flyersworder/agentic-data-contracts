@@ -1259,7 +1259,7 @@ class RelationshipChecker:
         key_nodes = frozenset(id(eq.node) for _, eq in matched if eq.node is not None)
         warnings.extend(self._check_required_filters(ast, matched, key_nodes))
 
-        # Check fan-out risk for one_to_many matched relationships
+        # Check fan-out risk for matched relationships that multiply rows
         warnings.extend(self._check_fan_out(ast, [rel for rel, _ in matched]))
 
         return warnings
@@ -1293,14 +1293,18 @@ class RelationshipChecker:
     def _check_fan_out(
         ast: exp.Expression, matched_rels: list[Relationship]
     ) -> list[str]:
-        """Warn if query aggregates across a one_to_many join."""
+        """Warn if query aggregates across a join that multiplies rows."""
+        # Imported here: semantic.base imports adapters.base, which imports
+        # this module, so a module-level import is circular.
+        from agentic_data_contracts.semantic.base import FAN_OUT_TYPES
+
         if not RelationshipChecker._has_aggregation(ast):
             return []
 
         warnings: list[str] = []
         seen: set[tuple[str, str]] = set()
         for rel in matched_rels:
-            if rel.type != "one_to_many":
+            if rel.type not in FAN_OUT_TYPES:
                 continue
             from_table, _ = RelationshipChecker._parse_ref(rel.from_)
             to_table, _ = RelationshipChecker._parse_ref(rel.to)
@@ -1309,7 +1313,7 @@ class RelationshipChecker:
                 continue
             seen.add(pair)
             warnings.append(
-                f"Query aggregates across a one_to_many join "
+                f"Query aggregates across a {rel.type} join "
                 f"(`{from_table}` -> `{to_table}`). "
                 f"Results may be inflated by row multiplication."
             )

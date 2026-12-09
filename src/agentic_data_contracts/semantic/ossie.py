@@ -62,6 +62,7 @@ from sqlglot.errors import SqlglotError
 
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic.base import (
+    FAN_OUT_TYPES,
     Decomposition,
     DrillDimension,
     MetricDefinition,
@@ -706,11 +707,12 @@ class OssieSource:
         (or an unknown one), that reading is the type, as before #794.
 
         A declared cardinality stands, with one exception: when the keys read
-        ``one_to_many``, that is the type. ``RelationshipChecker._check_fan_out``
-        fires only on ``one_to_many``, so the keys may add the fan-out flag
-        but must never take it away; reading a contradicted ``OneToMany`` as
-        the keys' ``many_to_many`` would silence the warning the author asked
-        for. A declaration the keys contradict is named either way.
+        a type in ``FAN_OUT_TYPES``, that is the type.
+        ``RelationshipChecker._check_fan_out`` fires only on those types, so
+        the keys may add the fan-out flag but must never take it away: a
+        ``ManyToOne`` whose ``to`` side is keyed on another column matches
+        several rows per order, and reading the declaration would keep the
+        check off (#176). A declaration the keys contradict is named either way.
 
         Keys are optional in Ossie, and absence of a key is not evidence of
         fan-out, so a dataset with no keys contradicts nothing — otherwise
@@ -779,9 +781,8 @@ class OssieSource:
             rel_type = by_keys
             if explicit:
                 # The declaration stands, unless the keys say the join fans
-                # out: the fan-out check reads only one_to_many, so the keys
-                # may add that flag but never take it away.
-                rel_type = by_keys if by_keys == "one_to_many" else _CARDINALITY[claim]
+                # out: the keys may add the fan-out flag but never take it away.
+                rel_type = by_keys if by_keys in FAN_OUT_TYPES else _CARDINALITY[claim]
                 contradicted = [
                     side
                     for side, claimed, keyed, unique in (

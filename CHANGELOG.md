@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.68.0] - 2026-12-09
+
+The fan-out warning fires on `many_to_many` joins (#176). A `many_to_many` join multiplies rows on both sides, but only `one_to_many` was flagged, so an aggregate across one drew no warning.
+
+**This changes what agents see.** Evaluation runs on either side of this release should not be pooled, as with v0.65.0:
+
+- An aggregate across a `many_to_many` relationship carries a warning it did not before. The DataAgentBench contracts under `experiments/dabstep-contract-eval/contracts-dataagentbench/` declare `many_to_many` relationships (DEPS_DEV_V1, PANCANCER_ATLAS) and are affected.
+- An Ossie relationship retyped as below shows its new type wherever relationships reach the agent (the system prompt and `lookup_relationships`), with or without an aggregate.
+
+### Fixed
+
+- **`RelationshipChecker` warns on an aggregate across a `many_to_many` join**, and the warning names the join type it saw: "Query aggregates across a many_to_many join (`orders` -> `tags`). ..." The `one_to_many` message is unchanged; `one_to_one` and `many_to_one` stay silent. The types that fan out are `FAN_OUT_TYPES` in `semantic/base.py`. Sources that can produce `many_to_many`:
+  - `YamlSource`, from `type: many_to_many`.
+  - `OssieSource`, when the declared keys show neither side unique, or from `cardinality: ManyToMany`, which the spec does not define.
+  - `CubeSource` and `DbtSource`, from `meta.relationship_type: many_to_many`. Neither tool's own relationship vocabulary has a many-to-many value.
+- **`OssieSource`: keys that add a fan-out flag the declared cardinality lacks override it.** Before, only keys reading `one_to_many` did. Now `orders -> customers` on `customer_id`, declared `ManyToOne` (or `OneToOne`) with `customers` keyed on `id`, reads as `many_to_many` and warns, where it read as declared and stayed silent though each order matches several customers. The contradiction is still named in a warning. This trusts the declared keys over the declared cardinality, as the `one_to_many` case already did: a join on a column that is unique but not declared as a key now warns.
+
+### Changed
+
+- **`OssieSource`: a declared cardinality that already fans out stands, whatever the keys read.** A declared `ManyToMany` whose `from` side is a key read as `one_to_many`; it now stays `many_to_many`. Both warn.
+
+### Notes
+
+- **Affected Ossie relationships change type.** A frozen contract records each relationship's type, so such a relationship gets a new `contract_digest` when refrozen. In `semantic.sources`, an overlay that restates the old type for such an edge (`type: many_to_one` for a contradicted `ManyToOne`) now conflicts with it on `type`; drop the overlay's `type`, or state the new one. Contracts without such a relationship are unaffected.
+
 ## [0.67.0] - 2026-12-08
 
 Layered semantic sources (#174, Part B). A contract can list several semantic sources and merge them at load, so a data team can publish Ossie documents per data product and an agent team can add what only an agent needs without editing them.

@@ -112,6 +112,13 @@ class MetricDefinition:
     grain: str | None = None
 
 
+#: Relationship types whose join can match several rows on the side being
+#: aggregated, so ``RelationshipChecker`` warns about an aggregate across them.
+#: ``OssieSource`` reads it too: its keys may add this flag to a declared
+#: cardinality but never take it away (#176).
+FAN_OUT_TYPES = frozenset({"one_to_many", "many_to_many"})
+
+
 @dataclass
 class Relationship:
     from_: str  # "schema.table.column"

@@ -21,13 +21,18 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+import sqlglot
 import yaml
+from sqlglot import exp
 
 from agentic_data_contracts.semantic.base import MetricDefinition
+from agentic_data_contracts.semantic.layered import Layer, LayeredSource
 from agentic_data_contracts.semantic.ossie import OssieSource
+from agentic_data_contracts.semantic.yaml_source import YamlSource
+from agentic_data_contracts.validation.checkers import RelationshipChecker
 
 #: The reproduction from #174, verbatim.
 _ISSUE_174 = """
@@ -494,10 +499,11 @@ def test_a_declared_cardinality_stands_beside_a_key_it_does_not_contradict(
 def test_keys_never_take_the_fan_out_flag_off_a_declaration(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A keyed ``from`` side that contradicts OneToMany must not yield many_to_many.
+    """A keyed ``from`` side that contradicts OneToMany: named, kept as declared.
 
-    The fan-out check fires only on one_to_many, so reading the keys here
-    would silence the warning the author's declaration asks for.
+    The keys read many_to_many, which fans out too (#176), so the declaration
+    already carries the flag and stands: retyping it would only move digests
+    and make a layered overlay that restates ``one_to_many`` conflict.
     """
     doc = _joined("OneToMany", from_keys=["id"])
     with caplog.at_level(logging.WARNING):
@@ -507,16 +513,94 @@ def test_keys_never_take_the_fan_out_flag_off_a_declaration(
     assert "from" in record.getMessage()
 
 
+def test_a_declared_fan_out_type_stands_beside_keys_that_read_another(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """ManyToMany whose ``from`` side is a key: the keys read one_to_many.
+
+    Both fan out, so the declaration stands, as any declaration does unless
+    the keys add a fan-out flag it lacks.
+    """
+    with caplog.at_level(logging.WARNING):
+        doc = _joined("ManyToMany", from_keys=["customer_id"])
+        assert _type(tmp_path, doc) == "many_to_many"
+
+
+def test_an_overlay_restating_a_contradicted_declaration_merges(
+    tmp_path: Path,
+) -> None:
+    """A yaml overlay that restates the declared type must not conflict."""
+    ossie = _load(tmp_path, _joined("OneToMany", from_keys=["id"]))
+    overlay = YamlSource.from_raw(
+        {
+            "relationships": [
+                {
+                    "from": "sales.orders.customer_id",
+                    "to": "sales.customers.customer_id",
+                    "type": "one_to_many",
+                }
+            ]
+        },
+        _layered=True,
+    )
+    merged = LayeredSource(
+        [Layer("ossie", ossie), Layer("overlay", overlay, overlay=True)]
+    )
+    [rel] = merged.get_relationships()
+    assert rel.type == "one_to_many"
+
+
+def test_a_many_to_many_read_from_keys_reaches_the_fan_out_check(
+    tmp_path: Path,
+) -> None:
+    """The issue's case end to end: a ManyToOne the keys contradict warns."""
+    source = _load(tmp_path, _joined("ManyToOne", to_keys=["id"]))
+    query = cast(
+        exp.Expression,
+        sqlglot.parse_one(
+            "SELECT SUM(o.id) FROM sales.orders AS o"
+            " JOIN sales.customers AS c ON o.customer_id = c.customer_id"
+        ),
+    )
+    [warning] = RelationshipChecker(source.get_relationships()).check_joins(query)
+    assert "many_to_many join (`orders` -> `customers`)" in warning
+
+
+@pytest.mark.parametrize(
+    ("cardinality", "from_keys"), [("ManyToOne", None), ("OneToOne", ["id"])]
+)
+def test_keys_that_read_many_to_many_override_a_declaration_and_are_named(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    cardinality: str,
+    from_keys: list[str] | None,
+) -> None:
+    """A ``to`` side keyed on another column matches several rows (#176).
+
+    Each order matches several customers, so reading the declaration would
+    keep the fan-out check off for a join that multiplies rows.
+    """
+    doc = _joined(cardinality, from_keys=from_keys, to_keys=["id"])
+    with caplog.at_level(logging.WARNING):
+        assert _type(tmp_path, doc) == "many_to_many"
+    [record] = caplog.records
+    assert "'r'" in record.getMessage()
+    assert cardinality in record.getMessage()
+
+
 def test_a_contradiction_that_implies_no_fan_out_keeps_the_declaration(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """ManyToOne whose ``to`` side is keyed elsewhere: named, and kept as declared."""
-    doc = _joined("ManyToOne", to_keys=["id"])
+    """OneToOne whose ``from`` side is keyed elsewhere: named, kept as declared.
+
+    The keys read many_to_one, which multiplies nothing, so the declaration
+    stands.
+    """
+    doc = _joined("OneToOne", from_keys=["id"])
     with caplog.at_level(logging.WARNING):
-        assert _type(tmp_path, doc) == "many_to_one"
+        assert _type(tmp_path, doc) == "one_to_one"
     [record] = caplog.records
     assert "'r'" in record.getMessage()
-    assert "fanning out" not in record.getMessage()
 
 
 def test_key_names_match_columns_exactly_as_endpoints_do(tmp_path: Path) -> None:

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import yaml
 
 from agentic_data_contracts._yaml_load import load_yaml
+from agentic_data_contracts.core.pinning import digest_bytes, normalize_newlines
 from agentic_data_contracts.core.principal import principal_in_scope
 from agentic_data_contracts.core.schema import (
     DataContractSchema,
@@ -46,6 +47,9 @@ class _Default(enum.Enum):
 
 
 _LOAD_FROM_CONFIG = _Default.TOKEN
+
+
+_LOAD_ERRORS = (OSError, yaml.YAMLError, json.JSONDecodeError, UnicodeDecodeError)
 
 
 class SemanticSourceUnavailableError(RuntimeError):
@@ -345,22 +349,71 @@ class DataContract:
         # KeyError on a missing metric name — are out of scope: that is a
         # malformed-but-present source, which still fails loud, just not as this
         # type.)
+        #
+        # A pinned entry is read once: the bytes that are hashed are the bytes
+        # that are parsed, so the file cannot change between check and use.
+        # UnicodeDecodeError (non-UTF-8 content) fails closed the same way.
+        text: str | None = None
         try:
+            if source_config.digest is not None:
+                data = Path(path).read_bytes()
+                actual = digest_bytes(data)
+                if actual != source_config.digest:
+                    mismatch = (
+                        f"Contract {self.name!r} pins {where} at {path!r} to"
+                        f" {source_config.digest}, but the file's digest is"
+                        f" {actual}: it differs from the pinned release."
+                        + (
+                            f" Pinned origin: {source_config.origin}."
+                            if source_config.origin
+                            else ""
+                        )
+                        + " Refusing to build enforcement from an unverified"
+                        " semantic source. Restore the pinned file, or update"
+                        " `digest` after reviewing the change."
+                    )
+                else:
+                    mismatch = None
+                    text = normalize_newlines(data).decode("utf-8")
+            else:
+                mismatch = None
+        except (
+            OSError,
+            yaml.YAMLError,
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+        ) as exc:
+            raise self._unavailable(where, path, label, exc) from exc
+        if mismatch is not None:
+            raise SemanticSourceUnavailableError(mismatch)
+        try:
+            if text is not None:
+                return loader_cls(path, _text=text, **kwargs)
             return loader_cls(path, **kwargs)
-        except (OSError, yaml.YAMLError, json.JSONDecodeError) as exc:
-            remedy = (
-                "Provide the file or remove the entry from `semantic.sources`."
-                if label
-                else "Provide the source file or remove `semantic.source` from"
-                " the contract."
-            )
-            raise SemanticSourceUnavailableError(
-                f"Contract {self.name!r} declares {where} at {path!r}, but it"
-                f" could not be loaded: {exc}. Refusing to build enforcement"
-                " without the declared semantic source (this would silently"
-                " drop relationship/metric enforcement and the discovery"
-                f" tools). {remedy}"
-            ) from exc
+        except (
+            OSError,
+            yaml.YAMLError,
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+        ) as exc:
+            raise self._unavailable(where, path, label, exc) from exc
+
+    def _unavailable(
+        self, where: str, path: str, label: str | None, exc: Exception
+    ) -> SemanticSourceUnavailableError:
+        remedy = (
+            "Provide the file or remove the entry from `semantic.sources`."
+            if label
+            else "Provide the source file or remove `semantic.source` from"
+            " the contract."
+        )
+        return SemanticSourceUnavailableError(
+            f"Contract {self.name!r} declares {where} at {path!r}, but it"
+            f" could not be loaded: {exc}. Refusing to build enforcement"
+            " without the declared semantic source (this would silently"
+            " drop relationship/metric enforcement and the discovery"
+            f" tools). {remedy}"
+        )
 
     def freeze_semantic_source(self, *, force: bool = False) -> None:
         """Snapshot the semantic source inline so the contract is self-contained.

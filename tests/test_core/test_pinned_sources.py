@@ -1,14 +1,21 @@
 """Schema fields for pinned semantic sources: ``digest`` and ``origin``."""
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
+from agentic_data_contracts.core.contract import (
+    DataContract,
+    SemanticSourceUnavailableError,
+)
 from agentic_data_contracts.core.pinning import (
     digest_bytes,
     normalize_newlines,
     semantic_source_digest,
 )
 from agentic_data_contracts.core.schema import SemanticConfig, SemanticSource
+from agentic_data_contracts.semantic.yaml_source import YamlSource
 
 HEX = "a" * 64
 
@@ -124,3 +131,173 @@ def test_helper_exported() -> None:
     from agentic_data_contracts import semantic_source_digest as exported
 
     assert exported is semantic_source_digest
+
+
+# ---------------------------------------------------------------------------
+# Verification at load
+# ---------------------------------------------------------------------------
+
+EMPTY_DIGEST = digest_bytes(b"")
+ORIGIN = "https://gitlab.example/p/-/raw/v1/sem.yml"
+
+
+def pinned_contract(
+    tmp_path: Path,
+    content: bytes | None,
+    *,
+    digest: str,
+    origin: str | None = None,
+    layered: bool = False,
+    type: str = "yaml",  # noqa: A002
+    **extra: str,
+) -> DataContract:
+    """Write *content* to ``sem.yml`` and point a contract in *tmp_path* at it."""
+    if content is not None:
+        (tmp_path / "sem.yml").write_bytes(content)
+    entry = [f"type: {type}", "path: sem.yml", f"digest: {digest}"]
+    if origin:
+        entry.append(f"origin: {origin}")
+    entry += [f"{k}: {v}" for k, v in extra.items()]
+    if layered:
+        body = "  sources:\n    - name: base\n" + "".join(
+            f"      {line}\n" for line in entry
+        )
+    else:
+        body = "  source:\n" + "".join(f"    {line}\n" for line in entry)
+    (tmp_path / "contract.yml").write_text(
+        "name: pinned\nsemantic:\n  allowed_tables:\n    - schema: main\n"
+        "      tables: [orders]\n" + body
+    )
+    return DataContract.from_yaml(tmp_path / "contract.yml")
+
+
+@pytest.mark.parametrize("layered", [False, True])
+def test_matching_pin_loads(tmp_path: Path, layered: bool) -> None:
+    dc = pinned_contract(tmp_path, PINNED_LF, digest=PINNED_DIGEST, layered=layered)
+    assert dc.load_semantic_source() is not None
+
+
+@pytest.mark.parametrize("layered", [False, True])
+def test_mismatch_raises(tmp_path: Path, layered: bool) -> None:
+    dc = pinned_contract(
+        tmp_path, PINNED_LF, digest=PINNED_DIGEST, origin=ORIGIN, layered=layered
+    )
+    changed = PINNED_LF + b"# edited\n"
+    (tmp_path / "sem.yml").write_bytes(changed)
+    with pytest.raises(SemanticSourceUnavailableError) as ei:
+        dc.load_semantic_source()
+    msg = str(ei.value)
+    assert "differs from the pinned release" in msg
+    assert PINNED_DIGEST in msg
+    assert digest_bytes(changed) in msg
+    assert ORIGIN in msg
+    if layered:
+        assert "'base'" in msg
+
+
+def test_missing_pinned_file_is_unavailable_not_mismatch(tmp_path: Path) -> None:
+    dc = pinned_contract(tmp_path, None, digest=PINNED_DIGEST)
+    with pytest.raises(SemanticSourceUnavailableError) as ei:
+        dc.load_semantic_source()
+    assert "could not be loaded" in str(ei.value)
+    assert "differs" not in str(ei.value)
+
+
+@pytest.mark.parametrize("layered", [False, True])
+def test_non_utf8_pinned_file_fails_closed(tmp_path: Path, layered: bool) -> None:
+    raw = b"\xff\xfe"
+    dc = pinned_contract(tmp_path, raw, digest=digest_bytes(raw), layered=layered)
+    with pytest.raises(SemanticSourceUnavailableError) as ei:
+        dc.load_semantic_source()
+    assert "could not be loaded" in str(ei.value)
+    if layered:
+        assert "'base'" in str(ei.value)
+
+
+def test_loader_parses_the_hashed_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dc = pinned_contract(tmp_path, PINNED_LF, digest=PINNED_DIGEST)
+    target = (tmp_path / "sem.yml").resolve()
+    (tmp_path / "sem.yml").write_text(
+        "metrics:\n  - name: m\n    sql_expression: COUNT(*)\n    description: d\n"
+    )
+    real = Path.read_bytes
+
+    def fake(self: Path) -> bytes:
+        return PINNED_LF if self.resolve() == target else real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", fake)
+    source = dc.load_semantic_source()
+    assert source is not None
+    assert source.get_metrics() == []
+
+
+def test_relative_pin_resolves_against_contract_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dc = pinned_contract(tmp_path, PINNED_LF, digest=PINNED_DIGEST)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    assert dc.load_semantic_source() is not None
+
+
+def test_default_entry_points_fail_closed(tmp_path: Path) -> None:
+    from agentic_data_contracts.tools.factory import create_tools
+
+    dc = pinned_contract(tmp_path, PINNED_LF, digest=PINNED_DIGEST)
+    (tmp_path / "sem.yml").write_bytes(PINNED_LF + b"# edited\n")
+    with pytest.raises(SemanticSourceUnavailableError):
+        create_tools(dc)
+    with pytest.raises(SemanticSourceUnavailableError):
+        dc.to_system_prompt()
+
+
+def test_drift_check_reports_unchecked_on_mismatch(tmp_path: Path) -> None:
+    from agentic_data_contracts.adapters.duckdb import DuckDBAdapter
+    from agentic_data_contracts.validation.drift import check_schema_drift
+
+    db = DuckDBAdapter(":memory:")
+    db.connection.execute(
+        "CREATE SCHEMA IF NOT EXISTS main;"
+        " CREATE TABLE main.orders (id INTEGER, amount DECIMAL(10,2));"
+    )
+    dc = pinned_contract(tmp_path, PINNED_LF, digest=PINNED_DIGEST)
+    (tmp_path / "sem.yml").write_bytes(PINNED_LF + b"# edited\n")
+    report = check_schema_drift(dc, db)
+    assert report.ok is False
+    assert report.unchecked
+
+
+def test_empty_pinned_file_loads(tmp_path: Path) -> None:
+    dc = pinned_contract(tmp_path, b"", digest=EMPTY_DIGEST)
+    pinned = dc.load_semantic_source()
+    assert pinned is not None
+    assert pinned.get_metrics() == []
+    unpinned = YamlSource(tmp_path / "sem.yml")
+    assert unpinned.get_metrics() == []
+
+
+def test_bom_file_same_semantics_pinned_and_unpinned(tmp_path: Path) -> None:
+    raw = b"\xef\xbb\xbf" + PINNED_LF
+    dc = pinned_contract(tmp_path, raw, digest=digest_bytes(raw))
+    pinned = dc.load_semantic_source()
+    assert pinned is not None
+    unpinned = YamlSource(tmp_path / "sem.yml")
+    assert pinned.get_metrics() == unpinned.get_metrics()
+    assert pinned.get_relationships() == unpinned.get_relationships()
+
+
+def test_pinned_ossie_receives_dialect(tmp_path: Path) -> None:
+    from tests.test_core.test_load_semantic_source import _DIALECT_MODEL
+
+    raw = _DIALECT_MODEL.encode()
+    dc = pinned_contract(
+        tmp_path, raw, digest=digest_bytes(raw), type="ossie", dialect="DUCKDB"
+    )
+    source = dc.load_semantic_source()
+    assert source is not None
+    metric = source.get_metric("order_count")
+    assert metric is not None
+    assert metric.sql_expression == "COUNT(DISTINCT order_id)"

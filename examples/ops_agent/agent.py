@@ -43,9 +43,8 @@ import os
 import sys
 from pathlib import Path
 
-from agentic_data_contracts import DataContract, create_tools
+from agentic_data_contracts import DataContract, SemanticSource, create_tools
 from agentic_data_contracts.adapters.duckdb import DuckDBAdapter
-from agentic_data_contracts.semantic.yaml_source import YamlSource
 
 EXAMPLE_DIR = Path(__file__).parent
 
@@ -122,7 +121,8 @@ def main() -> None:
     )
 
     dc = DataContract.from_yaml(EXAMPLE_DIR / "contract.yml")
-    semantic = YamlSource(EXAMPLE_DIR / "semantic.yml")
+    semantic = dc.load_semantic_source()
+    assert semantic is not None
 
     db_path = EXAMPLE_DIR / "sample_data.duckdb"
     if not db_path.exists():
@@ -147,7 +147,7 @@ def main() -> None:
 
 
 async def _run_with_sdk(
-    dc: DataContract, semantic: YamlSource, tools: list, prompt: str
+    dc: DataContract, semantic: SemanticSource, tools: list, prompt: str
 ) -> None:
     from claude_agent_sdk import (  # type: ignore[import]
         AssistantMessage,
@@ -231,7 +231,7 @@ async def _run_with_sdk(
 
 async def _run_demo(
     dc: DataContract,
-    semantic: YamlSource,
+    semantic: SemanticSource,
     tools: list,
     prompt: str,
     caller: str,

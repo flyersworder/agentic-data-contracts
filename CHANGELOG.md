@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.71.0] - 2026-12-13
+
+Pinned semantic sources. A `semantic.source` or `semantic.sources` entry can carry the SHA-256 `digest` of its file, and the contract fails closed when the file differs from the pinned release, so a data product team's tag is the version an agent team's contract loads.
+
+**Source entries now reject unknown keys.** Check your contracts before upgrading: remove or move any extra key on a `semantic.source` or `semantic.sources` entry. None of the repository's 125 source entries has one. Pin `agentic-data-contracts>=0.71.0` wherever you use `digest`, since older versions ignore it without a word.
+
+### Added
+
+- **`digest` and `origin` on a source entry.** `digest` is `sha256:<64 hex>`; whitespace is stripped, any case is accepted, and it is stored lowercase. `origin` is free text, by convention the GitLab raw URL of the file at a release tag. Every contract-driven load reads a pinned file once, hashes it with line endings normalized (CRLF, then a lone CR, become LF; every other byte counts), decodes it as UTF-8, and parses that same text. A mismatch raises `SemanticSourceUnavailableError` saying the file differs from the pinned release, with both digests and the `origin`. Freezing verifies the pin, then clears `digest` and `origin`; both are excluded from `contract_digest`, so no existing digest moves.
+- **`semantic_source_digest(path)`**, exported from the package root, returns the digest as the check computes it.
+
+### Changed
+
+- **Source entries reject unknown keys** (`extra="forbid"`). A misspelt `digets:` is a load error instead of a silently unpinned source.
+- **An unpinned semantic source file that is not valid in the locale encoding now raises `SemanticSourceUnavailableError`** (fail closed), where it raised a raw `UnicodeDecodeError`, or a `ValueError` for a layered entry.
+- **The examples load their semantic source through the contract**, so they check pins. A side effect: the revenue example's own `expected_extras` is honored, so a spurious "top-level keys not interpreted" warning no longer prints.
+
+Follow-ups: #189, #190 and #191.
+
 ## [0.70.0] - 2026-12-09
 
 `OssieSource` reads its `AGENTIC_DATA_CONTRACTS` vendor block the way a `yaml` source reads a metric, and names every key it does not read (#183). Before, the block read a fixed set of keys and dropped every other one without a log line, which broke the v0.63.0 rule that a source never loads less than it declares.

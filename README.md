@@ -1031,7 +1031,7 @@ semantic:
       expected_extras: [column_hints]
 ```
 
-Each entry takes the settings a single `source` takes (`dialect`, `expected_extras`, `inline`). An `inline` entry is read as `yaml`, so one with another `type` is a load error. A `yaml` entry's `expected_extras` also governs its annotations: in strict mode an unknown key inside an annotated value, such as a misspelt decomposition `convention`, is an error, as it would be in an addition. Setting `source` and `sources` together, or `sources: []`, is a load error, as is a blank `name` or one with leading or trailing whitespace, which a `use` could never match. In a `yaml` entry's file every top-level key must be text: an unquoted `2024:` reads as a number, which freezing cannot write, so it is a load error asking you to quote it. A single `source` is unchanged. An error loading one entry is prefixed `semantic.sources entry '<name>': ...`, and a missing file raises `SemanticSourceUnavailableError` naming the entry, so the contract fails closed.
+Each entry takes the settings a single `source` takes (`dialect`, `expected_extras`, `inline`, `digest`, `origin`). An `inline` entry is read as `yaml`, so one with another `type` is a load error. A `yaml` entry's `expected_extras` also governs its annotations: in strict mode an unknown key inside an annotated value, such as a misspelt decomposition `convention`, is an error, as it would be in an addition. Setting `source` and `sources` together, or `sources: []`, is a load error, as is a blank `name` or one with leading or trailing whitespace, which a `use` could never match. In a `yaml` entry's file every top-level key must be text: an unquoted `2024:` reads as a number, which freezing cannot write, so it is a load error asking you to quote it. A single `source` is otherwise unchanged. **From 0.71.0, an unknown key on a `source` entry or a `sources` entry is a load error** (`digets:` for `digest:`), where before it was ignored. An error loading one entry is prefixed `semantic.sources entry '<name>': ...`, and a missing file raises `SemanticSourceUnavailableError` naming the entry, so the contract fails closed.
 
 The agent team's file holds what only an agent needs. Its ordinary sections are *additions*; the `annotations` section touches what an earlier source declared:
 
@@ -1075,9 +1075,60 @@ column_hints: {}
 - **Validation errors name their source.** A merged decomposition, `drill_by` or `sensitivity` error names the source that declared the failing field.
 - **Composite joins** cannot be added or annotated. `OssieSource` still skips them with a warning.
 
-**Freezing and the digest.** `freeze_semantic_source()` writes the merged result as one inline `source` and clears `sources`, so a frozen layered contract looks like a frozen single-source one and its digest covers the merged semantics. A product version bump changes the digest when it changes the merged snapshot; freezing drops the entry paths, so copying a product to a new versioned filename with the same content leaves the digest as it was. `sources` and each entry's `name` are excluded from the digest, so contracts without `sources` keep their digests. `contract_canonical_bytes` refuses to content-address a contract whose `sources` survived freezing. If any entry declared `expected_extras`, the frozen source's list is the extras keys actually present in the merged result. In the bridge, `source_of_truth` is a list of the entry paths for a `sources` contract, and the prompt's semantic-source fallback renders one entry per source.
+**Freezing and the digest.** `freeze_semantic_source()` writes the merged result as one inline `source` and clears `sources`, so a frozen layered contract looks like a frozen single-source one and its digest covers the merged semantics. A product version bump changes the digest when it changes the merged snapshot; freezing drops the entry paths, so copying a product to a new versioned filename with the same content leaves the digest as it was. `sources`, each entry's `name`, and a source's `digest` and `origin` are excluded from the digest, so contracts without `sources` keep their digests. `contract_canonical_bytes` refuses to content-address a contract whose `sources` survived freezing. If any entry declared `expected_extras`, the frozen source's list is the extras keys actually present in the merged result. In the bridge, `source_of_truth` is a list of the entry paths for a `sources` contract, and the prompt's semantic-source fallback renders one entry per source.
 
 > **Pin `agentic-data-contracts>=0.67.0` in any deployment that uses `sources`.** `SemanticConfig` does not reject unknown keys, so a library older than 0.67.0 ignores `semantic.sources` without a warning and loads the contract with no semantic source at all: no metric or join enforcement, and no discovery tools.
+
+### Pinning a source
+
+A data product team publishes its Ossie document at a release tag. A pin makes the contract load that release and nothing else: an entry can carry the file's `digest`, and the load fails closed if the file has changed.
+
+```yaml
+semantic:
+  sources:
+    - name: sales
+      type: ossie
+      path: products/sales.ossie.yml
+      origin: https://gitlab.example.com/data-products/sales/-/raw/v2.3.0/sales.ossie.yml
+      digest: sha256:9f2c1d4e7b8a0c3d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5
+```
+
+`digest` is `sha256:` and 64 hex characters; whitespace is stripped and any case is accepted, and it is stored lowercase. It needs a `path`, so it is a load error with `inline`. Pins work the same on a single `semantic.source`, and on every file-backed type (`yaml`, `ossie`, `dbt`, `cube`). `origin` is free text for the reader of a mismatch; by convention it is the GitLab raw URL of the file at the release tag. It is never fetched or checked, and it can be set without a `digest`.
+
+**Computing the pin.** The library computes it the way it checks it:
+
+```bash
+uv run python -c "from agentic_data_contracts import semantic_source_digest as d; print(d('products/sales.ossie.yml'))"
+```
+
+`semantic_source_digest(path)` resolves a relative `path` against the working directory and lets file errors propagate; it is an authoring tool, not a load.
+
+**What is hashed.** Every contract-driven load reads a pinned file once, hashes those bytes, decodes them as UTF-8, and parses that same text, so the file cannot change between the check and the parse. Line endings are ignored: CRLF, then any lone CR, count as LF, so a Windows checkout with `core.autocrlf=true` matches a digest computed on Linux. Every other byte counts, comments and trailing whitespace included. A pinned file that is not valid UTF-8 is a load error. A mismatch raises `SemanticSourceUnavailableError` naming the entry, both digests and the `origin`, and saying the file differs from the pinned release. A missing file keeps its existing "unavailable" error.
+
+**Upgrading.** A new tag means a new `origin` and a new `digest`, in one reviewed change to the contract. Compute the new digest from the file at the new tag, review the diff of the two releases, and merge. Until then the contract keeps loading the old release, or fails closed if the file on disk no longer matches it.
+
+**Impact analysis.** Because `origin` is a URL in the agent team's contract, a data product team that wants to know who pins its repository searches GitLab for its repo URL. Every contract that pins one of its releases turns up.
+
+**Freezing.** `freeze_semantic_source()` verifies the pin first, so a mismatch fails there too, then clears `digest` and `origin` along with `path` and `dialect`. Both are excluded from `contract_digest`, so pinning a source moves no existing digest, and a frozen contract carries no pin: it holds the content the pin vouched for. `contract_digest()` on a live contract freezes it in place, so it consumes the pin in memory; call `dc.load_semantic_source()` before it, or on a fresh load, if you still need the pin checked.
+
+**Boundary: a source the caller supplies is not checked.** The library checks a pin only on a source it loads. A pinned contract is loaded with `dc.load_semantic_source()`, which verifies the pin, and the result is passed on:
+
+```python
+dc = DataContract.from_yaml("contract.yml")
+source = dc.load_semantic_source()  # verifies the pin
+tools = create_tools(dc, semantic_source=source)
+```
+
+`create_tools`, `Validator`, `to_system_prompt`, `check_schema_drift`, `validate_examples` and the framework adapters accept a source object built by the caller, and cannot tell where it came from. There is no runtime warning, because passing the result of `load_semantic_source()` is the documented pattern. How each entry point behaves:
+
+- With `semantic_source` left out, `create_tools`, `to_system_prompt` and `check_schema_drift` load from the contract, and so check the pin. A mismatch raises from the first two; `check_schema_drift` returns an unchecked report with `ok == False`.
+- `to_system_prompt(None)` renders without semantics.
+- `Validator` and `validate_examples` load nothing unless given a source.
+- A framework adapter handed prebuilt tools never loads.
+
+A `YamlSource("overlay.yml")` built by hand bypasses the pin, so the shipped examples load through the contract.
+
+> **Pin `agentic-data-contracts>=0.71.0` in any deployment that uses `digest`.** A library older than 0.71.0 ignores `digest` and `origin` without a warning and loads whatever file is on disk, so the pin protects nothing there.
 
 ## Table Relationships
 
@@ -1745,19 +1796,29 @@ join_paths:
       - {from: dim_mid, to: dim_root, "on": root_id}
 ```
 
+Declare the sections on the contract's `semantic.source`, and load through the
+contract, so any `digest` pin on the source is checked too:
+
+```yaml
+semantic:
+  source:
+    type: yaml
+    path: ./semantic.yml
+    expected_extras: [column_hints, join_paths]  # anything else raises
+```
+
 ```python
-source = YamlSource(
-    "semantic.yml",
-    expected_extras={"column_hints", "join_paths"},  # anything else raises
-)
+source = contract.load_semantic_source()
 prompt = contract.to_system_prompt(
     source,
     renderer=XmlPromptRenderer(extra_sections=["column_hints", "join_paths"]),
 )
 ```
 
+`contract.to_system_prompt(renderer=...)` with no source loads it the same way.
+
 Without `expected_extras`, uninterpreted keys are logged at WARNING and carried
-anyway, so no existing contract stops loading. Pass a collection to turn a typo —
+anyway, so no existing contract stops loading. Declare it to turn a typo —
 `relationship:` for `relationships:` — into a load-time error instead of a
 silently deleted section.
 
@@ -1784,17 +1845,9 @@ Note that `expected_extras` whitelists *top-level sections only* — naming
 `expected_extras` at all means "fail my build on a key you do not read", and
 that promise now holds at every depth.
 
-When the contract loads the source for you (`DataContract.from_yaml` →
-`load_semantic_source()`), declare the sections in the contract instead — there
-is no `YamlSource` call of your own to pass the argument to:
-
-```yaml
-semantic:
-  source:
-    type: yaml
-    path: ./semantic.yml
-    expected_extras: [column_hints, join_paths]
-```
+The contract is the one place to declare the sections: there is no `YamlSource`
+call of your own to pass the argument to. (A `YamlSource` you build by hand takes
+`expected_extras=` directly, but it is never checked against a pin.)
 
 `expected_extras: []` is strict mode (any uninterpreted key raises); omitting the
 key keeps the warn-and-carry default. The setting applies on both load paths —

@@ -297,6 +297,40 @@ def test_dialect_is_not_digest_bearing(fixtures_dir: Path) -> None:
     assert b"dialect" not in contract_canonical_bytes(contract)
 
 
+def test_digest_and_origin_are_not_digest_bearing(fixtures_dir: Path) -> None:
+    """A pin checks the file at load and ``origin`` is a label; neither is content."""
+    from agentic_data_contracts.core.pinning import semantic_source_digest
+
+    contract = _contract(fixtures_dir)
+    source = contract.schema.semantic.source
+    assert source is not None and source.path is not None
+    source.digest = semantic_source_digest(fixtures_dir / source.path)
+    source.origin = "https://gitlab.example/x"
+    assert contract_digest(contract) == _PINNED_ROUNDTRIP_DIGEST
+    canonical = contract_canonical_bytes(contract)
+    assert b"digest" not in canonical
+    assert b"origin" not in canonical
+
+
+def test_pinned_semantics_change_moves_digest(
+    fixtures_dir: Path, tmp_path: Path
+) -> None:
+    """The pin leaves the address alone, but the semantics it pins still move it."""
+    from agentic_data_contracts.core.pinning import semantic_source_digest
+
+    contract = _contract(fixtures_dir)
+    source = contract.schema.semantic.source
+    assert source is not None and source.path is not None
+    text = (fixtures_dir / source.path).read_text()
+    marker = "description: "
+    start = text.index(marker, text.index("metrics:")) + len(marker)
+    changed = tmp_path / "changed.yml"
+    changed.write_text(text[:start] + "CHANGED " + text[start:])
+    source.path = str(changed)
+    source.digest = semantic_source_digest(changed)
+    assert contract_digest(contract) != _PINNED_ROUNDTRIP_DIGEST
+
+
 def test_extras_change_the_contract_digest() -> None:
     """Extras are resident prompt text, so they belong to the contract identity.
 

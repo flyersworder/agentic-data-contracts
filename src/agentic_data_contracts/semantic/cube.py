@@ -42,8 +42,10 @@ _JOIN_EQ_RE = re.compile(r"\{(\w+)\}\.(\w+)\s*=\s*\{(\w+)\}\.(\w+)")
 class CubeSource:
     """Loads metric and table definitions from a Cube schema YAML file."""
 
-    def __init__(self, path: str | Path) -> None:
-        raw = load_yaml(Path(path).read_text(), name=str(path))
+    def __init__(self, path: str | Path, *, _text: str | None = None) -> None:
+        raw = load_yaml(
+            _text if _text is not None else Path(path).read_text(), name=str(path)
+        )
         self._metrics: list[MetricDefinition] = []
         self._tables: dict[str, TableSchema] = {}
         cubes = entry_list(raw.get("cubes"), where="cubes")

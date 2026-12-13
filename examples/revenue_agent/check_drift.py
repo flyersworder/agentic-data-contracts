@@ -51,7 +51,8 @@ HERE = Path(__file__).parent
 def main() -> int:
     contract = DataContract.from_yaml(HERE / "contract.yml")
     adapter = DuckDBAdapter(str(HERE / "sample_data.duckdb"))
-    source = YamlSource(str(HERE / "semantic.yml"))
+    source = contract.load_semantic_source()
+    assert source is not None
 
     print("=== Contract vs. live schema ===")
     report = check_schema_drift(contract, adapter, source)

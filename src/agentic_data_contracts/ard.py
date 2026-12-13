@@ -50,6 +50,10 @@ DATA_CONTRACT_ATTESTATION_TYPE = "data-contract"
 #: ``name`` is spent there too; both are excluded so that no ``null`` moves an
 #: existing digest.
 #:
+#: ``digest`` and ``origin`` are excluded as well: ``digest`` is a load-time pin
+#: on the file and ``origin`` is a label, neither is semantics the agent sees,
+#: and serializing them, even as ``null``, would move every existing digest.
+#:
 #: ``sources`` is safe to exclude only because freezing folds it into ``source``;
 #: ``contract_canonical_bytes`` refuses a contract where it is still set.
 #:
@@ -59,7 +63,10 @@ DATA_CONTRACT_ATTESTATION_TYPE = "data-contract"
 #: belongs to the digest, so it lives with the digest. Paths use pydantic
 #: **field** names, not aliases, even under ``by_alias=True``.
 _CANONICAL_EXCLUDE = {
-    "semantic": {"source": {"expected_extras", "dialect", "name"}, "sources": True}
+    "semantic": {
+        "source": {"expected_extras", "dialect", "name", "digest", "origin"},
+        "sources": True,
+    }
 }
 
 

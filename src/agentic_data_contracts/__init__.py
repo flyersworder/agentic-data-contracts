@@ -11,6 +11,7 @@ from agentic_data_contracts.core.contract import (
     DataContract,
     SemanticSourceUnavailableError,
 )
+from agentic_data_contracts.core.pinning import semantic_source_digest
 from agentic_data_contracts.core.principal import Principal, resolve_principal
 from agentic_data_contracts.core.prompt import PromptRenderer, XmlPromptRenderer
 from agentic_data_contracts.semantic.base import (
@@ -107,4 +108,5 @@ __all__ = [
     "create_sdk_mcp_server",
     "create_tools",
     "resolve_principal",
+    "semantic_source_digest",
 ]

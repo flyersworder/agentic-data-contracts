@@ -58,7 +58,6 @@ from pathlib import Path
 
 from agentic_data_contracts import DataContract
 from agentic_data_contracts.adapters.duckdb import DuckDBAdapter
-from agentic_data_contracts.semantic.yaml_source import YamlSource
 from agentic_data_contracts.validation import (
     check_sensitivity,
     validate_sensitivity_tables,
@@ -81,7 +80,8 @@ WHERE tenant_id = 'acme'
 
 def main() -> int:
     contract = DataContract.from_yaml(HERE / "contract.yml")
-    source = YamlSource(str(HERE / "semantic.yml"))
+    source = contract.load_semantic_source()
+    assert source is not None
     adapter = DuckDBAdapter(str(HERE / "sample_data.duckdb"))
 
     # CI-time gate: a shadow reading a table the contract does not govern is a

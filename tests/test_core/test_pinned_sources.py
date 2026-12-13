@@ -171,13 +171,13 @@ def pinned_contract(
     return DataContract.from_yaml(tmp_path / "contract.yml")
 
 
-@pytest.mark.parametrize("layered", [False, True])
+@pytest.mark.parametrize("layered", [False, True], ids=["single", "layered"])
 def test_matching_pin_loads(tmp_path: Path, layered: bool) -> None:
     dc = pinned_contract(tmp_path, PINNED_LF, digest=PINNED_DIGEST, layered=layered)
     assert dc.load_semantic_source() is not None
 
 
-@pytest.mark.parametrize("layered", [False, True])
+@pytest.mark.parametrize("layered", [False, True], ids=["single", "layered"])
 def test_mismatch_raises(tmp_path: Path, layered: bool) -> None:
     dc = pinned_contract(
         tmp_path, PINNED_LF, digest=PINNED_DIGEST, origin=ORIGIN, layered=layered
@@ -203,7 +203,7 @@ def test_missing_pinned_file_is_unavailable_not_mismatch(tmp_path: Path) -> None
     assert "differs" not in str(ei.value)
 
 
-@pytest.mark.parametrize("layered", [False, True])
+@pytest.mark.parametrize("layered", [False, True], ids=["single", "layered"])
 def test_non_utf8_pinned_file_fails_closed(tmp_path: Path, layered: bool) -> None:
     raw = b"\xff\xfe"
     dc = pinned_contract(tmp_path, raw, digest=digest_bytes(raw), layered=layered)
@@ -265,9 +265,12 @@ def test_drift_check_reports_unchecked_on_mismatch(tmp_path: Path) -> None:
     )
     dc = pinned_contract(tmp_path, PINNED_LF, digest=PINNED_DIGEST)
     (tmp_path / "sem.yml").write_bytes(PINNED_LF + b"# edited\n")
-    report = check_schema_drift(dc, db)
+    try:
+        report = check_schema_drift(dc, db)
+    finally:
+        db.close()
     assert report.ok is False
-    assert report.unchecked
+    assert any("differs from the pinned release" in u.reason for u in report.unchecked)
 
 
 def test_empty_pinned_file_loads(tmp_path: Path) -> None:
@@ -280,19 +283,41 @@ def test_empty_pinned_file_loads(tmp_path: Path) -> None:
 
 
 def test_bom_file_same_semantics_pinned_and_unpinned(tmp_path: Path) -> None:
-    raw = b"\xef\xbb\xbf" + PINNED_LF
+    raw = (
+        b"\xef\xbb\xbf"
+        b"metrics:\n  - name: m\n    description: d\n"
+        b"    sql_expression: COUNT(*)\nrelationships: []\n"
+    )
     dc = pinned_contract(tmp_path, raw, digest=digest_bytes(raw))
     pinned = dc.load_semantic_source()
     assert pinned is not None
     unpinned = YamlSource(tmp_path / "sem.yml")
+    assert pinned.get_metrics()
     assert pinned.get_metrics() == unpinned.get_metrics()
     assert pinned.get_relationships() == unpinned.get_relationships()
 
 
-def test_pinned_ossie_receives_dialect(tmp_path: Path) -> None:
-    from tests.test_core.test_load_semantic_source import _DIALECT_MODEL
+_OSSIE_DIALECT_MODEL = """\
+version: "0.3.0.dev0"
+name: shop
+datasets:
+  - name: orders
+    source: db.sales.orders
+    fields:
+      - name: order_id
+        expression: {sql: order_id}
+metrics:
+  - name: order_count
+    expression:
+      sql: COUNT(DISTINCT orders.order_id)
+      nonportable_dialects:
+        - dialect: DUCKDB
+          expression: COUNT(DISTINCT order_id)
+"""
 
-    raw = _DIALECT_MODEL.encode()
+
+def test_pinned_ossie_receives_dialect(tmp_path: Path) -> None:
+    raw = _OSSIE_DIALECT_MODEL.encode()
     dc = pinned_contract(
         tmp_path, raw, digest=digest_bytes(raw), type="ossie", dialect="DUCKDB"
     )
@@ -301,3 +326,25 @@ def test_pinned_ossie_receives_dialect(tmp_path: Path) -> None:
     metric = source.get_metric("order_count")
     assert metric is not None
     assert metric.sql_expression == "COUNT(DISTINCT order_id)"
+
+
+@pytest.mark.parametrize("layered", [False, True], ids=["single", "layered"])
+def test_unpinned_non_utf8_file_fails_closed(tmp_path: Path, layered: bool) -> None:
+    (tmp_path / "sem.yml").write_bytes(b"\xff\xfe")
+    entry = "type: yaml\npath: sem.yml\n"
+    body = (
+        "  sources:\n    - name: base\n"
+        + "".join(f"      {ln}\n" for ln in entry.splitlines())
+        if layered
+        else "  source:\n" + "".join(f"    {ln}\n" for ln in entry.splitlines())
+    )
+    (tmp_path / "contract.yml").write_text(
+        "name: u\nsemantic:\n  allowed_tables:\n    - schema: main\n"
+        "      tables: [orders]\n" + body
+    )
+    dc = DataContract.from_yaml(tmp_path / "contract.yml")
+    with pytest.raises(SemanticSourceUnavailableError) as ei:
+        dc.load_semantic_source()
+    assert "could not be loaded" in str(ei.value)
+    if layered:
+        assert "'base'" in str(ei.value)

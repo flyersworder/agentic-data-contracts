@@ -49,9 +49,6 @@ class _Default(enum.Enum):
 _LOAD_FROM_CONFIG = _Default.TOKEN
 
 
-_LOAD_ERRORS = (OSError, yaml.YAMLError, json.JSONDecodeError, UnicodeDecodeError)
-
-
 class SemanticSourceUnavailableError(RuntimeError):
     """A contract declares a semantic source that could not be loaded.
 
@@ -354,38 +351,30 @@ class DataContract:
         # that are parsed, so the file cannot change between check and use.
         # UnicodeDecodeError (non-UTF-8 content) fails closed the same way.
         text: str | None = None
-        try:
-            if source_config.digest is not None:
+        if source_config.digest is not None:
+            try:
                 data = Path(path).read_bytes()
-                actual = digest_bytes(data)
-                if actual != source_config.digest:
-                    mismatch = (
-                        f"Contract {self.name!r} pins {where} at {path!r} to"
-                        f" {source_config.digest}, but the file's digest is"
-                        f" {actual}: it differs from the pinned release."
-                        + (
-                            f" Pinned origin: {source_config.origin}."
-                            if source_config.origin
-                            else ""
-                        )
-                        + " Refusing to build enforcement from an unverified"
-                        " semantic source. Restore the pinned file, or update"
-                        " `digest` after reviewing the change."
-                    )
-                else:
-                    mismatch = None
-                    text = normalize_newlines(data).decode("utf-8")
-            else:
-                mismatch = None
-        except (
-            OSError,
-            yaml.YAMLError,
-            json.JSONDecodeError,
-            UnicodeDecodeError,
-        ) as exc:
-            raise self._unavailable(where, path, label, exc) from exc
-        if mismatch is not None:
-            raise SemanticSourceUnavailableError(mismatch)
+            except OSError as exc:
+                raise self._unavailable(where, path, label, exc) from exc
+            actual = digest_bytes(data)
+            if actual != source_config.digest:
+                origin = (
+                    f" (pinned origin: {source_config.origin})"
+                    if source_config.origin
+                    else ""
+                )
+                raise SemanticSourceUnavailableError(
+                    f"Contract {self.name!r} pins {where} at {path!r} to"
+                    f" {source_config.digest}, but the file's digest is"
+                    f" {actual}: it differs from the pinned release{origin}."
+                    " Refusing to build enforcement from an unverified"
+                    " semantic source. Restore the pinned file, or update"
+                    " `digest` after reviewing the change."
+                )
+            try:
+                text = normalize_newlines(data).decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise self._unavailable(where, path, label, exc) from exc
         try:
             if text is not None:
                 return loader_cls(path, _text=text, **kwargs)

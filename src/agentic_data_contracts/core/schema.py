@@ -248,6 +248,8 @@ class Domain(BaseModel):
 
 
 class SemanticConfig(BaseModel):
+    model_config = {"extra": "forbid"}
+
     source: SemanticSource | None = None
     # An ordered list of named semantic sources, merged at load, as the layered
     # alternative to a single ``source``. Always ``None`` after freezing, and

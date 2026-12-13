@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from enum import StrEnum
 from typing import Any, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+_SHA256_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 class Enforcement(StrEnum):
@@ -16,6 +19,10 @@ class Enforcement(StrEnum):
 
 
 class SemanticSource(BaseModel):
+    # Strict: a misspelled key (say ``digets``) must fail loudly. Silently
+    # ignoring it would drop a pin the author believes is enforced.
+    model_config = {"extra": "forbid"}
+
     type: str  # dbt | cube | ossie | yaml | custom
     # ``path`` references an external file; ``inline`` is a self-contained
     # snapshot of the semantics (YAML-source raw format) written by
@@ -55,6 +62,34 @@ class SemanticSource(BaseModel):
     # (``_CANONICAL_EXCLUDE``): it is spent once the sources are merged and
     # frozen, so serializing it, even as ``null``, would move existing digests.
     name: str | None = None
+    # Expected ``sha256:<64 hex>`` digest of the file at ``path``, checked on
+    # load (see ``semantic_source_digest()`` in ``core.pinning``). Normalized to
+    # lowercase. Only meaningful with ``path``: an inline snapshot has no file
+    # to check.
+    #
+    # Must not reach ``contract_digest``: it is a check on *reading* the source,
+    # not part of what the agent sees, and a serialized field, even as ``null``,
+    # would move every existing digest. The exclusion lives in
+    # ``contract_canonical_bytes`` (``_CANONICAL_EXCLUDE``), added with the
+    # loader check.
+    digest: str | None = None
+    # Free-form label saying where the file came from (a URL, a repo ref). It is
+    # documentation for people, never read by the loader. Kept out of
+    # ``contract_digest`` for the same reason as ``digest``.
+    origin: str | None = None
+
+    @field_validator("digest")
+    @classmethod
+    def _digest_well_formed(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        normalized = v.strip().lower()
+        if not _SHA256_DIGEST.fullmatch(normalized):
+            raise ValueError(
+                f"digest must look like 'sha256:<64 hex>', got {v!r}; compute it"
+                " with semantic_source_digest()"
+            )
+        return normalized
 
     @model_validator(mode="after")
     def path_or_inline_required(self) -> Self:
@@ -62,6 +97,11 @@ class SemanticSource(BaseModel):
             raise ValueError(
                 "semantic.source must set either 'path' (an external file) or"
                 " 'inline' (a frozen snapshot) — got neither"
+            )
+        if self.digest is not None and (self.path is None or self.inline is not None):
+            raise ValueError(
+                "semantic.source 'digest' pins the file at 'path'; an 'inline'"
+                " snapshot cannot be checked, so drop 'digest' or use 'path'"
             )
         return self
 

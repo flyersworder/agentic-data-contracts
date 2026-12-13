@@ -470,7 +470,10 @@ class DataContract:
         loaded = self._load_semantic_source_from_file(source_config)
         source_config.inline = dump_semantic_source(loaded)
         source_config.path = None
-        if source_config.type != "yaml" and source_config.expected_extras is not None:
+        if (
+            source_config.type.lower() != "yaml"
+            and source_config.expected_extras is not None
+        ):
             # The original loader ignored the policy (it applies to `yaml` only),
             # but the snapshot rehydrates as `yaml`, which would enforce it
             # against extras the parser synthesized. As on the layered path, the

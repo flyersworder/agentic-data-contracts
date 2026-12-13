@@ -181,10 +181,12 @@ def test_frozen_ossie_source_without_policy_keeps_none(fixtures_dir: Path) -> No
     assert _refrozen(dc).load_semantic_source() is not None
 
 
-def test_frozen_yaml_source_keeps_its_policy(fixtures_dir: Path) -> None:
+@pytest.mark.parametrize("type_", ["yaml", "YAML"])
+def test_frozen_yaml_source_keeps_its_policy(fixtures_dir: Path, type_: str) -> None:
+    # The loader matches `type` case-insensitively, so `YAML` enforced the policy.
     path = fixtures_dir / "semantic_source.yml"
     dc = DataContract.from_yaml_string(
-        "name: c\nsemantic:\n  source:\n    type: yaml\n"
+        f"name: c\nsemantic:\n  source:\n    type: {type_}\n"
         f"    path: {path}\n    expected_extras: [glossary_extra]\n"
     )
     dc.freeze_semantic_source()

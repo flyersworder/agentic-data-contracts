@@ -420,11 +420,13 @@ class DataContract:
         verified when the file was read) and normalizes ``type`` to ``"yaml"`` once
         frozen: the path is machine-specific (so it must not enter the content
         address or leak into a published catalog), and the inline snapshot always
-        rehydrates as a :class:`YamlSource`. Idempotent; a no-op when no source is
-        configured, when one is already frozen (unless ``force``), or when there
-        is no ``path`` to (re)load from. Loads from the external source, so it
-        fails closed (:class:`SemanticSourceUnavailableError`) if it is
-        unavailable.
+        rehydrates as a :class:`YamlSource`. A non-``yaml`` source's
+        ``expected_extras``, which its loader ignored, becomes the sorted extras
+        keys in the snapshot, as on the layered path. Idempotent; a no-op when
+        no source is configured, when one is already frozen (unless ``force``),
+        or when there is no ``path`` to (re)load from. Loads from the external
+        source, so it fails closed (:class:`SemanticSourceUnavailableError`) if
+        it is unavailable.
 
         A layered contract (``semantic.sources``) freezes into the same shape:
         the entries are loaded and merged, the result becomes one inline
@@ -435,7 +437,10 @@ class DataContract:
         always has entries to load from, and is never already frozen while
         ``sources`` is set.
         """
-        from agentic_data_contracts.semantic.base import dump_semantic_source
+        from agentic_data_contracts.semantic.base import (
+            ExtensibleSemanticSource,
+            dump_semantic_source,
+        )
 
         semantic = self.schema.semantic
         if semantic.sources is not None:
@@ -465,6 +470,17 @@ class DataContract:
         loaded = self._load_semantic_source_from_file(source_config)
         source_config.inline = dump_semantic_source(loaded)
         source_config.path = None
+        if source_config.type != "yaml" and source_config.expected_extras is not None:
+            # The original loader ignored the policy (it applies to `yaml` only),
+            # but the snapshot rehydrates as `yaml`, which would enforce it
+            # against extras the parser synthesized. As on the layered path, the
+            # policy becomes the extras the snapshot holds.
+            extras = (
+                loaded.get_extras()
+                if isinstance(loaded, ExtensibleSemanticSource)
+                else {}
+            )
+            source_config.expected_extras = sorted(extras)
         source_config.type = "yaml"
         # Spent: the snapshot holds the expressions it chose, and the pin
         # checked the file it was taken from. `digest` is invalid beside

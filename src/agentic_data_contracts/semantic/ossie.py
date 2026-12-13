@@ -420,6 +420,7 @@ class OssieSource:
         *,
         dialect: str | None = None,
         vendor: str = OSSIE_VENDOR,
+        _text: str | None = None,
     ) -> None:
         """Parse an Ossie model file.
 
@@ -432,7 +433,12 @@ class OssieSource:
             vendor: Extension vendor name to read back as real
                 vocabulary. Everything under any other vendor rides in extras.
         """
-        raw = load_yaml(Path(path).read_text(), name=str(path)) or {}
+        raw = (
+            load_yaml(
+                _text if _text is not None else Path(path).read_text(), name=str(path)
+            )
+            or {}
+        )
         version = raw.get("version") if isinstance(raw, dict) else None
         # Absent is read without remark, as a document from before #691.
         if version is not None and str(version) not in _KNOWN_VERSIONS:

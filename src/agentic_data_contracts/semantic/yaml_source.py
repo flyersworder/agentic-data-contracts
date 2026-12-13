@@ -467,8 +467,11 @@ class YamlSource:
         *,
         expected_extras: Collection[str] | None = None,
         _layered: bool = False,
+        _text: str | None = None,
     ) -> None:
-        raw = load_yaml(Path(path).read_text(), name=str(path))
+        raw = load_yaml(
+            _text if _text is not None else Path(path).read_text(), name=str(path)
+        )
         self._load_from_raw(
             raw if raw is not None else {},
             expected_extras=expected_extras,

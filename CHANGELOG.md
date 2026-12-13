@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.72.0] - 2026-12-13
+
+Three fixes to how semantic sources load and freeze. Two change what loads: an unknown key directly under `semantic:` is now a load error, and contract and semantic source files are always read as UTF-8.
+
+**Check your contracts before upgrading:** remove any key under `semantic:` other than `source`, `sources`, `allowed_tables`, `forbidden_operations`, `rules` and `domains`. None of the repository's 126 contracts with a `semantic:` block has one.
+
+**On Windows without UTF-8 mode, also re-save any contract or semantic source file that is not UTF-8** (for example cp1252 from an older editor): with non-ASCII text, such as German umlauts, it now fails to load instead of being read in the locale encoding.
+
+### Changed
+
+- **An unknown key under `semantic:` is a load error** (`extra="forbid"`, #190). A misspelt `soruces:` used to be dropped, loading the contract with no semantic source: no metric or join enforcement and no discovery tools. This completes the 0.71.0 change, which made source entries strict.
+
+### Fixed
+
+- **Contract and semantic source files are read as UTF-8 whatever the locale** (#191). `DataContract.from_yaml` and the `yaml`, `ossie`, `dbt` and `cube` loaders decoded with the locale encoding, so on Windows without UTF-8 mode a file with non-ASCII text failed to load or reached the prompt as mojibake. A non-UTF-8 file with non-ASCII text now fails: `SemanticSourceUnavailableError` for a semantic source, `UnicodeDecodeError` from `from_yaml`. Pinned files were already read as UTF-8.
+- **Freezing a single non-`yaml` source that sets `expected_extras` no longer produces a contract that fails to load** (#189). The `ossie` loader ignores the policy, but the snapshot rehydrates as `yaml`, which enforced it against the `ossie_*` sections the parser synthesized. As for layered sources, freezing now sets `expected_extras` to the extras the snapshot holds. A policy that already listed the `ossie_*` keys, and so reloaded before, narrows to the keys present. `expected_extras` is outside `contract_digest`, so no digest moves.
+
 ## [0.71.0] - 2026-12-13
 
 Pinned semantic sources. A `semantic.source` or `semantic.sources` entry can carry the SHA-256 `digest` of its file, and the contract fails closed when the file differs from the pinned release, so a data product team's tag is the version an agent team's contract loads.

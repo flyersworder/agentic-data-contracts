@@ -96,3 +96,18 @@ def test_single_inline_source_with_any_type_unchanged():
         {"source": {"type": "ossie", "inline": {"metrics": []}}}
     )
     assert cfg.source is not None and cfg.source.type == "ossie"
+
+
+def test_misspelt_semantic_key_rejected():
+    # #190: a typo like `soruces` used to be dropped, leaving no semantics at all.
+    with pytest.raises(ValidationError, match="soruces"):
+        SemanticConfig.model_validate({"soruces": [_entry("a")]})
+
+
+def test_unknown_semantic_key_rejected_through_the_contract():
+    from agentic_data_contracts.core.contract import DataContract
+
+    with pytest.raises(ValidationError, match=r"semantic\.alowed_tables"):
+        DataContract.from_yaml_string(
+            "name: c\nsemantic:\n  alowed_tables:\n    - schema: s\n      tables: [t]\n"
+        )

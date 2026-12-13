@@ -44,7 +44,8 @@ class CubeSource:
 
     def __init__(self, path: str | Path, *, _text: str | None = None) -> None:
         raw = load_yaml(
-            _text if _text is not None else Path(path).read_text(), name=str(path)
+            _text if _text is not None else Path(path).read_text(encoding="utf-8"),
+            name=str(path),
         )
         self._metrics: list[MetricDefinition] = []
         self._tables: dict[str, TableSchema] = {}

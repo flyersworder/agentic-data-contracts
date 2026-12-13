@@ -76,7 +76,9 @@ class DataContract:
     @classmethod
     def from_yaml(cls, path: str | Path) -> DataContract:
         resolved = Path(path).resolve()
-        contract = cls._from_text(resolved.read_text(), name=str(resolved))
+        contract = cls._from_text(
+            resolved.read_text(encoding="utf-8"), name=str(resolved)
+        )
         contract._source_dir = resolved.parent
         return contract
 

@@ -29,7 +29,9 @@ class DbtSource:
     """Loads metric and table definitions from a dbt manifest.json."""
 
     def __init__(self, path: str | Path, *, _text: str | None = None) -> None:
-        raw = json.loads(_text if _text is not None else Path(path).read_text())
+        raw = json.loads(
+            _text if _text is not None else Path(path).read_text(encoding="utf-8")
+        )
         if not isinstance(raw, dict):
             raise ValueError(
                 f"A dbt manifest must be a JSON object, got {type(raw).__name__}."

@@ -12,6 +12,23 @@ def fixtures_dir() -> Path:
     return FIXTURES_DIR
 
 
+@pytest.fixture
+def cp1252_locale(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make an encoding-less ``Path.read_text`` decode as cp1252.
+
+    That is the default on Windows without UTF-8 mode; Python only makes UTF-8
+    the default in 3.15 (PEP 686).
+    """
+    original = Path.read_text
+
+    def read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        if not args and kwargs.get("encoding") is None:
+            kwargs["encoding"] = "cp1252"
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+
 @pytest.fixture(autouse=True)
 def _close_duckdb_connections(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Close every DuckDB connection a test opened, at its teardown.

@@ -1031,7 +1031,7 @@ semantic:
       expected_extras: [column_hints]
 ```
 
-Each entry takes the settings a single `source` takes (`dialect`, `expected_extras`, `inline`, `digest`, `origin`). An `inline` entry is read as `yaml`, so one with another `type` is a load error. A `yaml` entry's `expected_extras` also governs its annotations: in strict mode an unknown key inside an annotated value, such as a misspelt decomposition `convention`, is an error, as it would be in an addition. Setting `source` and `sources` together, or `sources: []`, is a load error, as is a blank `name` or one with leading or trailing whitespace, which a `use` could never match. In a `yaml` entry's file every top-level key must be text: an unquoted `2024:` reads as a number, which freezing cannot write, so it is a load error asking you to quote it. A single `source` is unchanged. **From 0.71.0, an unknown key on a `source` or `sources` entry is a load error** (`digets:` for `digest:`), where before it was ignored. An error loading one entry is prefixed `semantic.sources entry '<name>': ...`, and a missing file raises `SemanticSourceUnavailableError` naming the entry, so the contract fails closed.
+Each entry takes the settings a single `source` takes (`dialect`, `expected_extras`, `inline`, `digest`, `origin`). An `inline` entry is read as `yaml`, so one with another `type` is a load error. A `yaml` entry's `expected_extras` also governs its annotations: in strict mode an unknown key inside an annotated value, such as a misspelt decomposition `convention`, is an error, as it would be in an addition. Setting `source` and `sources` together, or `sources: []`, is a load error, as is a blank `name` or one with leading or trailing whitespace, which a `use` could never match. In a `yaml` entry's file every top-level key must be text: an unquoted `2024:` reads as a number, which freezing cannot write, so it is a load error asking you to quote it. A single `source` is otherwise unchanged. **From 0.71.0, an unknown key on a `source` entry or a `sources` entry is a load error** (`digets:` for `digest:`), where before it was ignored. An error loading one entry is prefixed `semantic.sources entry '<name>': ...`, and a missing file raises `SemanticSourceUnavailableError` naming the entry, so the contract fails closed.
 
 The agent team's file holds what only an agent needs. Its ordinary sections are *additions*; the `annotations` section touches what an earlier source declared:
 
@@ -1093,7 +1093,7 @@ semantic:
       digest: sha256:9f2c1d4e7b8a0c3d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5
 ```
 
-`digest` is `sha256:` and 64 hex characters; whitespace is stripped and any case is accepted, and it is stored lowercase. It needs a `path`, so it is a load error with `inline`. `origin` is free text for the reader of a mismatch; by convention it is the GitLab raw URL of the file at the release tag. It is never fetched or checked, and it can be set without a `digest`.
+`digest` is `sha256:` and 64 hex characters; whitespace is stripped and any case is accepted, and it is stored lowercase. It needs a `path`, so it is a load error with `inline`. Pins work the same on a single `semantic.source`, and on every file-backed type (`yaml`, `ossie`, `dbt`, `cube`). `origin` is free text for the reader of a mismatch; by convention it is the GitLab raw URL of the file at the release tag. It is never fetched or checked, and it can be set without a `digest`.
 
 **Computing the pin.** The library computes it the way it checks it:
 
@@ -1796,19 +1796,29 @@ join_paths:
       - {from: dim_mid, to: dim_root, "on": root_id}
 ```
 
+Declare the sections on the contract's `semantic.source`, and load through the
+contract, so any `digest` pin on the source is checked too:
+
+```yaml
+semantic:
+  source:
+    type: yaml
+    path: ./semantic.yml
+    expected_extras: [column_hints, join_paths]  # anything else raises
+```
+
 ```python
-source = YamlSource(
-    "semantic.yml",
-    expected_extras={"column_hints", "join_paths"},  # anything else raises
-)
+source = contract.load_semantic_source()
 prompt = contract.to_system_prompt(
     source,
     renderer=XmlPromptRenderer(extra_sections=["column_hints", "join_paths"]),
 )
 ```
 
+`contract.to_system_prompt(renderer=...)` with no source loads it the same way.
+
 Without `expected_extras`, uninterpreted keys are logged at WARNING and carried
-anyway, so no existing contract stops loading. Pass a collection to turn a typo —
+anyway, so no existing contract stops loading. Declare it to turn a typo —
 `relationship:` for `relationships:` — into a load-time error instead of a
 silently deleted section.
 
@@ -1835,17 +1845,9 @@ Note that `expected_extras` whitelists *top-level sections only* — naming
 `expected_extras` at all means "fail my build on a key you do not read", and
 that promise now holds at every depth.
 
-When the contract loads the source for you (`DataContract.from_yaml` →
-`load_semantic_source()`), declare the sections in the contract instead — there
-is no `YamlSource` call of your own to pass the argument to:
-
-```yaml
-semantic:
-  source:
-    type: yaml
-    path: ./semantic.yml
-    expected_extras: [column_hints, join_paths]
-```
+The contract is the one place to declare the sections: there is no `YamlSource`
+call of your own to pass the argument to. (A `YamlSource` you build by hand takes
+`expected_extras=` directly, but it is never checked against a pin.)
 
 `expected_extras: []` is strict mode (any uninterpreted key raises); omitting the
 key keeps the warn-and-carry default. The setting applies on both load paths —

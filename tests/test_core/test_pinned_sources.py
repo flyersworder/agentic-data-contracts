@@ -226,15 +226,29 @@ def test_loader_parses_the_hashed_bytes(
     (tmp_path / "sem.yml").write_text(
         "metrics:\n  - name: m\n    sql_expression: COUNT(*)\n    description: d\n"
     )
-    real = Path.read_bytes
+    real_bytes = Path.read_bytes
+    real_text = Path.read_text
+    reads: list[Path] = []
 
-    def fake(self: Path) -> bytes:
-        return PINNED_LF if self.resolve() == target else real(self)
+    def fake_bytes(self: Path) -> bytes:
+        if self.resolve() == target:
+            reads.append(self)
+            return PINNED_LF
+        return real_bytes(self)
 
-    monkeypatch.setattr(Path, "read_bytes", fake)
+    def fake_text(
+        self: Path, encoding: str | None = None, errors: str | None = None
+    ) -> str:
+        if self.resolve() == target:
+            raise AssertionError("pinned file must not be read as text")
+        return real_text(self, encoding, errors)
+
+    monkeypatch.setattr(Path, "read_bytes", fake_bytes)
+    monkeypatch.setattr(Path, "read_text", fake_text)
     source = dc.load_semantic_source()
     assert source is not None
     assert source.get_metrics() == []
+    assert len(reads) == 1
 
 
 def test_relative_pin_resolves_against_contract_dir(

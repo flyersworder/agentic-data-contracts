@@ -14,7 +14,11 @@ from agentic_data_contracts.core.pinning import (
     normalize_newlines,
     semantic_source_digest,
 )
-from agentic_data_contracts.core.schema import SemanticConfig, SemanticSource
+from agentic_data_contracts.core.schema import (
+    DataContractSchema,
+    SemanticConfig,
+    SemanticSource,
+)
 from agentic_data_contracts.semantic.yaml_source import YamlSource
 
 HEX = "a" * 64
@@ -348,3 +352,109 @@ def test_unpinned_non_utf8_file_fails_closed(tmp_path: Path, layered: bool) -> N
     assert "could not be loaded" in str(ei.value)
     if layered:
         assert "'base'" in str(ei.value)
+
+
+# ---------------------------------------------------------------------------
+# Freezing consumes the pin
+# ---------------------------------------------------------------------------
+
+_METRIC_YAML = (
+    b"metrics:\n  - name: m\n    description: d\n"
+    b"    sql_expression: COUNT(*)\nrelationships: []\n"
+)
+
+
+def _roundtrip(dc: DataContract, source_dir: Path | None = None) -> DataContract:
+    """Dump and revalidate; *source_dir* stands in for where the file was loaded."""
+    dumped = dc.schema.model_dump(mode="json", by_alias=True)
+    again = DataContract(DataContractSchema.model_validate(dumped))
+    again._source_dir = source_dir
+    return again
+
+
+def test_inline_with_digest_rejected_naming_inline() -> None:
+    with pytest.raises(ValidationError, match="inline"):
+        SemanticSource.model_validate(
+            {
+                "type": "yaml",
+                "path": "x.yml",
+                "inline": {},
+                "digest": "sha256:" + HEX,
+            }
+        )
+
+
+def test_freeze_verifies_and_clears_pin(tmp_path: Path) -> None:
+    dc = pinned_contract(tmp_path, _METRIC_YAML, digest=digest_bytes(_METRIC_YAML))
+    (tmp_path / "sem.yml").write_bytes(_METRIC_YAML + b"# edited\n")
+    with pytest.raises(SemanticSourceUnavailableError):
+        dc.freeze_semantic_source()
+
+    (tmp_path / "sem.yml").write_bytes(_METRIC_YAML)
+    dc = pinned_contract(
+        tmp_path, None, digest=digest_bytes(_METRIC_YAML), origin=ORIGIN
+    )
+    dc.freeze_semantic_source()
+    source = dc.schema.semantic.source
+    assert source is not None
+    assert source.digest is None
+    assert source.origin is None
+    assert source.path is None
+    loaded = _roundtrip(dc).load_semantic_source()
+    assert loaded is not None
+    assert [m.name for m in loaded.get_metrics()] == ["m"]
+
+
+def test_unfrozen_dump_keeps_pin(tmp_path: Path) -> None:
+    dc = pinned_contract(tmp_path, _METRIC_YAML, digest=digest_bytes(_METRIC_YAML))
+    again = _roundtrip(dc, tmp_path)
+    (tmp_path / "sem.yml").write_bytes(_METRIC_YAML + b"# edited\n")
+    with pytest.raises(SemanticSourceUnavailableError, match="differs"):
+        again.load_semantic_source()
+
+
+def test_layered_pinned_freeze_roundtrip(tmp_path: Path) -> None:
+    dc = pinned_contract(
+        tmp_path, _METRIC_YAML, digest=digest_bytes(_METRIC_YAML), layered=True
+    )
+    dc.freeze_semantic_source()
+    assert dc.schema.semantic.sources is None
+    loaded = _roundtrip(dc).load_semantic_source()
+    assert loaded is not None
+    assert [m.name for m in loaded.get_metrics()] == ["m"]
+
+
+def test_canonical_bytes_fail_closed_on_mismatch(tmp_path: Path) -> None:
+    from agentic_data_contracts.ard import contract_canonical_bytes
+
+    dc = pinned_contract(tmp_path, _METRIC_YAML, digest=digest_bytes(_METRIC_YAML))
+    (tmp_path / "sem.yml").write_bytes(_METRIC_YAML + b"# edited\n")
+    with pytest.raises(SemanticSourceUnavailableError):
+        contract_canonical_bytes(dc)
+
+
+def test_pinned_single_ossie_freeze_roundtrip(tmp_path: Path) -> None:
+    raw = (
+        Path(__file__).parent.parent / "fixtures" / "sample_ossie_model.yml"
+    ).read_bytes()
+    dc = pinned_contract(tmp_path, raw, digest=digest_bytes(raw), type="ossie")
+    dc.freeze_semantic_source()
+    source = dc.schema.semantic.source
+    assert source is not None
+    assert source.digest is None
+    assert _roundtrip(dc).load_semantic_source() is not None
+
+
+def test_pinned_and_unpinned_frozen_digests_equal(tmp_path: Path) -> None:
+    from agentic_data_contracts.ard import contract_digest
+
+    pinned = pinned_contract(
+        tmp_path, _METRIC_YAML, digest=digest_bytes(_METRIC_YAML), origin=ORIGIN
+    )
+    unpinned = pinned_contract(tmp_path, None, digest=digest_bytes(_METRIC_YAML))
+    unpinned_source = unpinned.schema.semantic.source
+    assert unpinned_source is not None
+    unpinned_source.digest = None
+    pinned.freeze_semantic_source()
+    unpinned.freeze_semantic_source()
+    assert contract_digest(pinned) == contract_digest(unpinned)

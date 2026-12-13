@@ -413,8 +413,9 @@ class DataContract:
         contract, e.g. as an ARD ``data-contract`` attestation). Captures metrics,
         relationships, metric impacts, and table column-schemas.
 
-        Clears the external ``path`` and ``dialect`` (spent: the snapshot holds
-        the expressions it chose) and normalizes ``type`` to ``"yaml"`` once
+        Clears the external ``path``, ``dialect``, ``digest`` and ``origin``
+        (spent: the snapshot holds the expressions it chose, and the pin was
+        verified when the file was read) and normalizes ``type`` to ``"yaml"`` once
         frozen: the path is machine-specific (so it must not enter the content
         address or leak into a published catalog), and the inline snapshot always
         rehydrates as a :class:`YamlSource`. Idempotent; a no-op when no source is
@@ -463,8 +464,12 @@ class DataContract:
         source_config.inline = dump_semantic_source(loaded)
         source_config.path = None
         source_config.type = "yaml"
-        # Spent: the snapshot holds the expressions it chose.
+        # Spent: the snapshot holds the expressions it chose, and the pin
+        # checked the file it was taken from. `digest` is invalid beside
+        # `inline`, and `origin` labels a file that is no longer referenced.
         source_config.dialect = None
+        source_config.digest = None
+        source_config.origin = None
 
     def find_stale(
         self,

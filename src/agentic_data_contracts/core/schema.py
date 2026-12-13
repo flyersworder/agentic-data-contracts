@@ -70,8 +70,8 @@ class SemanticSource(BaseModel):
     # Must not reach ``contract_digest``: it is a check on *reading* the source,
     # not part of what the agent sees, and a serialized field, even as ``null``,
     # would move every existing digest. The exclusion lives in
-    # ``contract_canonical_bytes`` (``_CANONICAL_EXCLUDE``), added with the
-    # loader check.
+    # ``contract_canonical_bytes`` (``_CANONICAL_EXCLUDE``); the check itself
+    # runs in ``DataContract._load_semantic_source_from_file``.
     digest: str | None = None
     # Free-form label saying where the file came from (a URL, a repo ref). It is
     # documentation for people, never read by the loader. Kept out of

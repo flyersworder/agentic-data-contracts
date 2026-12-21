@@ -13,11 +13,11 @@ contract led the pasted manual by 20 to 41 hard-task points on three models.
 Two facts the manual does not state, an encoding the data shows and a
 convention someone has to decide and state, closed 90\% of the lead on one
 model when added as notes and left the noted manual above the contract on
-the other two. Wording counted as well: the contract held both facts, and
+the other two (exploratory). Wording counted as well: the contract held both facts, and
 two notes appended to its pasted text still gained 19 rule-matching points on one model. The case has limits: it is one fee procedure, and the notes show only what
 suffices, since no arm removes the facts from the contract. The
 pattern did not recur on LiveSQLBench, whose documentation
-leaves the reference answer open on 132 of 302 tasks by two model raters, in ways specific to each task. The protocol, a hollow control,
+leaves the reference answer open on 132 of 302 tasks by two model raters, in ways that seem specific to each task. The protocol, a hollow control,
 facts added as notes in fixed words, and the same words by two routes, can
 be run on other layers.
 
@@ -32,21 +32,22 @@ on this list column must accept the empty-list wildcard''.
 
 The library, the harness, every contract and compiler, the analysis
 scripts, the blind ratings, the run commits and the raw result rows (all
-but those of LiveSQLBench's correction arms, \appref{app:authoring}) are
+but those of LiveSQLBench's correction arms~\cite[``Completing the knowledge: predictions (13)-(15)'']{record}) are
 tracked at \url{https://github.com/flyersworder/agentic-data-contracts}
 and archived on Zenodo, \url{https://doi.org/10.5281/zenodo.23598671}.
 Every row records its commit, contract digest, gold-set hash, scorer,
 model, endpoint, token counts, cost and a post-run integrity check of its
 database copy. The transcripts of the DABStep, constructed-question and
 DataAgentBench runs are attached to the releases tagged
-\texttt{dabstep-eval-2026-09}, \texttt{dabstep-eval-2026-10} and
-\texttt{dabstep-eval-2026-11}, with SHA-256 digests, and the last two
+\texttt{dabstep-eval-2026-09}, \texttt{dabstep-eval-2026-10},
+\texttt{dabstep-eval-2026-11} and \texttt{dabstep-eval-2026-12}, with
+SHA-256 digests, and the last three
 are archived as \url{https://doi.org/10.5281/zenodo.23598749}. The
 DataAgentBench transcripts are derived from that benchmark and are not
-covered by the archive's CC~BY~4.0 license. The transcripts of the three
-latest runs (the new questions, \mSol{}'s run with both notes and the chain
-sweep) will be attached to the next release. 208 of the 82{,}262 rows in
-the 2026-10 and 2026-11 releases have no transcript, because a pod restart lost the
+covered by the archive's CC~BY~4.0 license. The 2026-12 release holds the
+three latest runs (the new questions, \mSol{}'s run with both notes and the
+chain sweep). 208 of the 118{,}434 rows in
+the 2026-10, 2026-11 and 2026-12 releases have no transcript, because a pod restart lost the
 transcripts written before it, and \texttt{dabstep-eval-2026-10} lists
 them. LiveSQLBench's
 private gold, test cases and task mapping are not redistributed, nor are

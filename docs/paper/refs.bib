@@ -91,12 +91,14 @@
                for Large-Scale Database Grounded Text-to-{SQL}s},
   author    = {Li, Jinyang and Hui, Binyuan and Qu, Ge and Yang, Jiaxi and
                Li, Binhua and Li, Bowen and Wang, Bailin and Qin, Bowen and
-               Cao, Rongyu and Geng, Ruiying and Huo, Nan and Zhou, Xuanhe and Ma, Chenhao and
+               Geng, Ruiying and Huo, Nan and Zhou, Xuanhe and Ma, Chenhao and
                Li, Guoliang and Chang, Kevin C.-C. and Huang, Fei and
                Cheng, Reynold and Li, Yongbin},
   booktitle = {Advances in Neural Information Processing Systems 36:
                Datasets and Benchmarks Track},
+  pages     = {42330--42357},
   year      = {2023},
+  doi       = {10.52202/075280-1835},
   note      = {\url{https://arxiv.org/abs/2305.03111}. The external-knowledge
                ablation is Section~6.5}
 }
@@ -145,7 +147,7 @@
                and Shin, Dongchan and Su, Hongjin and Suo, Zhaoqing and
                Gao, Hongcheng and Hu, Wenjing and Yin, Pengcheng and
                Zhong, Victor and Xiong, Caiming and Sun, Ruoxi and
-               Liu, Qian and Ar{\i}k, Sercan {\"O}. and Yu, Tao},
+               Liu, Qian and Wang, Sida and Yu, Tao},
   booktitle = {International Conference on Learning Representations (ICLR)},
   year      = {2025},
   note      = {\url{https://arxiv.org/abs/2411.07763}}
@@ -345,9 +347,10 @@
 
 @inproceedings{croissant,
   title     = {Croissant: A Metadata Format for {ML}-Ready Datasets},
-  author    = {Mubashara Akhtar and Omar Benjelloun and Costanza Conforti and Luca Foschini and Joan Giner-Miguelez and Pieter Gijsbers and Sujata Goswami and Nitisha Jain and Michalis Karamousadakis and Michael Kuchnik and Satyapriya Krishna and Sylvain Lesage and Quentin Lhoest and Pierre Marcenac and Manil Maskey and Peter Mattson and Luis Oala and Hamidah Oderinwale and Pierre Ruyssen and Tim Santos and Rajat Shinde and Elena Simperl and Arjun Suresh and Goeffry Thomas and Slava Tykhonov and Joaquin Vanschoren and Susheel Varma and Jos van der Velde and Steffen Vogler and Carole-Jean Wu and Luyao Zhang},
+  author    = {Mubashara Akhtar and Omar Benjelloun and Costanza Conforti and Luca Foschini and Pieter Gijsbers and Joan Giner-Miguelez and Sujata Goswami and Nitisha Jain and Michalis Karamousadakis and Satyapriya Krishna and Michael Kuchnik and Sylvain Lesage and Quentin Lhoest and Pierre Marcenac and Manil Maskey and Peter Mattson and Luis Oala and Hamidah Oderinwale and Pierre Ruyssen and Tim Santos and Rajat Shinde and Elena Simperl and Arjun Suresh and Goeffry Thomas and Slava Tykhonov and Joaquin Vanschoren and Susheel Varma and Jos van der Velde and Steffen Vogler and Carole-Jean Wu and Luyao Zhang},
   booktitle = {Advances in Neural Information Processing Systems 37:
                Datasets and Benchmarks Track},
+  pages     = {82133--82148},
   year      = {2024},
   note      = {\url{https://arxiv.org/abs/2403.19546}}
 }
@@ -388,6 +391,7 @@
                Fadaee, Marzieh and Hooker, Sara},
   booktitle = {Advances in Neural Information Processing Systems 38:
                Datasets and Benchmarks Track},
+  pages     = {86910--86964},
   year      = {2025},
   doi       = {10.52202/085713-2620},
   note      = {\url{https://arxiv.org/abs/2504.20879}}
@@ -438,8 +442,8 @@
   author       = {{OceanBase}},
   title        = {Beyond Fine-tuning: Solving {DABstep}'s Hard Mode with
                   Versioned Assets},
-  howpublished = {OceanBase engineering blog},
-  year         = {2025},
+  howpublished = {OceanBase engineering blog, 9 January 2026},
+  year         = {2026},
   note         = {DataPilot; accessed 2026-09-05. \url{https://en.oceanbase.com/blog/24781555459}}
 }
 
@@ -506,15 +510,21 @@
             \url{https://github.com/Hu-Chuxuan/bi-agent}}
 }
 
-@misc{dab-berkeley,
-  title  = {Can {AI} Agents Answer Your Data Questions? A Benchmark for Data
-            Agents},
-  author = {Ma, Ruiying and Shankar, Shreya and Chen, Ruiqi and Lin, Yiming
-            and Zeighami, Sepanta and Ghosh, Rajoshi and Gupta, Abhinav and
-            Gupta, Anushrut and Gopal, Tanmai and Parameswaran, Aditya G.},
-  year   = {2026},
-  note   = {\url{https://arxiv.org/abs/2603.20576}. Preprint. Benchmark and
-            leaderboard: \url{https://github.com/ucbepic/DataAgentBench}}
+@inproceedings{dab-berkeley,
+  title     = {Can {AI} Agents Answer Your Data Questions? A Benchmark for Data
+               Agents},
+  author    = {Ma, Ruiying and Shankar, Shreya and Chen, Ruiqi and
+               Chintamaneni, Adit and Lin, Yiming and Zeighami, Sepanta and
+               Ghosh, Rajoshi and Gupta, Abhinav and Gupta, Anushrut and
+               Gopal, Tanmai and Parameswaran, Aditya},
+  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in
+               Natural Language Processing (EMNLP)},
+  pages     = {42651--42677},
+  year      = {2026},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/2026.emnlp-main.1872},
+  note      = {Benchmark and leaderboard:
+               \url{https://github.com/ucbepic/DataAgentBench}}
 }
 
 @misc{agenticdatabench,
@@ -529,13 +539,21 @@
 
 @misc{extended,
   author        = {Qing Ye},
-  title         = {Which Part of the Context Layer Does the Work? Separating Knowledge from Delivery in Text-to-SQL Agents, on Two Benchmarks},
+  title         = {Two Missing Facts: Knowledge-Equal Evaluation of a Context Layer on Two Benchmarks},
   year          = {2026},
   eprint        = {2609.22259},
   archivePrefix = {arXiv},
   primaryClass  = {cs.CL},
   note          = {Extended version with appendices},
   url           = {https://arxiv.org/abs/2609.22259},
+}
+
+@misc{record,
+  author       = {Qing Ye},
+  title        = {Experiment Record of the {DABStep} and {LiveSQLBench} Contract Evaluation ({FINDINGS.md})},
+  year         = {2026},
+  howpublished = {\url{https://github.com/flyersworder/agentic-data-contracts/blob/dabstep-eval-2026-12/experiments/dabstep-contract-eval/FINDINGS.md}},
+  note         = {Archived with the code at \url{https://doi.org/10.5281/zenodo.23598671}. Cited by section title},
 }
 
 @misc{livesqlbench,
@@ -609,8 +627,10 @@
 @inproceedings{ruler,
   author    = {Cheng-Ping Hsieh and Simeng Sun and others},
   title     = {{RULER}: What's the Real Context Size of Your Long-Context Language Models?},
-  booktitle = {Conference on Language Modeling (COLM)},
+  booktitle = {First Conference on Language Modeling (COLM)},
+  pages     = {2511--2537},
   year      = {2024},
+  doi       = {10.52202/087200-0102},
   note      = {arXiv:2404.06654}
 }
 
@@ -631,8 +651,14 @@
 }
 
 @inproceedings{bird-interact,
-  author    = {Nan Huo and Reynold Cheng and others},
-  title     = {{BIRD-INTERACT}: Re-imagining Text-to-{SQL} Evaluation for Large Language Models via Lens of Dynamic Interactions},
+  author    = {Huo, Nan and Xu, Xiaohan and Li, Jinyang and Jacobsson, Per and
+               Lin, Shipei and Qin, Bowen and Hui, Binyuan and Li, Xiaolong and
+               Qu, Ge and Si, Shuzheng and Han, Linheng and Alexander, Edward and
+               Zhu, Xintong and Qin, Rui and Yu, Ruihan and Jin, Yiyao and
+               Zhou, Feige and Zhong, Weihao and Chen, Yun and Liu, Hongyu and
+               Ma, Chenhao and {\"O}zcan, Fatma and Papakonstantinou, Yannis and
+               Cheng, Reynold},
+  title     = {{BIRD-INTERACT}: Re-imagining Text-to-{SQL} Evaluation via Lens of Dynamic Interactions},
   booktitle = {International Conference on Learning Representations (ICLR)},
   year      = {2026},
   note      = {arXiv:2510.05318}
@@ -647,13 +673,14 @@
   doi       = {10.18653/v1/2024.findings-acl.653}
 }
 
-@misc{seed,
-  author = {Janghyeon Yun and Sang-goo Lee},
-  title  = {{SEED}: Enhancing Text-to-{SQL} Performance and Practical Usability Through Automatic Evidence Generation},
-  year   = {2025},
-  howpublished = {IEEE ICDE Workshops},
-  doi    = {10.1109/ICDEW67478.2025.00005},
-  note   = {arXiv:2506.07423}
+@inproceedings{seed,
+  author    = {Yun, Janghyeon and Lee, Sang-goo},
+  title     = {{SEED}: Enhancing Text-to-{SQL} Performance and Practical Usability Through Automatic Evidence Generation},
+  booktitle = {2025 IEEE 41st International Conference on Data Engineering Workshops (ICDEW)},
+  pages     = {1--8},
+  year      = {2025},
+  publisher = {IEEE},
+  doi       = {10.1109/ICDEW67478.2025.00005}
 }
 
 @misc{chess,
@@ -704,8 +731,11 @@
 @inproceedings{ambrosia,
   author    = {Irina Saparina and Mirella Lapata},
   title     = {{AMBROSIA}: A Benchmark for Parsing Ambiguous Questions into Database Queries},
-  booktitle = {NeurIPS 2024 Datasets and Benchmarks Track},
-  year      = {2024}
+  booktitle = {Advances in Neural Information Processing Systems 37:
+               Datasets and Benchmarks Track},
+  pages     = {90600--90628},
+  year      = {2024},
+  doi       = {10.52202/079017-2876}
 }
 
 @inproceedings{test-suites,
@@ -757,11 +787,11 @@
 }
 
 @misc{lookml,
-  title        = {What is {LookML}?},
+  title        = {Introduction to {LookML}},
   author       = {{Google Cloud}},
-  howpublished = {\url{https://cloud.google.com/looker/docs/what-is-lookml}},
+  howpublished = {\url{https://docs.cloud.google.com/looker/docs/what-is-lookml}},
   year         = {2026},
-  note         = {Accessed 3 November 2026}
+  note         = {Accessed 21 December 2026}
 }
 
 @misc{cortex-analyst,
@@ -773,11 +803,11 @@
 }
 
 @misc{genie,
-  title        = {{AI/BI} Genie Spaces},
+  title        = {Genie Agents (formerly {AI/BI} Genie Spaces)},
   author       = {{Databricks}},
-  howpublished = {\url{https://docs.databricks.com/aws/en/genie/}},
+  howpublished = {\url{https://docs.databricks.com/aws/en/genie-agents/}},
   year         = {2026},
-  note         = {Accessed 3 November 2026}
+  note         = {Accessed 21 December 2026}
 }
 
 @misc{anthropic-context,
@@ -816,7 +846,9 @@
                with Self-Correction},
   author    = {Pourreza, Mohammadreza and Rafiei, Davood},
   booktitle = {Advances in Neural Information Processing Systems 36},
+  pages     = {36339--36348},
   year      = {2023},
+  doi       = {10.52202/075280-1577},
   note      = {\url{https://arxiv.org/abs/2304.11015}}
 }
 
@@ -827,8 +859,10 @@
                and Bai, Jiaqi and Chai, LinZheng and others},
   booktitle = {Proceedings of the 31st International Conference on
                Computational Linguistics ({COLING})},
+  pages     = {540--557},
   year      = {2025},
-  note      = {\url{https://arxiv.org/abs/2312.11242}}
+  publisher = {Association for Computational Linguistics},
+  note      = {\url{https://aclanthology.org/2025.coling-main.36/}}
 }
 
 @inproceedings{self-consistency,

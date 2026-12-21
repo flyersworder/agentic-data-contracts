@@ -1,4 +1,4 @@
-% The threats section, shared by both builds; Appendix S (S-details.tex)
+% The threats section, shared by both builds; Appendix F (F-details.tex)
 % holds further notes.
 \section{Threats to Validity}
 \label{sec:threats}
@@ -16,7 +16,7 @@ is reported in \ifextended\appref{app:dab}\else the extended version\fi: eight o
 route's among them, were not interpreted because the benchmark's own hints
 did not detectably help either model.}
 
-\paragraph{Selection and adaptive reuse.} The second fact was found by
+\paragraph{Selection and adaptive reuse.} We found the second fact by
 reading 34 tasks' transcripts, which \mLuna{}'s first test of it reuses;
 \mQwen{}'s and \mSol{}'s tests, \mLuna{}'s chain sweep and the 120
 new questions do not (Section~\ref{sec:second-fact}). The rule-matching subset was defined
@@ -61,9 +61,8 @@ the gold, and their plan was committed only with the results. Raters from
 two other model families re-rated both label sets under a plan committed
 first. Their agreement with the Opus raters is near the pair's own
 on the rule-matching labels ($\kappa$ 0.84 to 0.93, against 0.89) and lower
-on the open-choice labels (0.64 to 0.75, against 0.79), and the earlier subset results hold on their labels with one exception that keeps its sign
-(\appref{app:cross-family}). A non-author human, blind to the
-labels, rated 20 LiveSQLBench tasks and matched the Opus pair on 14 of the 16 where the pair agrees and called the other two, and the four the pair split on, settled (a check not fixed in advance); no human rated the
+on the open-choice labels (0.64 to 0.75, against 0.79), and the earlier subset results hold on their labels with one exception that keeps its sign~\cite[``Cross-family blind ratings (2026-10-23)'']{record}. A non-author human, blind to the
+labels, rated 20 LiveSQLBench tasks and matched the Opus pair on 14 of the 16 where the pair agrees, and called settled the other two and the four the pair split on (a check not fixed in advance); no human rated the
 rule-matching
 labels.
 
@@ -84,7 +83,7 @@ second-note lift, the disagreement tests and the chain sweep's tests)\fi{}
 survive Bonferroni over all 98 at the task level.
 Over shapes, \mQwen{}'s lookup lead with the original contract ($p{=}0.02$)
 would not survive it, nor would the chain sweep's first-note lift on
-\mLuna{} (unadjusted $p{=}0.016$) and lead at 80 calls on \mQwen{} ($p{=}0.004$). \ifextended Exploratory results with $p$ between 0.001 and 0.05 should be read as hypotheses.\fi
+\mLuna{} ($p{=}0.016$) and lead at 80 calls on \mQwen{} ($p{=}0.004$). \ifextended Exploratory results with $p$ between 0.001 and 0.05 should be read as hypotheses.\fi
 
 \paragraph{Scope.} One harness, ours, runs every arm, and both
 benchmarks' schemas fit in a context window; where they do not,
@@ -92,7 +91,7 @@ retrieval is needed and the delivery result may not
 transfer~\cite{death-schema-linking,spider2}. No arm retrieves from the
 original documentation. Every arm writes SQL, so an executable semantic layer's
 pre-computed metrics are untested. \ifextended Temperature is 0 for \mGLM{}, \mDS{} and
-\mQwen{}; the other models' endpoints reject the setting. \fi\ifextended Appendices~\ref{app:harness} and~\ref{app:writes} report\else The extended version reports\fi{} three harness defects, one of which handicapped \mGLM{}'s lookup arms\ifextended, and how often runs wrote to their database copy\fi.
+\mQwen{}; the other models' endpoints reject the setting. \fi{}The experiment record reports three harness defects, one of which handicapped \mGLM{}'s lookup arms~\cite[``Two harness defects found by a post-hoc code review''; ``A library defect the transcripts exposed'']{record}, and how often runs wrote to their database copy~\cite[``Governance: the ungoverned arms write to the warehouse'']{record}.
 
 \paragraph{Our interest.} We wrote the library we evaluate, and report
 where it does not help: the noted manual outscores it on the hard

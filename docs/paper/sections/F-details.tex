@@ -26,12 +26,12 @@ arms of the officially graded pair.
 
 \paragraph{Multiplicity.} Apart from Holm over four predictions of the reworded-contract
 experiment and Holm within each chain sweep (over its directional
-predictions, five on \mLuna{} and two on \mQwen{}), no multiplicity
-correction is applied across the 98. A
+predictions, five on \mLuna{} and two on \mQwen{}), we apply no multiplicity
+correction across the 98. A
 Bonferroni correction over the 57 predictions of the experiments before the reworded-contract experiment (P1 to P57) keeps every directional one that held by
 a test at the task level, the unit fixed for them, except P22, marginally;
 the gaps experiment's P47 fails it over its five gap clusters. The token
-test P63, the four fresh-question tests, P81 and the four disagreement
+test P63, the four fresh-question tests, P81, the four disagreement
 tests and the six chain-sweep tests that held survive one over all 98 at
 the task level (largest chain-sweep $p{=}1.0{\times}10^{-11}$);
 over shapes, the unit fixed for them, P89 ($p{=}0.016$) and P98 ($p{=}0.004$)
@@ -48,7 +48,6 @@ hypotheses.
 \paragraph{Run health.} \mDS{}'s single run lost 29\% of its rows to rate
 limiting and is reported on its complete-case set. In the scale
 experiment, 174 to 180 of each arm-level's 180 runs kept a trace; the rest ran before a pod
-restart. \mSol{}'s YAML arm at 8x and all 22 databases was dropped for
-cost by a recorded amendment, before any test. The chain sweep's retry
-pass replaced one row on \mLuna{}, none on \mSol{} and 101 on \mQwen{}
-(\appref{app:harness}).
+restart. A recorded amendment dropped \mSol{}'s YAML arm at 8x and all 22 databases for
+cost, before any test. The chain sweep's retry
+pass replaced one row on \mLuna{}, none on \mSol{} and 101 on \mQwen{}~\cite[``The chain in one sweep: predictions (60)-(72Q)'']{record}.

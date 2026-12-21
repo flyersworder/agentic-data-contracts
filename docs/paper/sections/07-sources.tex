@@ -1,5 +1,5 @@
-% The fourth result section, shared by both builds; Appendix Q
-% (Q-authoring.tex) reports the compile experiments, the 55-task
+% The fourth result section, shared by both builds; the experiment record
+% (FINDINGS.md) reports the compile experiments, the 55-task
 % LiveSQLBench runs and the constructed procedures.
 \section{Beyond DABStep: No Lead, and No Second Pair of Facts}
 \label{sec:authoring}
@@ -62,7 +62,7 @@ agent ran. With the data, the authors recovered the two settled gaps in
 6 of 6 draws, the three split gaps in 6 of 9, and the convention gap in
 0 of 3. That is 12 of 15 data-informed draws, above the two thirds we had
 predicted; three of the 12 are wildcard draws that never rank rules by
-specificity, which the rubric, fixed in advance, counts, and without them
+specificity; the rubric, fixed in advance, counts them, and without them
 the total is 9 of 15, below it.
 The control without data recovered none of the five.\ifextended{} For the precedence
 gap every session chose the lowest rule id, where the gold uses the most
@@ -89,9 +89,9 @@ model session that turns documentation into a contract; here Opus~5.5 with
 the manual and read access to the data, without the golds)
 also recorded that the
 data stores ``all'' as an empty list, and noted that several fee rules
-can match one payment while leaving open how their fees combine\ifextended{} (\appref{app:authoring})\else~\cite{extended}\fi.
+can match one payment while leaving open how their fees combine~\cite[``A stronger compiler on DABStep: predictions (7)-(9)'']{record}.
 
-\subsection{On LiveSQLBench the contract adds nothing to its KB}
+\subsection{On LiveSQLBench the contract adds nothing detectable to its KB}
 \label{sec:lsb-knowledge}
 
 Each of LiveSQLBench's databases ships a KB, and the KB helps: in the prompt
@@ -118,12 +118,12 @@ reader of the KB would not be led to this gold. The count shows that open
 choices are common in a second benchmark's documentation, not that they are
 like DABStep's summing convention: corrections written from the golds of 27
 tasks lifted those tasks by about 21 points and did not detectably carry to 28
-others (on \mLuna{}\ifextended; \appref{app:authoring}\else~\cite{extended}\fi), so most seem specific to one task.
+others (on \mLuna{}~\cite[``Completing the knowledge: predictions (13)-(15)'']{record}), so most seem specific to one task.
 
 \subsection{Repeats disagree more on the affected tasks}
 \label{sec:disagreement}
 
-The summing convention was found by reading failures chosen with
+We found the summing convention by reading failures chosen with
 reference answers, which a team in production does not have. A signal that
 needs none is the agent disagreeing with
 itself~\cite{self-consistency,semantic-uncertainty}. A task is
@@ -160,4 +160,4 @@ others in 52 to 67\% (estimates, with no test).
 
 \fi
 Flagging says where to read and cannot flag a task whose repeats agree on a
-wrong value (\appref{app:disagreement}).
+wrong value~\cite[``Does disagreement between repeats point to the missing fact? Predictions (58)-(59Q)'']{record}.

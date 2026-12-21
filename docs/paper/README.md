@@ -1,25 +1,24 @@
 # Paper 1 — draft
 
-Source for the arXiv preprint and the PVLDB EA&B submission. The plan this
+Source for the arXiv preprint (2609.22259). The PVLDB EA&B submission was
+dropped on 2026-12-21; `pvldb.tex` still builds but is not submitted. The plan this
 draft executes is [`../paper-plan.md`](../paper-plan.md); the numbers all come
 from [`../../experiments/dabstep-contract-eval/FINDINGS.md`](../../experiments/dabstep-contract-eval/FINDINGS.md).
 
 ```bash
-make            # rebuild figures if stale, then main.pdf (extended, arXiv)
-make pvldb.pdf  # the PVLDB submission: acmart sigconf, no appendix
-make figures    # figures only
+make            # main.pdf (extended, arXiv)
+make pvldb.pdf  # the PVLDB build (not submitted): acmart sigconf, no appendix
 make check      # both builds: no overfull boxes, no unresolved refs,
-                # and the submission's content pages <= 12
+                # and the PVLDB build's content pages <= 12
 ```
 
 Two builds share the section files and `preamble.tex` (macros, listings
 style, the `\appref` switch). `main.tex` is the extended version
-(stock `article`, appendix included, compiles on a basic TeX Live); it is
-21 pages with references. `pvldb.tex` is the submission (acmart `sigconf`,
+(stock `article`, appendices A to G, compiles on a basic TeX Live). `pvldb.tex` is the PVLDB build, kept compiling but not submitted (acmart `sigconf`,
 no appendix, since PVLDB counts appendices toward its 12 content pages);
 it is 12 content pages plus references. Appendix cross-references go
 through `\appref`, which resolves to `Appendix X` in the extended build
-and to a citation of the extended version in the submission.
+and to a citation of the extended version in the PVLDB build.
 
 ## Conventions
 
@@ -46,10 +45,16 @@ The rewrite of 2026-09-06 fixed these; keep them.
   few numbers a reader must carry; the repeat runs planned for PVLDB
   will change table cells, not sentences.
 - **Main text vs appendix.** `main.tex` builds the extended (arXiv)
-  version by default; `make pvldb.pdf` builds the submission without the
+  version by default; `make pvldb.pdf` builds the PVLDB version without the
   appendix, and `make check` fails if its content pages exceed 12. PVLDB
   counts appendices toward the limit, so the appendix is arXiv-only and
-  the submission cites the arXiv version for it.
+  the PVLDB build cites the arXiv version for it.
+- **Appendix vs experiment record.** The appendix holds only what a claim
+  in the body rests on and FINDINGS.md does not hold (the gold
+  reconstruction, the prediction index, DataAgentBench, the arms and experiments, the
+  notes, the multiplicity notes, the chain sweep). Anything else is cited
+  from FINDINGS by section title: `\cite[``<heading>'']{record}`, with the
+  heading copied exactly so a reader can search for it.
 
 ## acmart without admin rights
 
@@ -169,33 +174,12 @@ read) and its **gold answers are public** (the EA&B availability rule).
 
 ## What is not finished
 
-- **`make check` also runs `analysis/cost_decomposition.py --check`** in
-  the experiment directory, which recomputes every number in Section 6.2 (efficiency)
-  from the result rows and the pinned prices.
-- **The self-citation `extended` in `refs.bib` has no arXiv id yet.** v1
-  was submitted on 2026-09-06 and the id is pending. The submission build
-  cites this entry wherever the extended version's appendices are
-  referenced, so fill in the id as soon as it is assigned, run `make check`,
-  and commit; the citation must resolve before the PVLDB submission.
-
 - **`motherduck-semantic` is dated from page metadata.** The page shows no
   byline or date, but its `datePublished` metadata says 8 June 2026, and the
   bib entry says so.
 - **arXiv build.** arXiv does not run BibTeX: upload `main.bbl` alongside the
   sources. `\pdfoutput=1` is on line 1 of `main.tex` so its build picks
-  pdflatex for the PDF figures.
+  pdflatex.
 - **arXiv abstract field.** `abstract.txt` is the plain-text abstract for
   the submission form; regenerate it if `sections/00-abstract.tex` changes.
   `make check` fails if it exceeds arXiv's 1,920-character cap.
-
-## Figures
-
-`figures/make_figures.py` regenerates both figures from the raw result rows —
-they are not committed as opaque images. The script **asserts every value it
-draws against the number printed in the paper** and fails the build on a
-mismatch, so the prose and the plots cannot drift apart.
-
-Colour always means *arm*, never model and never rank; model is carried by
-marker shape and line style, so the figures survive greyscale printing. The
-four hues are validated all-pairs for colour-vision deficiency (worst ΔE 9.2)
-and normal-vision separation (worst ΔE 16.3).

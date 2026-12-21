@@ -83,19 +83,19 @@ hollow arm holds fixed.\par}
 \ref{sec:one-fact} & one fact & one fact & does one fact the manual lacks explain the contract's lead? & DABStep, 401 & \mSol{}, \mQwen{}, \mLuna{} & 3 & 2/3 \\
 \ref{sec:second-fact} & second fact & 5b; 5g & the second fact, stated in prose; on the third repeated model & DABStep, 401 & \mLuna{}, \mQwen{}; \mSol{} & 3 & 3/4; 1/1 \\
 \ref{sec:second-fact} & new questions & 5f & the second fact on total-fee questions DABStep does not ask & new, 120 & \mLuna{}, \mQwen{} & 3 & 4/4 \\
-\ref{sec:alike} & facts alike & 5c & both facts as notes in the manual and in the contract's YAML & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 1/3 \\
+\cite{record} & facts alike & 5c & both facts as notes in the manual and in the contract's YAML & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 1/3 \\
 \ref{sec:tools-add} & YAML or tools & 5 & the contract's YAML in the prompt against its governed tools & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 4/4 \\
-\ref{app:delivery} & governed with notes & 5d & both facts added to the governed contract & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 2/4 \\
+\cite{record} & governed with notes & 5d & both facts added to the governed contract & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 2/4 \\
 \ref{sec:tools-add} & facts in the contract & 5e & both facts written into the contract, looked up or pasted; the prose KB at 22 databases & DABStep, 401; constructed, 60 & \mLuna{}, \mQwen{} & 3 & 4/6 \\
 \midrule
-\ref{sec:compiled} & DABStep compile & compiler & compiled against the original; a stronger compiler & DABStep, 401 & \mLuna{} & 3 & 2+2/4 \\
+\cite{record} & DABStep compile & compiler & compiled against the original; a stronger compiler & DABStep, 401 & \mLuna{} & 3 & 2+2/4 \\
 \ref{sec:gaps} & gaps & 4b & gaps in the documentation, and an author who can query the data & constructed, 60 & \mLuna{}, \mQwen{}, \mSol{} & 3 & 7/7 \\
 \ref{sec:lsb-knowledge} & LSB compile & LSB 1 & compiled knowledge, delivered three ways & LiveSQLBench, 302 & \mLuna{}, \mQwen{} & 3 & 2+1/5 \\
-\ref{app:authoring} & LSB author & LSB 2 & a stronger compile and a whole-contract author & LiveSQLBench, 55 & \mLuna{} & 3 & 0/3 \\
-\ref{app:authoring} & LSB oracle & LSB 3 & corrections from training golds, tested on held-out tasks & LiveSQLBench, 55 & \mLuna{} & 3 & 1/3 \\
+\cite{record} & LSB author & LSB 2 & a stronger compile and a whole-contract author & LiveSQLBench, 55 & \mLuna{} & 3 & 0/3 \\
+\cite{record} & LSB oracle & LSB 3 & corrections from training golds, tested on held-out tasks & LiveSQLBench, 55 & \mLuna{} & 3 & 1/3 \\
 \ref{sec:disagreement} & disagreement & disagr. & do repeats that disagree point to the tasks a missing fact breaks? & both, 401 + 270 & (existing runs) & --- & 4/4 \\
-\ref{sec:procedures} & load ratings & load & is the gain where the knowledge is procedural? & both, 401 + 302 & (existing runs) & --- & 3/4 \\
-\ref{sec:procedures} & constructed procedures & 4 & a rule-matching procedure and a composite, plain and styled & constructed, 60 & \mLuna{}, \mSol{}; \mQwen{} & 3 & 2/8 \\
+\cite{record} & load ratings & load & is the gain where the knowledge is procedural? & both, 401 + 302 & (existing runs) & --- & 3/4 \\
+\cite{record} & constructed procedures & 4 & a rule-matching procedure and a composite, plain and styled & constructed, 60 & \mLuna{}, \mSol{}; \mQwen{} & 3 & 2/8 \\
 \midrule
 \ref{sec:scale} & scale & 6 & the contract grown from one database to 22 & constructed, 60 & \mLuna{}, \mSol{}, \mQwen{} & 3 & 2+1/5 \\
 \ref{app:dab} & DataAgentBench & 7 & a contract written from the data, without the questions, against the benchmark's hints & DataAgentBench, 40 & \mLuna{}, \mQwen{} & 5 & 1/5 \\
@@ -103,7 +103,7 @@ hollow arm holds fixed.\par}
 \ref{sec:decomposition}--\ref{sec:delivery} & chain sweep & 8 & the steps of the account rerun in one sweep per repeated model, all of them on \mLuna{}; the emptied contract without its kept rule; a neutral note; a cap of 80 tool calls & DABStep, 401 & \mLuna{}, \mQwen{}; \mSol{} (332 hard) & 3 & 11/13 \\
 \bottomrule
 \end{tabular}
-\caption{The experiments, with the section or appendix that reports each. \emph{ID}:
+\caption{The experiments, with the section, appendix or experiment record~\cite{record} that reports each. In the record: compiler, ``The compiler on DABStep: prediction (5)'' and ``A stronger compiler on DABStep: predictions (7)-(9)''; LSB~2, ``A better-made contract on LiveSQLBench: predictions (10)-(12)''; LSB~3, ``Completing the knowledge: predictions (13)-(15)''; load, ``Is the gain where the knowledge carries procedure? Predictions (16)-(19)''; 4, ``Knowledge type, controlled: predictions (22)-(25)''; 5c, ``The facts stated alike: predictions (30)-(31Q)''; 5d, ``Tools with the facts stated alike: predictions (41)-(42Q)''. \emph{ID}:
 the label the run commits and the prediction index use; the runs went
 roughly in the order panels, one fact, LSB 1--3, load, 4, 5, 5b, 5c, 4b,
 6, 5d, 5e, 7, 5f, 5g, 8. \emph{Held}: predictions that held, of those
@@ -180,4 +180,4 @@ result), the cap of 40 tool calls and 50 requests (80 and 90 in the four higher-
 endpoint, the tasks, golds and scorer. Arms ran together within each
 repeat, except the rows marked $\dagger$ in Table~\ref{tab:facts} and \armMw{} in \mSol{}'s first run with the first note, which pair by task and repeat. An agent that reaches the tool-call cap is asked for a final
 answer, a retry pass reruns transient errors once, and harness defects are
-recorded with the rows they affected (\appref{app:harness}).
+recorded with the rows they affected~\cite[``Operational findings'']{record}.

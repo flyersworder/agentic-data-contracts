@@ -4,8 +4,35 @@ A four-arm ablation measuring whether contract-delivered context beats a
 manual-in-prompt baseline and a schema-only floor on the
 [DABStep](https://huggingface.co/datasets/adyen/DABstep) benchmark.
 
-The design spec and implementation plan were process scaffolding under
-`docs/superpowers/`, removed once the work shipped; they remain in git history.
+The design specs and implementation plans were process scaffolding under
+`docs/superpowers/`, removed once the work shipped. Code and FINDINGS still
+cite them by path. Each is in git at the tag below; for an experiment that is
+its run commit, so the copy there is the design as registered before the run
+(`git show <tag>:docs/superpowers/<path>`). Two changed after their tag:
+experiment 6's spec gained the mid-run amendment that FINDINGS reports, and
+the paper v3 spec gained later review decisions. The last state of every file
+is in the parent of the commit that removed it
+(`git log --diff-filter=D -- docs/superpowers`).
+
+| `docs/superpowers/` path | Tag |
+|---|---|
+| `specs/2026-08-30-dabstep-contract-eval-design.md` | `dabstep-eval-2026-09` |
+| `specs/2026-08-30-dabstep-smoke-findings.md` | `dabstep-eval-2026-09` |
+| `plans/2026-08-30-dabstep-contract-eval.md` | `dabstep-eval-2026-09` |
+| `specs/2026-10-06-livesqlbench-harness-design.md` | `lsb-exp2-run` |
+| `plans/2026-10-06-benchmark-refactor.md` | `lsb-exp2-run` |
+| `plans/2026-10-06-livesqlbench-benchmark.md` | `lsb-exp2-run` |
+| `plans/2026-10-06-livesqlbench-compiler.md` | `lsb-exp2-run` |
+| `specs/2026-10-19-experiment-4b-design.md` | `exp4b-run` |
+| `specs/2026-10-20-experiment-6-disclosure-scale-design.md` | `exp6-run` |
+| `specs/2026-10-21-paper-v2-design.md` | `dabstep-eval-2026-10` |
+| `specs/2026-10-23-paper-v3-restructure-design.md` | `dabstep-eval-2026-11` |
+| `specs/2026-11-01-experiment-7-dataagentbench-design.md` | `exp7-run` |
+| `specs/2026-11-03-experiment-5e-facts-in-the-contract-design.md` | `exp5e-run` |
+| `specs/2026-11-06-experiment-5f-fresh-instances-design.md` | `exp5f-run` |
+| `specs/2026-11-24-experiment-8-chain-in-one-sweep-design.md` | `exp8-run` |
+| `plans/2026-11-25-experiment-8-chain-in-one-sweep.md` | `exp8-run` |
+
 Results and conclusions: **[`FINDINGS.md`](FINDINGS.md)** — glm-5.3-flash,
 401 tasks, **four arms, 1,604 runs**, complete. The fourth arm
 (`contract_hollow`) is the ablation that separates contract *content*
@@ -340,7 +367,7 @@ are filled in by hand.
 ## DataAgentBench
 
 Experiment 7's benchmark
-([spec](../../docs/superpowers/specs/2026-11-01-experiment-7-dataagentbench-design.md)):
+([spec at `exp7-run`](https://github.com/flyersworder/agentic-data-contracts/blob/exp7-run/docs/superpowers/specs/2026-11-01-experiment-7-dataagentbench-design.md)):
 DataAgentBench at commit `bcc2e1b`, the 40 queries of its nine phase-1
 datasets. Everything DAB ships (descriptions, hints, queries, golds,
 validators, data) lives in `DAB_DATA` (default `~/data/dataagentbench`) and is

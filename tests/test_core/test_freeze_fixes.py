@@ -22,7 +22,10 @@ from agentic_data_contracts.core.contract import (
 )
 from agentic_data_contracts.core.schema import DataContractSchema, SemanticConfig
 from agentic_data_contracts.core.schema import SemanticSource as SemanticSourceConfig
-from agentic_data_contracts.semantic.base import dump_semantic_source
+from agentic_data_contracts.semantic.base import (
+    ExtensibleSemanticSource,
+    dump_semantic_source,
+)
 from agentic_data_contracts.semantic.yaml_source import YamlSource
 
 
@@ -138,3 +141,54 @@ def test_freeze_dbt_source_normalizes_to_yaml_and_preserves_metrics(
     source = rebuilt.load_semantic_source()
     assert source is not None
     assert len(source.get_metrics()) == 1  # the dbt manifest's metric survived
+
+
+def _ossie_contract(fixtures_dir: Path, policy: str) -> DataContract:
+    path = fixtures_dir / "sample_ossie_model.yml"
+    return DataContract.from_yaml_string(
+        f"name: c\nsemantic:\n  source:\n    type: ossie\n    path: {path}\n{policy}"
+    )
+
+
+def _refrozen(dc: DataContract) -> DataContract:
+    dump = dc.schema.model_dump(mode="json", by_alias=True)
+    return DataContract(DataContractSchema.model_validate(dump))
+
+
+def test_frozen_ossie_source_with_ignored_policy_reloads(fixtures_dir: Path) -> None:
+    # #189: the ossie loader ignores `expected_extras`, but the frozen snapshot is
+    # read as yaml, which enforced it and rejected the parser's ossie_* sections.
+    dc = _ossie_contract(fixtures_dir, "    expected_extras: []\n")
+    loaded = dc.load_semantic_source()
+    assert isinstance(loaded, ExtensibleSemanticSource)
+    extras = loaded.get_extras()
+    assert extras
+    dc.freeze_semantic_source()
+    reloaded = _refrozen(dc).load_semantic_source()
+    assert isinstance(reloaded, ExtensibleSemanticSource)
+    assert reloaded.get_extras() == extras
+    # As on the layered path: the policy becomes the extras the snapshot holds,
+    # so the frozen contract rehydrates strictly.
+    assert dc.schema.semantic.source is not None
+    assert dc.schema.semantic.source.expected_extras == sorted(extras)
+
+
+def test_frozen_ossie_source_without_policy_keeps_none(fixtures_dir: Path) -> None:
+    dc = _ossie_contract(fixtures_dir, "")
+    dc.freeze_semantic_source()
+    assert dc.schema.semantic.source is not None
+    assert dc.schema.semantic.source.expected_extras is None
+    assert _refrozen(dc).load_semantic_source() is not None
+
+
+@pytest.mark.parametrize("type_", ["yaml", "YAML"])
+def test_frozen_yaml_source_keeps_its_policy(fixtures_dir: Path, type_: str) -> None:
+    # The loader matches `type` case-insensitively, so `YAML` enforced the policy.
+    path = fixtures_dir / "semantic_source.yml"
+    dc = DataContract.from_yaml_string(
+        f"name: c\nsemantic:\n  source:\n    type: {type_}\n"
+        f"    path: {path}\n    expected_extras: [glossary_extra]\n"
+    )
+    dc.freeze_semantic_source()
+    assert dc.schema.semantic.source is not None
+    assert dc.schema.semantic.source.expected_extras == ["glossary_extra"]

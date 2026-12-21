@@ -60,7 +60,6 @@ import yaml
 
 from agentic_data_contracts import DataContract
 from agentic_data_contracts.adapters.duckdb import DuckDBAdapter
-from agentic_data_contracts.semantic.yaml_source import YamlSource
 from agentic_data_contracts.validation import (
     VerifiedExample,
     check_example_answers,
@@ -72,7 +71,8 @@ EXAMPLE_DIR = Path(__file__).parent
 
 def main() -> None:
     contract = DataContract.from_yaml(EXAMPLE_DIR / "contract.yml")
-    semantic = YamlSource(EXAMPLE_DIR / "semantic.yml")
+    semantic = contract.load_semantic_source()
+    assert semantic is not None
 
     db_path = EXAMPLE_DIR / "sample_data.duckdb"
     sys.path.insert(0, str(EXAMPLE_DIR))

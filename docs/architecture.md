@@ -92,6 +92,7 @@ semantic:
   source:
     type: dbt                          # dbt | cube | ossie | yaml | custom
     path: "./dbt/manifest.json"        # resolved relative to contract file
+    # dialect: DUCKDB                  # ossie only: preferred expression dialect
 
   # What the agent is allowed to access
   allowed_tables:
@@ -528,7 +529,7 @@ When a `SemanticSource` is passed to the `Validator`, the `RelationshipChecker` 
 |---|---|
 | `RelationshipChecker` (join-key) | Join columns match declared `from`/`to` references; per SELECT and pair of table references, one matching equality makes the others extra conditions |
 | `RelationshipChecker` (required-filter) | `required_filter` column present, with a non-tautological predicate, in WHERE or in the ON clause of a join that matched the relationship (for an outer join, only columns of the side it null-extends: `_on_filter_refs`); the matched join-key equality never counts as the filter |
-| `RelationshipChecker` (fan-out) | No aggregation across `one_to_many` joins |
+| `RelationshipChecker` (fan-out) | No aggregation across `one_to_many` or `many_to_many` joins (`FAN_OUT_TYPES`); the warning names the type |
 
 Join conditions are read from `ON` and `USING` clauses, and from `WHERE` equalities between two references the same SELECT introduces, one of them comma or `CROSS` joined (`_where_join_refs`). A correlation with an outer query is not a join, so an `EXISTS` semi-join draws no fan-out warning, and neither is a comparison between tables already joined by `ON`. Equalities are read following AND / OR only (an equality inside a function, CASE or NOT is not a join condition). Each side is reduced to its key column by `_join_key`: parentheses and casts are stripped, and any other expression is keyed on its column if it reads exactly one. An equality whose sides use the same table reference compares two columns of one row and is not a join.
 
@@ -626,16 +627,130 @@ agent-facing tool argument — the two carry identical information, so the model
 no basis on which to choose, and a schema field would cost input tokens on every
 request. The value is validated eagerly at `create_tools()` time.
 
+### Metric Index in the Prompt (v0.65.0, #139)
+
+Governed agents used to spend more turns than the same agent given plain SQL,
+for the same accuracy. On LiveSQLBench (gpt-6-luna, k=3) the `contract` arm
+averaged 6.2 turns and 13k uncached input tokens a run against 4.1 and 3k for
+plain SQL, at 35.9% vs 36.8% accuracy. The extra turns were the *path* to a
+definition: `list_metrics` to learn names, and an `inspect_query` before every
+`run_query`. They were not the lookups themselves. DABStep's evidence
+(FINDINGS, "Where the tools help: retrieval at the point of use, not
+validation") puts the tools' accuracy lead in the domain and metric lookups
+made just before a metric query: the domain description carries the
+null-means-all fee rule, and an arm with every definition pasted into its
+prompt lost those tasks. That evidence is exploratory (luna-only, task-level),
+which is why the design protects the lookups rather than relying on them.
+
+So the change shortens the path and keeps the lookups:
+
+- **Names in the prompt, definitions behind the lookups.** Given a semantic
+  source, `XmlPromptRenderer` lists each domain's member metrics by name, and
+  metrics outside every cataloged domain in one `<other_metrics>` group.
+  Descriptions are never added (a metric description is often a paragraph), and
+  neither is SQL. Without a source the rendering is byte-for-byte v0.64.0,
+  which golden tests pin.
+- **The source is loaded by default.** `to_system_prompt()` loads the
+  contract's configured source when the caller passes none, the same default
+  as `create_tools()`: otherwise the tools know the metrics while the prompt
+  never names them. `semantic_source=None` is the explicit opt-out, and a
+  declared source that cannot be loaded raises `SemanticSourceUnavailableError`,
+  failing closed as `create_tools()` does. Rendering therefore reads the source
+  file unless the caller passes one, so a host should load it once and pass it
+  to both. `bridge.compile_to_contract` takes the same keyword. The evaluation
+  harness pins `semantic_source=None`, so the benchmark arms keep the prompts
+  the published runs saw.
+- **Hints name no tool.** A host may wire a subset of the tools, and a disabled
+  tool would leave a dangling reference. Each hint keeps the "look it up before
+  computing" constraint. Routing lives in each tool's own description (next
+  section).
+- **Thresholds.** `metric_detail_threshold` (20) now drops descriptions, never
+  names. Names drop only above `metric_index_threshold` (default 200 index
+  entries; a metric in three domains counts three times), since names cost a
+  few tokens each. When left unset, the index threshold follows
+  `metric_detail_threshold=None` (never degrade), then the class's
+  `METRIC_INDEX_THRESHOLD`. It is resolved at render time through `getattr`,
+  so pre-v0.40.0 subclasses that never call `super().__init__()` still work.
+  The largest real contracts measured listed 20-86 entries.
+
+**Rejected alternatives.** Putting metric SQL in the prompt and dropping the
+lookup instruction is the cheapest per token, but it is the pasted-text design
+that trailed the tools by about 5 points on DABStep's fee families.
+`lookup_domain` returning every member's full definition saves one hop, but
+returns mostly unused SQL. A batch `lookup_metric` was dropped: parallel tool
+calls already fetch several metrics in one turn, and the recorder would need
+per-name results.
+
+**How it was checked.** It was a library change, not a paper result, so the
+release gate was tests plus a live before/after trace check. Ten metric
+questions on `examples/revenue_agent` ran on v0.64.0 and v0.65.0 under the
+same recommended prompt, with two OpenRouter models (glm-5.3-flash,
+deepseek-v4-flash):
+
+- Turns fell from 5.0 to 4.0 (glm) and from 5.2 to 4.2 (deepseek); input
+  tokens fell 10% and 15%.
+- `inspect_query` and `list_metrics` calls fell to zero.
+- `lookup_domain` and the expected metric's `lookup_metric` came before the
+  first query in 20 of 20 runs (18 of 20 on v0.64.0).
+- All 40 answers were correct.
+
+**Known side effect: names can steer how a smaller model reads an ambiguous
+question.** A second check ran DABStep's frozen contract at a scale closer to
+production (22 metric index entries, 22 fee tasks, two per family), comparing
+the prompt without names (`semantic_source=None`), with names, and with names
+dropped by a low `metric_index_threshold`. On glm-5.3-flash and qwen3.8-flash,
+two passes each, the names made runs cheapest (input tokens 18% and 8% below
+the no-names prompt) and all but removed `list_metrics` calls. Accuracy fell
+from 65% to 47%. Nearly all of the loss came from four questions worded "for
+the 12th of the year 2023": the gold reading is day 12, and with names listed
+the agents read December (1 of 15 correct, against 12-14 of 16 without names
+or with names dropped). On the other tasks the gap (55% against 60-62%) was not
+significant. An ablation on those four tasks located the cause in the
+vocabulary: six of the ten `fees` metrics have "month" in their names. Removing
+them from the index raised accuracy from 7 to 16 of 24, rewording the question
+to "the 12th day" raised it to 21 of 24, and swapping the hint sentence did
+nothing. The effect depends on the model. With names listed, gpt-6-luna got
+12 of 12 (12 of 12 without), claude-haiku-5.5 7 of 12 (11 of 12 without),
+qwen3.8-flash 7 of 12 and glm-5.3-flash 0 of 12. The names are kept as the
+default because the feature is for cost and the effect is confined to
+ambiguous wording on smaller models. A contract whose metric names lean on a
+term its users' questions leave ambiguous can opt out with
+`semantic_source=None`, or swap names for a count line with a lower
+`metric_index_threshold`.
+
+A measured version for the paper would run a ladder on LiveSQLBench and
+DABStep, each step adding one change: the descriptions, then the source
+passed, then the lean procedure. Its contrasts would be accuracy
+non-inferiority at -5 points on DABStep's non-rule-matching tasks, and the
+`lookup_domain("fees")` share before the first fee query staying within 10
+points.
+
 ### Query Protocol in the Tool Descriptions
 
 `run_query` and `inspect_query` carry two protocol clauses in their descriptions
 (`_PROTOCOL_METRIC_ORDERING`, `_PROTOCOL_PRECEDENCE` in `tools/factory.py`): an
-**ordering** rule — when computing a metric, call `lookup_metric` first and use its
-governed definition, never invent or adapt a formula — and, on `run_query` only, a
-**precedence** claim that it is preferred over any other SQL or data-access path.
+**ordering** rule — when the query computes a metric, look it up with
+`lookup_metric` first and use its governed definition as written — and, on
+`run_query` only, a **precedence** claim that it is the path to use over any other
+SQL or data-access path, so the contract's checks apply. Both are in plain
+register with their reason: current models follow instructions literally, and
+`MUST` / `NEVER` over-trigger.
 
-The guidance duplicates hints `XmlPromptRenderer` already emits, and the
-duplication is deliberate. The rendered prompt is **opt-in**: none of the ecosystem
+The ordering clause is a deliberate exception to "a tool's routing lives in its
+own description": the constraint is about the query, so it sits on the query
+tools. The only other cross-reference is `inspect_query` naming `run_query`, the
+tool inspecting is optional to. Outside the ordering clause `run_query` names no
+other tool, so without metrics it stands alone when a host passes a subset of
+the tools.
+Otherwise each tool says when to use itself — `lookup_metric` and `lookup_domain`
+carry the point-of-use cue (before writing SQL that computes a metric), and
+`inspect_query` says inspecting first is optional because `run_query` applies the
+same checks.
+
+The guidance restates the "look it up before computing" constraint that
+`XmlPromptRenderer`'s metric hints carry, and the duplication is deliberate. (The
+hints themselves name no tool: a host may wire a subset of the tools, and a
+disabled tool would leave a dangling reference.) The rendered prompt is **opt-in**: none of the ecosystem
 wrappers inject it, so a host calling `create_langchain_tools` or
 `create_pydantic_ai_toolset` and supplying its own system prompt may never render
 the contract at all. Descriptions travel with the tools on every path. The two
@@ -643,8 +758,16 @@ surfaces do different jobs — the prompt hint aids *discovery* (the tool exists
 the description enforces at *call time* — and only one of them survives a
 host that writes its own prompt.
 
-One rule governs both clauses: **a clause appears only when the capability it names
-exists.**
+One rule governs every description clause: **a clause appears only when the
+capability it names exists.** Besides the two below: return shapes of
+`describe_table` / `preview_table` and `inspect_query`'s cost estimate need an
+adapter, `run_query`'s timeout and result-check sentences need an adapter and the
+contract to declare them, and `inspect_query`'s retry sentence needs
+`max_retries`. Each states only what the code does: the timeout says the query is
+stopped only for a `TimeoutAdapter` (otherwise the tool stops waiting and the
+database may still be running it), result checks are described by their
+enforcement (block, warn or log), and `lookup_relationships` says when to use it
+only when the source declares relationships.
 
 - **Ordering is gated on metrics.** `metric_ordering` resolves to `""` when
   `metric_names_set` is empty, so a schema-only contract never points the agent at
@@ -664,13 +787,13 @@ shape the text:
   the class no checker catches. (The design was informed by
   [Erupt Cube × LLM](https://docs.erupt.xyz/en/topics/cube-llm), which enforces an
   equivalent protocol in its tool descriptions but triggers on any query.)
-- **Precedence on `run_query` only,** never `inspect_query`, which executes nothing
-  and already argues its own precedence ("before spending retry budget on
-  run_query").
+- **Precedence on `run_query` only,** never `inspect_query`, which executes
+  nothing.
 
 Descriptions are re-sent on every model request, so each clause is one sentence.
 `tests/test_tools/test_tool_protocol.py` pins the placement, including a scope
-guard that the other seven descriptions carry neither clause.
+guard that the other seven descriptions carry neither clause;
+`tests/test_tools/test_tool_descriptions.py` pins the gating and the register.
 
 ### Error Signalling (`is_error` → MCP `isError`)
 
@@ -761,10 +884,16 @@ is client UX (skipping confirmations on safe tools), not enforcement.
 ### Natural Agent Workflow
 
 ```
-list_metrics → lookup_metric → lookup_relationships → describe_table
-    → write SQL → inspect_query
-    → (if valid) run_query
+prompt index (domains, metric names) → lookup_domain → lookup_metric
+    → lookup_relationships / describe_table (as needed)
+    → write SQL → run_query (validates, then executes)
 ```
+
+`list_metrics` is for browsing when the metric's name is not known, and
+`inspect_query` for checking a query without running it; neither is a required
+step. The metric names reach the prompt whenever the contract configures a
+semantic source, which `to_system_prompt()` loads by default, unless the caller
+passes `semantic_source=None`.
 
 ### Tool Factory
 
@@ -887,31 +1016,47 @@ class SemanticSource(Protocol):
 
 **Fuzzy metric search:** When `lookup_metric` receives a query that doesn't exactly match a metric name, it falls back to `search_metrics()` which uses `thefuzz` (`token_set_ratio` scorer, cutoff 50) to find the best matches by name + description. A shared `fuzzy_search_metrics()` helper in `base.py` provides this logic for all source implementations.
 
-**Metric-impact graph (v0.10.0+):** `get_metric_impacts()` returns directed edges between metrics annotated with `direction`, `confidence`, and `evidence`. The `build_metric_impact_index()` / `walk_metric_impacts()` helpers in `base.py` mirror the `build_relationship_index` / `find_join_path` pattern — dual-keyed index (each edge under both endpoints), cycle-safe BFS traversal, direction disambiguated at walk time. `YamlSource` parses a top-level `metric_impacts:` block; `DbtSource` and `CubeSource` return `[]` (neither system has a native causal-graph concept — impacts live in the contract YAML regardless of where the metric itself comes from); `OssieSource` reads them from its vendor `custom_extensions` block, Ossie having no native concept either (it is on their roadmap as discussion #40).
+**Metric-impact graph (v0.10.0+):** `get_metric_impacts()` returns directed edges between metrics annotated with `direction`, `confidence`, and `evidence`. The `build_metric_impact_index()` / `walk_metric_impacts()` helpers in `base.py` mirror the `build_relationship_index` / `find_join_path` pattern — dual-keyed index (each edge under both endpoints), cycle-safe BFS traversal, direction disambiguated at walk time. `YamlSource` parses a top-level `metric_impacts:` block; `DbtSource` and `CubeSource` return `[]` (neither system has a native causal-graph concept — impacts live in the contract YAML regardless of where the metric itself comes from); `OssieSource` reads them from its vendor `nonportable_extensions` block, Ossie having no native concept either (it is on their roadmap as discussion #40).
 
 **dbt relationship parsing (v0.17.0+):** `DbtSource.get_relationships()` projects dbt's built-in `relationships` schema tests into `Relationship` instances. Each test node (`resource_type == "test"`, `test_metadata.name == "relationships"`) carries `kwargs.column_name` and `kwargs.field`; the owner model is resolved via `attached_node` (manifest v12+) and the referenced model via `depends_on.nodes`. The test's `meta:` block supplies `preferred`, `required_filter`, and `relationship_type` (defaulting to `many_to_one`). Tests that can't be resolved (missing `attached_node`, unmodelled dependencies, non-`relationships` test names) are skipped silently rather than raising — manifests are heterogeneous and some tests live on seeds or sources we don't model.
 
 **Cube relationship parsing (v0.18.0+):** `CubeSource.get_relationships()` parses each cube's `joins:` block. The parser builds a `cube_name -> sql_table` map, regexes the single-equality form `{X}.col1 = {Y}.col2` from each join's `sql:` field, and normalises so the `from` side is always the column on the cube declaring the join (independent of which side `{CUBE}` appears on in the SQL). Cube's `relationship` enum (`belongsTo` / `hasOne` / `hasMany` plus `many_to_one` / `one_to_one` / `one_to_many` aliases) maps to canonical `Relationship.type` strings; `meta.relationship_type` overrides. `meta.preferred` and `meta.required_filter` work the same way as `YamlSource` and `DbtSource`. Composite-key joins (multiple `AND`-chained equalities) and joins whose target cube can't be resolved by name are skipped — declare those in contract YAML via `YamlSource` instead.
 
-**Ossie parsing (v0.42.0+):** `OssieSource` reads an [Apache Ossie (incubating)](https://ossie.apache.org/) semantic model — the vendor-neutral spec, formerly Open Semantic Interchange, now governed by the ASF. The spec is a strict subset of this library's vocabulary: an Ossie `Metric` is `name` + multi-dialect `expression` + `description` + `datatype` + `ai_context`, and nothing else. Four decisions define the adapter.
+**Ossie parsing (v0.42.0+):** `OssieSource` reads an [Apache Ossie (incubating)](https://ossie.apache.org/) semantic model — the vendor-neutral spec, formerly Open Semantic Interchange, now governed by the ASF. The spec is a strict subset of this library's vocabulary: an Ossie `Metric` is `name` + `expression` (portable `sql` and/or per-dialect entries) + `description` + `datatype` + `ai_context` + `nonportable_extensions`, plus display-only `display_name` and `extended_metadata`, which are not read. Four decisions define the adapter.
 
 *Table keys drop the database qualifier.* Ossie sources are `database.schema.table`; our keys are two-part because `Relationship` endpoints are `schema.table.column` and `build_relationship_index` recovers the table with a single `rsplit`. A three-part key would make every endpoint four deep and break that contract. Collisions (two databases sharing a schema and table name) are logged. Query-backed datasets register no table at all.
 
-*Cardinality is derived from both sides.* Ossie never writes the join type down — it is implicit in the keys. The spec documents `to` as the one side but nothing validates it, and trusting it is not free: `RelationshipChecker._check_fan_out` fires only on `one_to_many`, so reading a backwards-declared join as `one_to_one` silently disables the row-multiplication warning on an aggregate. The type is therefore read off `(from_columns are a key, to_columns are a key)` → `one_to_one` / `many_to_one` / `one_to_many` / `many_to_many`. Keys are optional in Ossie, though, and absence is not evidence of fan-out: when the `to` dataset declares no keys at all the spec's declaration stands, otherwise every key-less model would flood the fan-out checker with false positives.
+*A declared cardinality stands; keys may only add the fan-out flag.* apache/ossie#794 added `Relationship.cardinality` (`ManyToOne`, the default when absent, `OneToMany`, `OneToOne`). Each names which sides are unique. The keys are read one side at a time: a side whose dataset declares keys is unique exactly when its columns are one of them, compared as a set of exact field names, the way relationship endpoints are resolved (the spec resolves names case-insensitively, but folding case for keys alone would recognise a key whose endpoint then resolves to a different column, so case-insensitive resolution is left for one change across fields, keys and endpoints); a side with no keys is taken at the declared (or default) cardinality. The pair maps to `one_to_one` / `many_to_one` / `one_to_many` / `many_to_many`. With no cardinality, or an unknown one, that reading is the type, as it was before #794. A declared cardinality is the type, except when the keys read a type in `FAN_OUT_TYPES` (`one_to_many`, `many_to_many`) and the declaration is not one. `RelationshipChecker._check_fan_out` fires only on those, so the asymmetry is deliberate: if the declaration always won, a `ManyToOne` whose `to` side is keyed on another column, which matches several rows per `from` row, would stay silent. Keys can add the flag and never take it away. A declaration that already fans out stands, so a contradicted `OneToMany` stays `one_to_many`: retyping it would warn no more, and would only move its digest and make a layered overlay that restates the declared type conflict. Before v0.68.0 only `one_to_many` fanned out, so the exception was keys reading `one_to_many` (#176). A declaration the keys contradict is named in a warning either way; an absent one is not, since the default is no author's claim. Keys are optional in Ossie, and absence is not evidence of fan-out: a side with no keys contradicts nothing, otherwise every key-less model would flood the fan-out checker with false positives.
 
 *Composite joins are skipped, not split.* Ossie relationships carry parallel `from_columns` / `to_columns` lists; our `Relationship` has single-column endpoints. Emitting one edge per column pair would assert two joins that are each individually wrong, and the join planner walks those edges — so a composite relationship is skipped with a warning naming it, matching the precedent `CubeSource` set for Cube's `AND`-chained joins.
 
-*Governance rides in `custom_extensions`.* Every `$def` in `osi-schema.json` sets `additionalProperties: false` and `version` is a `const`, so ownership, review dates, tiers, `decompositions`, `drill_by`, and the impact graph cannot be added as extra keys. They live under the `AGENTIC_DATA_CONTRACTS` vendor block, whose `data` is a JSON *string* per the spec. Restored `decompositions` / `drill_by` pass through the same `validate_decompositions` / `validate_drill_by` as `YamlSource`. Scalar `tier` / `domains` / `filters` are promoted to one-element lists exactly as `YamlSource` does, since `list("gold")` would otherwise yield `['g', 'o', 'l', 'd']` and then drive tier policy.
+*Governance rides in `nonportable_extensions`.* Every entity in `ossie-schema.json` (model, dataset, field, metric, relationship) sets `additionalProperties: false` and `version` is a `const`, so ownership, review dates, tiers, `decompositions`, `drill_by`, and the impact graph cannot be added as extra keys. They live under the `AGENTIC_DATA_CONTRACTS` vendor block, whose `data` is an object (a JSON *string* under the legacy `custom_extensions`). Restored `decompositions` / `drill_by` pass through the same `validate_decompositions` / `validate_drill_by` as `YamlSource`. Scalar `tier` / `domains` / `filters` are promoted to one-element lists exactly as `YamlSource` does, since `list("gold")` would otherwise yield `['g', 'o', 'l', 'd']` and then drive tier policy.
 
-Every *other* vendor's block, plus every `ai_context` in the file, is carried through `get_extras()` under `ossie_custom_extensions` / `ossie_ai_context` — the same boundary `YamlSource` draws, where the framework carries extras and renders them on request but never interprets them. Both are keyed by **semantic-model name first**: Ossie's top level is a list and it namespaces entity names per model, so a flat key would silently drop the first of two `customer` datasets or two blocks from the same vendor. Both sections are omitted entirely when empty rather than emitted as `{}`, which would add a noise key to every Ossie contract's canonical bytes and trip a contract declaring `expected_extras` on rehydrate; both are put through the shared `jsonify_extras` (promoted from `yaml_source` alongside `parse_review_date`), so a YAML-native date in an `ai_context` cannot reach `contract_canonical_bytes` unconverted. A foreign vendor's malformed JSON is carried verbatim and logged rather than raised on.
+Every *other* vendor's block, plus every `ai_context` in the file, is carried through `get_extras()` under `ossie_custom_extensions` (model-level blocks), `ossie_entity_extensions` (blocks on a dataset, field, metric or relationship, keyed by entity kind and name) and `ossie_ai_context` — the same boundary `YamlSource` draws, where the framework carries extras and renders them on request but never interprets them. One gap: a relationship that is skipped (a composite join, a join on a query-backed or undeclared dataset, or on a computed field) is skipped before its blocks are recorded, so its `ai_context` and vendor blocks are dropped. Recording them first was tried in #175 and reverted, because relationship names may collide or be missing; #178 tracks the rule that would key them. Our own block is read only at the model level, where it is keyed by metric name; one found on an entity is named in a warning and ignored. All three are keyed by **model name first**: a legacy document's top level is a list and Ossie namespaces entity names per model, so a flat key would silently drop the first of two `customer` datasets or two blocks from the same vendor. Both sections are omitted entirely when empty rather than emitted as `{}`, which would add a noise key to every Ossie contract's canonical bytes and trip a contract declaring `expected_extras` on rehydrate; both are put through the shared `jsonify_extras` (promoted from `yaml_source` alongside `parse_review_date`), so a YAML-native date in an `ai_context` cannot reach `contract_canonical_bytes` unconverted. A foreign vendor's malformed JSON is carried verbatim and logged rather than raised on.
 
-The spec is `0.2.0.dev0` with no tagged releases (apache/ossie#102), and the accepted expression-language proposal introduces an `Ossie_SQL_2026` dialect absent from today's enum. `dialect` is therefore treated as an opaque string and never validated against the enum: a closed check would break on the next spec bump for no benefit. Dialect resolution is deterministic, as the spec requires — caller's choice, then `ANSI_SQL`, then `Ossie_SQL_2026`, then the first declared entry, so a model written only in a vendor dialect still yields an expression rather than a silent empty string.
+The spec is `0.3.0.dev0` with no tagged release beyond `osi-0.1.1-rc1` (apache/ossie#102), and it changes underneath us. `dialect` is treated as an opaque string and never validated, which the spec now also does: any non-empty string is accepted. Dialect resolution is deterministic, as the spec requires — caller's choice, then `ANSI_SQL`, then Ossie SQL, then the first declared entry, so a model written only in a vendor dialect still yields an expression rather than a silent empty string. `ANSI_SQL` stays ahead of Ossie SQL because the expression goes to an agent that runs it on a warehouse, and ANSI is the declared dialect closest to that; Ossie SQL is the spec's own portable language, which a consumer is expected to translate. The spec allows either ranking, as long as it is deterministic. Ossie SQL is `expression.sql` (apache/ossie#617), which overrides a `nonportable_dialects` entry for `OSSIE_SQL_2026`. Dialect names are compared case-folded, the caller's included, so the proposal's `Ossie_SQL_2026` spelling and the spec's name one dialect. The last resort, the first declared entry, skips the formula languages in Ossie's dialect registry (`TABLEAU`, `DAX`, `MDX`, `MAQL`, `SIGMA`, `THOUGHTSPOT`, `HOLISTICS_AQL`, `SPARQL`): handed to the agent as SQL, `SUM([Profit])` is a query it would run or try to repair. The list names what is known not to be SQL rather than what is, because a miss is cheaper that way round: an unregistered vendor dialect such as `DENODO` may well be SQL and is still a fallback. A metric written only in formula languages is valid Ossie with no SQL to run, so it is kept the way `DbtSource` and `CubeSource` keep a metric they cannot express (#123): an empty `sql_expression` and an `untranslated` reason quoting each formula with its dialect. A field written only in one registers no column, like a computed field.
+
+**Ossie document shape (v0.63.0+).** apache/ossie#383 made a document one model, with `name` and `datasets` at the root, and the schema now rejects the earlier `semantic_model` list. `OssieSource` read only that list, so a current-spec document, such as NVIDIA Auto-Ontology's export, loaded as a source with no tables, metrics or relationships, and nothing reported it. Both shapes are now read, the legacy one with a warning. Every way of finding no model is an error: a document with neither shape, an empty list, both shapes at once (where reading either would drop the other's models), or a model with no datasets. An empty source enforces nothing the agent can see, and nothing downstream can tell it apart from a model that simply has no metrics. The same rule reaches inside a model: a dataset, field or metric with no name, or a metric with no expression, is refused at load instead of being skipped, and a vendor-block key that matches no metric, a repeated vendor block and a duplicate metric name are each named in a warning.
+
+Dataset-scoped metrics (apache/ossie#591) are named `dataset.metric`, the form the spec references them by, which also keeps them apart from a model-scoped metric of the same bare name. A vendor-block key written in the bare form is named in a warning that suggests the scoped one, since moving a metric onto its dataset renames it. Neither scope gets a `source_model` from Ossie: without a `from_sql`, a `source_model` says the expression reads that table alone, and an Ossie expression names datasets and fields, which may be renamed or computed. Expressions are passed through unchanged; translating them to physical SQL is not done here.
+
+**Layered sources (v0.67.0+).** `semantic.sources` lets a data team publish Ossie documents and an agent team add what only an agent needs without editing them. `DataContract.load_semantic_source()` loads each entry with its own per-type loader and hands them, in order and by `name`, to `LayeredSource` (`semantic/layered.py`), which merges eagerly in its constructor and stores plain lists and dicts, so every getter returns the merged result as the single-source classes do. The order is fixed: collect every layer's entities, resolve `use` choices, apply annotations, then run `build_relationship_index`, `validate_decompositions`, `validate_drill_by` and `validate_sensitivity` on the merged data. Resolving `use` first means an annotation lands on the definition that won. Every `yaml` entry, the first included, loads through a private layered mode and is an overlay. Layered mode defers cross-reference validation to the merged result (an overlay metric can decompose into a product's metric) and reads `annotations` as vocabulary, so a strict `expected_extras` never has to list it; `annotations` on the first entry is still an error, even an empty block, since nothing precedes it to annotate (`Layer.annotations` is `None` when a source has no block, so presence is what is checked). A layered `yaml` file must also have text top-level keys: its extras keys become the frozen `inline` keys and `expected_extras`, both text-only, so a non-text key is refused at load rather than at freezing. Annotated metric values go through the same parser as additions, under the entry's own `expected_extras` policy, so a strict overlay refuses an unknown nested key in an annotation as it would in an addition. A single `source` keeps its own code path, and `annotations` there stays an extras key, so no existing contract changes. Enforced data (a metric's definitional and validator-checked fields, a relationship's `type`, `required_filter` and `preferred`, a metric impact's `direction` and `confidence`) conflicts when it differs, and only `use` resolves it, which must sit in the last conflicting source or one after it, because a source listed earlier never saw the later candidate. The conflict error lists every differing field and names that last source. A `use` takes the chosen definition whole, so when a losing candidate set a metric's `sensitivity`, `decompositions` or `drill_by`, or a relationship's `required_filter` or `preferred`, and the merged value (read after annotations) does not carry it, the load logs a warning naming both sources. A sensitivity list carries it when it holds every loser entry; any other field only when equal. The remedy depends on the winner: if it left the field unset, the overlay annotates the value back, which the fill-unset rule allows (or, when the overlay's own annotation already set a different value, changes that annotation's value); if it set the field, no annotation can, so the warning says to change the chosen definition or choose another source. Descriptive data, including a metric impact's `evidence`, `description` and `last_reviewed`, is first-wins, since nothing enforces it and routine upstream edits to wording or `last_reviewed` should not churn `use` entries. Reference checks (relationship endpoints against merged table columns, metric-impact endpoints against merged metrics) run only when the winning definition comes from a `yaml` entry, every one of which is an overlay. Non-yaml products (`ossie`, `dbt`, `cube`) are the ones validated alone, by their own loaders. Freezing writes the merged result as one inline `yaml` source and clears `sources`, so a frozen layered contract rehydrates as a single `YamlSource` and its digest covers the merged semantics. `sources` and `SemanticSource.name` are in `_CANONICAL_EXCLUDE` for that reason: they are always gone after freezing, and leaving them in would add `"sources": null` to the bytes of every contract and move every published digest. `contract_canonical_bytes` raises if `sources` survived freezing, since excluding it would then address a contract by something other than its content. Validation errors name the source that declared the failing field, and an entry that fails to load is prefixed with its name.
+
+The list lives in the contract, not in the overlay (an `extends:` key) and not in a compile step that commits one merged file. In the contract, every data product the agent depends on is stated where a governance reviewer reads it, each product keeps its own loader settings (`dialect`, `expected_extras`), and a contract with several products and nothing to add needs no empty overlay. A compile step would add an artifact that can drift from its inputs, and a product version bump would be checked only when someone recompiles, which gives up the load-time failure on an upstream rename. That failure is the point: an annotation or a `use` that no longer matches anything stops the load, so a pinned product bump that renames or removes a metric surfaces before an agent runs, not in production. Some things are deliberately out of reach. The library never writes to a product document. An overlay cannot delete or hide a product's metric, table or relationship, except by choosing one definition when two sources conflict. The annotatable fields are an allowlist of what an agent needs that does not change what a metric computes or which rows a join returns, and a table's and column's text belongs to the first source that declares it: the overlay can add columns, but not reword the data team's.
+
+**Ossie `0.3.0.dev0` (v0.66.0+).** The supported spec is `0.3.0.dev0` as of apache/ossie commit `f990f4de98fed7a116ec2c2abd2badd746ba5269` (2026-12-08); the spec is unreleased and its schema pins `version` with `const`, so the version alone does not identify what was read against. Three changes since v0.63.0, two renames and an addition, each made a current document fail or load as less than it says: `expression.dialects` became `nonportable_dialects` (apache/ossie#817), and a metric written only in a dialect failed the whole load; `custom_extensions` became `nonportable_extensions` with object `data` (apache/ossie#522), and our vendor block was dropped without a warning; and `Relationship.cardinality` (apache/ossie#794) was ignored, so an explicit `OneToMany` read as `one_to_one` and turned the fan-out check off. The legacy keys are still read. Each is counted during the load and warned about once per document, naming the current spelling, because a pre-0.3 document uses the old spelling everywhere and a warning per expression would bury the others. When an expression carries both `dialects` and `nonportable_dialects`, the current key is read and the legacy one ignored, so the fallback to the first declared entry never depends on which list a dialect sat in. Extension blocks under both spellings are merged instead, with the current key's block kept for a vendor in both: the likely case is a producer upgraded to the new key beside an author who was not, and ignoring either key would drop a whole vendor. A model-level key outside the schema's root properties (plus legacy `custom_extensions`) is named in a warning, since `additionalProperties: false` makes it either a slip or a rename this module has not caught up with; so is a key beside a legacy `semantic_model` list other than `version` and the old root `dialects` / `vendors` declarations. The root `version` is checked against `0.3.0.dev0` and the earlier `0.2.0.dev0` and `0.1.1`; any other value is named, and an absent one is read without remark as a document from before apache/ossie#691.
+
+The extras keep their names (`ossie_custom_extensions` included): renaming them would break every `XmlPromptRenderer(extra_sections=...)` that lists them and move the digest of every frozen contract that carries one.
+
+`semantic.source.dialect` gives a contract the `OssieSource(dialect=...)` choice, so an agent that runs on DuckDB is handed the `DUCKDB` entry rather than the portable `sql`. It is kept out of `contract_digest` through `_CANONICAL_EXCLUDE`, like `expected_extras`, but for a different reason: it does change what the agent sees, only through the expressions it chooses, and `freeze_semantic_source` snapshots those and clears the setting. Serializing it would add `"dialect": null` to every contract and move every published digest. On a non-`ossie` source it is ignored with a warning.
+
+*Fields map to physical columns.* A field is a name over an expression, so the table schema registered for a dataset holds the columns those expressions read: a field `customer_name` over `name` registers `name`, and a computed field registers no column. Relationship endpoints are mapped the same way, and a relationship joining on a computed field is skipped with a warning. The column is read with sqlglot, plain SQL first and then BigQuery and T-SQL for backtick and bracket quoting; whichever first reads the expression as a column names it, so `current_date`, `TRUE` and `NULL` register none, and a tokenizer error means no column rather than a failed load. Metric expressions still name fields, and translating them would mean generating SQL, which a consumer whose dialect sqlglot cannot emit (Denodo's VQL) cannot use. So the field vocabulary is carried to where the agent reads the table instead: a column named apart from its field ends its description `(Ossie field: customer_name)`, and the table's description lists each computed field as `name = expression`. Before v0.63.0 the field name was registered as the column, which no test caught because every fixture named its fields after their columns; NVIDIA Auto-Ontology's export does not.
 
 **Metric-first domain membership (v0.26.0+):** A metric declares the domains it belongs to via `MetricDefinition.domains`, populated from `meta.domains` by every adapter (`YamlSource`, `DbtSource`, `CubeSource`). The contract's `Domain` model carries only catalog metadata (summary, description, owners, `last_reviewed`) and does **not** list its metrics; it sets `extra="forbid"`, so a stale `metrics:` key from a pre-0.26 contract fails loudly at load time instead of being silently dropped. To enumerate a domain's members, callers reverse-look-up with the `metrics_in_domain(metrics, domain_name)` helper in `base.py` (used by `lookup_domain` and the `list_metrics(domain=...)` filter); per-domain `metric_count` in the prompt index and the `lookup_domain` fuzzy fallback is tallied in a single `Counter` pass over the metrics. This makes the metric the single source of truth for membership: the contract and the semantic source cannot disagree, because only one of them states it. (Prior to v0.26.0 the contract also carried a `Domain.metrics` list, reconciled with `metric.domains` by a union shim; that redundancy — and the drift it allowed — has been removed.)
 
 **The catalog is authoritative for which domains exist.** `list_metrics(domain=...)`, `lookup_domain`, and the prompt's `<available_domains>` index all treat the contract's domain catalog as the set of navigable domains — a domain a metric references but the contract does not catalog is not navigable, and `create_tools` logs a warning for it at startup (the metric-first mirror of the old "domain references unknown metric" check). Metrics declare *membership*; the catalog defines *identity* (and supplies the business context `lookup_domain` returns).
 
-**Metric identity decomposition (v0.28.0+):** A metric can declare `decompositions` — arithmetic identity edges describing how it is reconstructed from other metrics via `sum`, `product`, `ratio`, or `difference` (`ratio` and `difference` are binary; `sum` and `product` take two or more operands). `validate_decompositions()` checks operator validity, operand arity, that every operand resolves to a known metric, and that the identity edges form a DAG — a metric cannot transitively decompose into itself — raising loudly at load time on any fault. A metric can also declare `drill_by`: a priority-ordered list of dimensional slice hints (`dimension` name + `schema.table.column`), soft-validated by `validate_drill_by()` — a malformed `schema.table.column` shape always raises, but a reference to a table the contract hasn't declared is skipped rather than rejected, since schemas are optional. Both fields are optional to declare and validated only when present; leaf metrics with neither are untouched. `identity_edges_from_metrics()` flattens every metric's decompositions into `IdentityEdge` instances (`from_metric` = parent, `to_metric` = operand, plus the producing `operator`), which share the `MetricEdge` union with `MetricImpact` (`kind` = `"identity"` vs. `"influence"`). `trace_metric_impacts` walks both edge kinds through the same unified index, and its `kinds` argument (`all` | `identity` | `influence`, default `all`) filters which edge kind(s) the traversal follows. **The canonical parent -> operand orientation is the opposite of an influence edge's driver -> affected (v0.46.0+):** an operand drives its parent, so a graph holding both kinds cannot answer "what drives X" by topology until they agree. `IdentityEdge.as_driver_edge()` returns the re-pointed operand -> parent view, applied only where the walk index is built — the canonical record stays parent -> operand for `lookup_metric` and `reconcile_decomposition`. `walk_metric_impacts` correspondingly defers its visited marking to the end of each node's adjacency scan, so *parallel* edges — several edges from one node landing on the same neighbour — are all reported: a pair declared as both an impact edge and a decomposition operand is one relationship with two edges, and dropping either loses the facts only that kind carries (the `operator` and `convention`, for identity). **Since v0.49.0 `visited` gates expansion only:** each reachable metric is expanded at most once, while every declared edge between reached metrics within the depth horizon is reported — including one onto a metric another branch already reached. A node reached at exactly `max_depth` is never expanded, so its outgoing edges are not reported even when both endpoints were reached (`a->b, a->c, b->d, c->e, d->e` downstream from `a` at `max_depth=2` never reports `d->e`). That is what lets a shared driver, a metric that is an operand of two different parents, arrive on both branches with the `operator` and `convention` only its second edge carries. Cycle-closing edges are reported as a consequence (`c -> a` in `a -> b -> c -> a`), which is correct: the edge is declared, and termination was never the reporting gate's job. Because the result is now O(E) rather than O(V), `trace_metric_impacts` serializes at most 200 edges and says so in `note`; the walk itself stays complete and uncapped. Extraction from dbt/Cube is deferred — today `decompositions`/`drill_by` are declared directly in contract YAML for `YamlSource`, or in an Ossie model's vendor `custom_extensions` block for `OssieSource`. Two follow-ups scoped as Spec B split on the framework's governance/agent boundary: the **reconciliation check shipped in v0.29.0** (see below), while a **variance-diagnosis tool stays out of scope** (see Future Extensions) — agent-owned orchestration the model already performs from the grounding this feature ships.
+**Metric identity decomposition (v0.28.0+):** A metric can declare `decompositions` — arithmetic identity edges describing how it is reconstructed from other metrics via `sum`, `product`, `ratio`, or `difference` (`ratio` and `difference` are binary; `sum` and `product` take two or more operands). `validate_decompositions()` checks operator validity, operand arity, that every operand resolves to a known metric, and that the identity edges form a DAG — a metric cannot transitively decompose into itself — raising loudly at load time on any fault. A metric can also declare `drill_by`: a priority-ordered list of dimensional slice hints (`dimension` name + `schema.table.column`), soft-validated by `validate_drill_by()` — a malformed `schema.table.column` shape always raises, but a reference to a table the contract hasn't declared is skipped rather than rejected, since schemas are optional. Both fields are optional to declare and validated only when present; leaf metrics with neither are untouched. `identity_edges_from_metrics()` flattens every metric's decompositions into `IdentityEdge` instances (`from_metric` = parent, `to_metric` = operand, plus the producing `operator`), which share the `MetricEdge` union with `MetricImpact` (`kind` = `"identity"` vs. `"influence"`). `trace_metric_impacts` walks both edge kinds through the same unified index, and its `kinds` argument (`all` | `identity` | `influence`, default `all`) filters which edge kind(s) the traversal follows. **The canonical parent -> operand orientation is the opposite of an influence edge's driver -> affected (v0.46.0+):** an operand drives its parent, so a graph holding both kinds cannot answer "what drives X" by topology until they agree. `IdentityEdge.as_driver_edge()` returns the re-pointed operand -> parent view, applied only where the walk index is built — the canonical record stays parent -> operand for `lookup_metric` and `reconcile_decomposition`. `walk_metric_impacts` correspondingly defers its visited marking to the end of each node's adjacency scan, so *parallel* edges — several edges from one node landing on the same neighbour — are all reported: a pair declared as both an impact edge and a decomposition operand is one relationship with two edges, and dropping either loses the facts only that kind carries (the `operator` and `convention`, for identity). **Since v0.49.0 `visited` gates expansion only:** each reachable metric is expanded at most once, while every declared edge between reached metrics within the depth horizon is reported — including one onto a metric another branch already reached. A node reached at exactly `max_depth` is never expanded, so its outgoing edges are not reported even when both endpoints were reached (`a->b, a->c, b->d, c->e, d->e` downstream from `a` at `max_depth=2` never reports `d->e`). That is what lets a shared driver, a metric that is an operand of two different parents, arrive on both branches with the `operator` and `convention` only its second edge carries. Cycle-closing edges are reported as a consequence (`c -> a` in `a -> b -> c -> a`), which is correct: the edge is declared, and termination was never the reporting gate's job. Because the result is now O(E) rather than O(V), `trace_metric_impacts` serializes at most 200 edges and says so in `note`; the walk itself stays complete and uncapped. Extraction from dbt/Cube is deferred — today `decompositions`/`drill_by` are declared directly in contract YAML for `YamlSource`, or in an Ossie model's vendor `nonportable_extensions` block for `OssieSource`. Two follow-ups scoped as Spec B split on the framework's governance/agent boundary: the **reconciliation check shipped in v0.29.0** (see below), while a **variance-diagnosis tool stays out of scope** (see Future Extensions) — agent-owned orchestration the model already performs from the grounding this feature ships.
 
 **Decomposition reconciliation (v0.29.0+):** `reconcile_decomposition(metric, *, parent_sql, operand_sql, adapter, rel_tol=1e-4, abs_tol=0.0, decomposition=0)` — in `validation/reconciliation.py`, exported from `agentic_data_contracts.validation` — executes a metric's declared decomposition against a live `DatabaseAdapter` and asserts the arithmetic identity holds within tolerance. It is a contract-integrity check, the same species as the sqlglot/EXPLAIN checkers and the stale-review detector: it catches an identity gone *false in the data* (ETL drift, a child metric SQL that diverged, a join that skews a population) that leaves every per-query check green. It is **keyed off the declared decomposition** — the contract owns *what* the identity is (operator + operand names, read straight from `decompositions[decomposition]`), while the caller supplies scalar SQL for the parent and each declared operand, owning *how* to measure each over its chosen slice — so no metric executor is assumed (that is the deferred `compose_metric_query`, which would later supply the SQL for free). Malformed input raises `ValueError` (no decomposition, out-of-range index, operand-key mismatch, unknown operator, wrong arity — all validated before any query runs); data conditions are *findings* (`reconciles=False`) — a NULL / empty / non-finite (`NaN` / `inf`) measurement, or a `ratio` zero denominator. `ReconciliationResult.reason` states only the mechanical condition and **never infers the cause** (that interpretation is agent-owned, the same boundary as the deferred diagnosis tool). The default `rel_tol=1e-4` is tight because decompositions are exact identities, so any gap beyond float/`FILTER`/`DISTINCT` noise is a real finding. Its intended home is CI: a hermetic per-PR regression guard plus a live-warehouse nightly drift detector (the run that actually catches drift).
 
@@ -925,10 +1070,10 @@ The spec is `0.2.0.dev0` with no tagged releases (apache/ossie#102), and the acc
 |---|---|---|
 | `DbtSource` | `manifest.json` | Metrics (+ `meta.tier` / `meta.indicator_kind` / `meta.domains`), models, columns |
 | `CubeSource` | Cube meta API or schema files | Metrics (+ `meta.tier` / `meta.indicator_kind` / `meta.domains`), dimensions |
-| `OssieSource` | Apache Ossie semantic model (YAML/JSON) | Datasets, fields, relationships, metrics; governance vocabulary from `custom_extensions` |
+| `OssieSource` | Apache Ossie semantic model (YAML/JSON) | Datasets, fields, relationships, metrics; governance vocabulary from `nonportable_extensions` |
 | `YamlSource` | Inline YAML definitions | Metric / table / relationship / `metric_impacts` definitions for teams not using dbt/Cube |
 
-`MetricDefinition`: `name`, `description`, `sql_expression`, `source_model`, `filters`, `domains`, `tier`, `indicator_kind`, `business_owner`, `operational_owner`, `last_reviewed`, `decompositions`, `drill_by`, `sensitivity`. `business_owner` / `operational_owner` / `last_reviewed` and `decompositions` / `drill_by` are parsed by `YamlSource`, and by `OssieSource` from its vendor `custom_extensions` block; `DbtSource` / `CubeSource` leave them unset/empty. `sensitivity` (v0.52.0+) is a list of `SensitivityProperty` (`name`, `description`, `shadow`, `expect`), parsed and validated by `YamlSource` only; `description` is required on every property, and load-time validation stops at shape — a shadow's tables are checked against the contract only at run time (`check_sensitivity`) and at CI time (`validate_sensitivity_tables`), since `YamlSource` holds no `DataContract` to check against at load. `Shadow`: `table`, `sql` — the one SELECT that replaces `table` while the property is checked, contract-authored and never put through the `Validator`.
+`MetricDefinition`: `name`, `description`, `sql_expression`, `source_model`, `filters`, `domains`, `tier`, `indicator_kind`, `business_owner`, `operational_owner`, `last_reviewed`, `decompositions`, `drill_by`, `sensitivity`. `business_owner` / `operational_owner` / `last_reviewed` and `decompositions` / `drill_by` are parsed by `YamlSource`, and by `OssieSource` from its vendor `nonportable_extensions` block; `DbtSource` / `CubeSource` leave them unset/empty. `sensitivity` (v0.52.0+) is a list of `SensitivityProperty` (`name`, `description`, `shadow`, `expect`), parsed and validated by `YamlSource` only; `description` is required on every property, and load-time validation stops at shape — a shadow's tables are checked against the contract only at run time (`check_sensitivity`) and at CI time (`validate_sensitivity_tables`), since `YamlSource` holds no `DataContract` to check against at load. `Shadow`: `table`, `sql` — the one SELECT that replaces `table` while the property is checked, contract-authored and never put through the `Validator`.
 `MetricImpact`: `from_metric`, `to_metric`, `direction`, `confidence`, `evidence`, `description`.
 `Decomposition`: `operator`, `operands`. `DrillDimension`: `dimension`, `column`. `IdentityEdge`: `from_metric`, `to_metric`, `operator`.
 `Relationship`: `from_`, `to`, `type`, `description`, `required_filter`, `preferred`. The `preferred` flag (default `False`) marks the canonical join when alternatives exist between the same table pair. `build_relationship_index` stable-sorts each adjacency list with preferred edges first, so `find_join_path` (BFS) and `get_relationships_for_table` both surface the canonical edge automatically. The flat list returned by `get_relationships()` deliberately keeps declaration order; that list feeds the prompt renderer, which renders `preferred="true"` as a per-edge attribute instead of via reordering.

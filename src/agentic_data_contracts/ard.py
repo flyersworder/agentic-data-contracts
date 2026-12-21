@@ -42,14 +42,32 @@ DATA_CONTRACT_ATTESTATION_TYPE = "data-contract"
 #: Fields kept out of the content-addressed bytes. ``semantic.source
 #: .expected_extras`` is a load-time lint policy — it does not change what the
 #: agent sees — so serializing it would move every published digest for a
-#: setting no consumer of the bytes can act on.
+#: setting no consumer of the bytes can act on. ``semantic.source.dialect``
+#: does change what the agent sees, but only through the expressions it
+#: chooses, which the frozen snapshot already carries; freezing clears it.
+#:
+#: ``semantic.sources`` is always ``None`` after freezing, and the per-entry
+#: ``name`` is spent there too; both are excluded so that no ``null`` moves an
+#: existing digest.
+#:
+#: ``digest`` and ``origin`` are excluded as well: ``digest`` is a load-time pin
+#: on the file and ``origin`` is a label, neither is semantics the agent sees,
+#: and serializing them, even as ``null``, would move every existing digest.
+#:
+#: ``sources`` is safe to exclude only because freezing folds it into ``source``;
+#: ``contract_canonical_bytes`` refuses a contract where it is still set.
 #:
 #: Excluded here rather than with ``Field(exclude=True)`` on the model: a
 #: field-level exclusion applies to *every* ``model_dump()``, which silently
 #: drops the declaration from an ordinary local round trip. The exclusion
 #: belongs to the digest, so it lives with the digest. Paths use pydantic
 #: **field** names, not aliases, even under ``by_alias=True``.
-_CANONICAL_EXCLUDE = {"semantic": {"source": {"expected_extras"}}}
+_CANONICAL_EXCLUDE = {
+    "semantic": {
+        "source": {"expected_extras", "dialect", "name", "digest", "origin"},
+        "sources": True,
+    }
+}
 
 
 def contract_canonical_bytes(contract: DataContract) -> bytes:
@@ -62,6 +80,13 @@ def contract_canonical_bytes(contract: DataContract) -> bytes:
     formatting and dict ordering).
     """
     contract.freeze_semantic_source()
+    # `sources` is excluded from the digest (see _CANONICAL_EXCLUDE), so a
+    # contract where freezing left it set would hash without its semantics.
+    if contract.schema.semantic.sources is not None:
+        raise ValueError(
+            "semantic.sources was not frozen into semantic.source; refusing to"
+            " content-address a contract whose digest would omit its semantics"
+        )
     # by_alias so the published, content-addressed bytes use the documented YAML
     # keys (e.g. ``schema``), not pydantic field names (``schema_``) — a non-library
     # consumer reads the same shape the contract was authored in.

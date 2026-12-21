@@ -112,6 +112,13 @@ class MetricDefinition:
     grain: str | None = None
 
 
+#: Relationship types whose join can match several rows on the side being
+#: aggregated, so ``RelationshipChecker`` warns about an aggregate across them.
+#: ``OssieSource`` reads it too: its keys may add this flag to a declared
+#: cardinality but never take it away (#176).
+FAN_OUT_TYPES = frozenset({"one_to_many", "many_to_many"})
+
+
 @dataclass
 class Relationship:
     from_: str  # "schema.table.column"
@@ -379,6 +386,20 @@ def _validate_convention(metric_name: str, decomp: Decomposition) -> None:
         )
 
 
+class _DecompositionCycleError(ValueError):
+    """A cycle in the identity graph, with its metrics for a caller to locate.
+
+    ``LayeredSource`` reads :attr:`members` to name the sources that declared
+    the cycle's decompositions; the message is unchanged for everyone else.
+    """
+
+    def __init__(self, path: list[str]) -> None:
+        super().__init__(f"metric decomposition cycle detected: {' -> '.join(path)}")
+        # *path* is the DFS stack plus the node that closed the loop, so the
+        # cycle starts where that node first appears.
+        self.members = path[path.index(path[-1]) : -1]
+
+
 def _assert_identity_acyclic(adjacency: dict[str, list[str]]) -> None:
     """DFS the identity graph; raise ``ValueError`` naming the first cycle found."""
     visiting: set[str] = set()
@@ -386,8 +407,7 @@ def _assert_identity_acyclic(adjacency: dict[str, list[str]]) -> None:
 
     def visit(node: str, stack: list[str]) -> None:
         if node in visiting:
-            cycle = " -> ".join([*stack, node])
-            raise ValueError(f"metric decomposition cycle detected: {cycle}")
+            raise _DecompositionCycleError([*stack, node])
         if node in visited:
             return
         visiting.add(node)

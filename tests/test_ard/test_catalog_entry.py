@@ -9,6 +9,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from agentic_data_contracts.ard import (
     build_ai_catalog,
     build_catalog_entry,
@@ -281,6 +283,54 @@ def test_expected_extras_is_absent_from_the_canonical_bytes(fixtures_dir: Path) 
     assert b"expected_extras" not in contract_canonical_bytes(contract)
 
 
+def test_dialect_is_not_digest_bearing(fixtures_dir: Path) -> None:
+    """``dialect`` chooses which expression the source yields, at load.
+
+    The frozen snapshot already holds that choice, so the digest covers its
+    effect; the setting itself must leave the content address where it was.
+    """
+    contract = _contract(fixtures_dir)
+    source = contract.schema.semantic.source
+    assert source is not None
+    source.dialect = "DUCKDB"
+    assert contract_digest(contract) == _PINNED_ROUNDTRIP_DIGEST
+    assert b"dialect" not in contract_canonical_bytes(contract)
+
+
+def test_digest_and_origin_are_not_digest_bearing(fixtures_dir: Path) -> None:
+    """A pin checks the file at load and ``origin`` is a label; neither is content."""
+    from agentic_data_contracts.core.pinning import semantic_source_digest
+
+    contract = _contract(fixtures_dir)
+    source = contract.schema.semantic.source
+    assert source is not None and source.path is not None
+    source.digest = semantic_source_digest(fixtures_dir / source.path)
+    source.origin = "https://gitlab.example/x"
+    assert contract_digest(contract) == _PINNED_ROUNDTRIP_DIGEST
+    canonical = contract_canonical_bytes(contract)
+    assert b"digest" not in canonical
+    assert b"origin" not in canonical
+
+
+def test_pinned_semantics_change_moves_digest(
+    fixtures_dir: Path, tmp_path: Path
+) -> None:
+    """The pin leaves the address alone, but the semantics it pins still move it."""
+    from agentic_data_contracts.core.pinning import semantic_source_digest
+
+    contract = _contract(fixtures_dir)
+    source = contract.schema.semantic.source
+    assert source is not None and source.path is not None
+    text = (fixtures_dir / source.path).read_text()
+    marker = "description: "
+    start = text.index(marker, text.index("metrics:")) + len(marker)
+    changed = tmp_path / "changed.yml"
+    changed.write_text(text[:start] + "CHANGED " + text[start:])
+    source.path = str(changed)
+    source.digest = semantic_source_digest(changed)
+    assert contract_digest(contract) != _PINNED_ROUNDTRIP_DIGEST
+
+
 def test_extras_change_the_contract_digest() -> None:
     """Extras are resident prompt text, so they belong to the contract identity.
 
@@ -329,3 +379,20 @@ def test_contract_without_convention_keeps_stable_canonical_bytes(
     payload = json.loads(contract_canonical_bytes(contract))
     decomp = payload["semantic"]["source"]["inline"]["metrics"][0]["decompositions"][0]
     assert decomp == {"operator": "product", "operands": ["volume", "rate"]}
+
+
+def test_canonical_bytes_omit_sources_and_name(fixtures_dir):
+    payload = json.loads(contract_canonical_bytes(_contract(fixtures_dir)))
+    assert "sources" not in payload["semantic"]
+    assert "name" not in payload["semantic"]["source"]
+
+
+def test_canonical_bytes_refuse_when_sources_survive_freezing(
+    fixtures_dir, monkeypatch
+):
+    # `sources` is excluded from the digest, so a freeze that failed to consume
+    # it would make the digest silently omit the contract's semantics.
+    dc = DataContract.from_yaml(fixtures_dir / "layered" / "contract.yml")
+    monkeypatch.setattr(DataContract, "freeze_semantic_source", lambda self, **kw: None)
+    with pytest.raises(ValueError, match="semantic.sources was not frozen"):
+        contract_canonical_bytes(dc)

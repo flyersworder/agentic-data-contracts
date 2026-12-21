@@ -1,0 +1,23 @@
+# Apache Ossie 0.3.0.dev0 product model `customers`, the second layer of
+# `contract.yml`. Its `customers` dataset overlaps the one `orders.ossie.yml`
+# declares and adds the `region` field, so the merged table is the union.
+version: "0.3.0.dev0"
+name: customers
+datasets:
+  - name: customers
+    source: warehouse.sales.customers
+    primary_key: [customer_id]
+    description: One row per customer
+    fields:
+      - name: customer_id
+        expression: {sql: customer_id}
+        datatype: Integer
+      - name: region
+        expression: {sql: region}
+        description: Sales region
+        datatype: String
+    metrics:
+      - name: customer_count
+        expression: {sql: COUNT(DISTINCT customers.customer_id)}
+        description: Distinct customers
+        datatype: Integer

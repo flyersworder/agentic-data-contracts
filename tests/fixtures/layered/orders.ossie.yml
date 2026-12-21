@@ -1,0 +1,46 @@
+# Apache Ossie 0.3.0.dev0 product model `orders`, one layer of the layered
+# contract in `contract.yml`. Declares the `orders -> customers` join and the
+# dataset-scoped metric `orders.revenue`; the `ai_context` entries make the
+# load carry an `ossie_ai_context` extras key through the merge.
+version: "0.3.0.dev0"
+name: orders
+ai_context:
+  instructions: "Use for order revenue analysis."
+datasets:
+  - name: orders
+    source: warehouse.sales.orders
+    primary_key: [order_id]
+    description: One row per order
+    ai_context:
+      synonyms: ["sales orders"]
+    fields:
+      - name: order_id
+        expression: {sql: order_id}
+        datatype: Integer
+      - name: customer_id
+        expression: {sql: customer_id}
+        description: Foreign key to customers
+        datatype: Integer
+      - name: amount
+        expression: {sql: amount}
+        description: Order amount
+        datatype: Decimal
+    metrics:
+      - name: revenue
+        expression: {sql: SUM(orders.amount)}
+        description: Total order revenue
+        datatype: Decimal
+  - name: customers
+    source: warehouse.sales.customers
+    primary_key: [customer_id]
+    description: One row per customer
+    fields:
+      - name: customer_id
+        expression: {sql: customer_id}
+        datatype: Integer
+relationships:
+  - name: orders_to_customers
+    from: orders
+    to: customers
+    from_columns: [customer_id]
+    to_columns: [customer_id]

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from enum import StrEnum
 from typing import Any, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+_SHA256_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 class Enforcement(StrEnum):
@@ -16,6 +19,10 @@ class Enforcement(StrEnum):
 
 
 class SemanticSource(BaseModel):
+    # Strict: a misspelled key (say ``digets``) must fail loudly. Silently
+    # ignoring it would drop a pin the author believes is enforced.
+    model_config = {"extra": "forbid"}
+
     type: str  # dbt | cube | ossie | yaml | custom
     # ``path`` references an external file; ``inline`` is a self-contained
     # snapshot of the semantics (YAML-source raw format) written by
@@ -41,6 +48,48 @@ class SemanticSource(BaseModel):
     # round-trips a contract locally would silently lose the declaration and get
     # back the warning it had silenced.
     expected_extras: list[str] | None = None
+    # Preferred expression dialect for an ``ossie`` source, threaded into
+    # ``OssieSource(dialect=...)``: an engine-specific
+    # ``nonportable_dialects`` entry in it beats the portable ``sql``. Ignored,
+    # with a warning, by the other loaders. A load-time choice like
+    # ``expected_extras``, and kept out of ``contract_digest`` the same way:
+    # the frozen snapshot holds the expressions it chose, so the digest already
+    # covers its effect. ``freeze_semantic_source`` clears it.
+    dialect: str | None = None
+    # Names this entry inside ``semantic.sources``, where it is required and
+    # unique; a single ``semantic.source`` ignores it. Layered load errors name
+    # the source by it. Kept out of ``contract_digest`` like ``dialect``
+    # (``_CANONICAL_EXCLUDE``): it is spent once the sources are merged and
+    # frozen, so serializing it, even as ``null``, would move existing digests.
+    name: str | None = None
+    # Expected ``sha256:<64 hex>`` digest of the file at ``path``, checked on
+    # load (see ``semantic_source_digest()`` in ``core.pinning``). Normalized to
+    # lowercase. Only meaningful with ``path``: an inline snapshot has no file
+    # to check.
+    #
+    # Must not reach ``contract_digest``: it is a check on *reading* the source,
+    # not part of what the agent sees, and a serialized field, even as ``null``,
+    # would move every existing digest. The exclusion lives in
+    # ``contract_canonical_bytes`` (``_CANONICAL_EXCLUDE``); the check itself
+    # runs in ``DataContract._load_semantic_source_from_file``.
+    digest: str | None = None
+    # Free-form label saying where the file came from (a URL, a repo ref). It is
+    # documentation for people, never read by the loader. Kept out of
+    # ``contract_digest`` for the same reason as ``digest``.
+    origin: str | None = None
+
+    @field_validator("digest")
+    @classmethod
+    def _digest_well_formed(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        normalized = v.strip().lower()
+        if not _SHA256_DIGEST.fullmatch(normalized):
+            raise ValueError(
+                f"digest must look like 'sha256:<64 hex>', got {v!r}; compute it"
+                " with semantic_source_digest()"
+            )
+        return normalized
 
     @model_validator(mode="after")
     def path_or_inline_required(self) -> Self:
@@ -48,6 +97,11 @@ class SemanticSource(BaseModel):
             raise ValueError(
                 "semantic.source must set either 'path' (an external file) or"
                 " 'inline' (a frozen snapshot) — got neither"
+            )
+        if self.digest is not None and (self.path is None or self.inline is not None):
+            raise ValueError(
+                "semantic.source 'digest' pins the file at 'path'; an 'inline'"
+                " snapshot cannot be checked, so drop 'digest' or use 'path'"
             )
         return self
 
@@ -194,11 +248,63 @@ class Domain(BaseModel):
 
 
 class SemanticConfig(BaseModel):
+    model_config = {"extra": "forbid"}
+
     source: SemanticSource | None = None
+    # An ordered list of named semantic sources, merged at load, as the layered
+    # alternative to a single ``source``. Always ``None`` after freezing, and
+    # kept out of ``contract_digest`` (``_CANONICAL_EXCLUDE``).
+    sources: list[SemanticSource] | None = None
     allowed_tables: list[AllowedTable] = Field(default_factory=list)
     forbidden_operations: list[str] = Field(default_factory=list)
     rules: list[SemanticRule] = Field(default_factory=list)
     domains: list[Domain] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _one_source_form(self) -> Self:
+        if self.sources is None:
+            return self
+        if self.source is not None:
+            raise ValueError(
+                "semantic sets both `source` and `sources` — pick one: use"
+                " `source` for a single source, `sources` for a layered list"
+            )
+        if not self.sources:
+            raise ValueError("semantic `sources` is empty — list at least one source")
+        seen: set[str] = set()
+        for i, entry in enumerate(self.sources):
+            if entry.name is None:
+                raise ValueError(f"semantic.sources[{i}] needs a `name`")
+            # A `use` value is stripped before it is matched, so a padded name
+            # could never be chosen, and a blank one names nothing.
+            if not entry.name.strip():
+                raise ValueError(
+                    f"semantic.sources[{i}] name is blank; rename it, since a"
+                    " `use` chooses a source by its name"
+                )
+            if entry.name != entry.name.strip():
+                raise ValueError(
+                    f"semantic.sources[{i}] name {entry.name!r} has leading or"
+                    " trailing whitespace, which a `use` cannot match; rename"
+                    f" it to {entry.name.strip()!r}"
+                )
+            if entry.name in seen:
+                raise ValueError(
+                    f"semantic.sources has a duplicate source name '{entry.name}'"
+                )
+            seen.add(entry.name)
+            # An inline snapshot is always read as yaml, so inside `sources`
+            # any other type would be ignored without a word and the entry
+            # loaded as a yaml overlay. A single `source` is left as it was.
+            if entry.inline is not None and entry.type.lower() != "yaml":
+                raise ValueError(
+                    f"semantic.sources entry '{entry.name}' has type"
+                    f" '{entry.type}' and an inline snapshot, but an inline"
+                    " entry is always read as a yaml source. Set `type: yaml`,"
+                    " or replace `inline` with a `path` to the"
+                    f" {entry.type} file."
+                )
+        return self
 
 
 class ResourceConfig(BaseModel):

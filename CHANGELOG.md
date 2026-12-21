@@ -2,6 +2,210 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.72.0] - 2026-12-13
+
+Three fixes to how semantic sources load and freeze. Two change what loads: an unknown key directly under `semantic:` is now a load error, and contract and semantic source files are always read as UTF-8.
+
+**Check your contracts before upgrading:** remove any key under `semantic:` other than `source`, `sources`, `allowed_tables`, `forbidden_operations`, `rules` and `domains`. None of the repository's 126 contracts with a `semantic:` block has one.
+
+**On Windows without UTF-8 mode, also re-save any contract or semantic source file that is not UTF-8** (for example cp1252 from an older editor): with non-ASCII text, such as German umlauts, it now fails to load instead of being read in the locale encoding.
+
+### Changed
+
+- **An unknown key under `semantic:` is a load error** (`extra="forbid"`, #190). A misspelt `soruces:` used to be dropped, loading the contract with no semantic source: no metric or join enforcement and no discovery tools. This completes the 0.71.0 change, which made source entries strict.
+
+### Fixed
+
+- **Contract and semantic source files are read as UTF-8 whatever the locale** (#191). `DataContract.from_yaml` and the `yaml`, `ossie`, `dbt` and `cube` loaders decoded with the locale encoding, so on Windows without UTF-8 mode a file with non-ASCII text failed to load or reached the prompt as mojibake. A non-UTF-8 file with non-ASCII text now fails: `SemanticSourceUnavailableError` for a semantic source, `UnicodeDecodeError` from `from_yaml`. Pinned files were already read as UTF-8.
+- **Freezing a single non-`yaml` source that sets `expected_extras` no longer produces a contract that fails to load** (#189). The `ossie` loader ignores the policy, but the snapshot rehydrates as `yaml`, which enforced it against the `ossie_*` sections the parser synthesized. As for layered sources, freezing now sets `expected_extras` to the extras the snapshot holds. A policy that already listed the `ossie_*` keys, and so reloaded before, narrows to the keys present. `expected_extras` is outside `contract_digest`, so no digest moves.
+
+## [0.71.0] - 2026-12-13
+
+Pinned semantic sources. A `semantic.source` or `semantic.sources` entry can carry the SHA-256 `digest` of its file, and the contract fails closed when the file differs from the pinned release, so a data product team's tag is the version an agent team's contract loads.
+
+**Source entries now reject unknown keys.** Check your contracts before upgrading: remove or move any extra key on a `semantic.source` or `semantic.sources` entry. None of the repository's 125 source entries has one. Pin `agentic-data-contracts>=0.71.0` wherever you use `digest`, since older versions ignore it without a word.
+
+### Added
+
+- **`digest` and `origin` on a source entry.** `digest` is `sha256:<64 hex>`; whitespace is stripped, any case is accepted, and it is stored lowercase. `origin` is free text, by convention the GitLab raw URL of the file at a release tag. Every contract-driven load reads a pinned file once, hashes it with line endings normalized (CRLF, then a lone CR, become LF; every other byte counts), decodes it as UTF-8, and parses that same text. A mismatch raises `SemanticSourceUnavailableError` saying the file differs from the pinned release, with both digests and the `origin`. Freezing verifies the pin, then clears `digest` and `origin`; both are excluded from `contract_digest`, so no existing digest moves.
+- **`semantic_source_digest(path)`**, exported from the package root, returns the digest as the check computes it.
+
+### Changed
+
+- **Source entries reject unknown keys** (`extra="forbid"`). A misspelt `digets:` is a load error instead of a silently unpinned source.
+- **An unpinned semantic source file that is not valid in the locale encoding now raises `SemanticSourceUnavailableError`** (fail closed), where it raised a raw `UnicodeDecodeError`, or a `ValueError` for a layered entry.
+- **The examples load their semantic source through the contract**, so they check pins. A side effect: the revenue example's own `expected_extras` is honored, so a spurious "top-level keys not interpreted" warning no longer prints.
+
+Follow-ups: #189, #190 and #191.
+
+## [0.70.0] - 2026-12-09
+
+`OssieSource` reads its `AGENTIC_DATA_CONTRACTS` vendor block the way a `yaml` source reads a metric, and names every key it does not read (#183). Before, the block read a fixed set of keys and dropped every other one without a log line, which broke the v0.63.0 rule that a source never loads less than it declares.
+
+### Fixed
+
+- **An unread key in the vendor block is named in a warning**, naming the model, at the top of `data`, in a metric entry, and inside its `decompositions`, `drill_by`, `sensitivity` and `metric_impacts` entries, with the nearest read key when there is one (`domian` → `domains`). A metric entry's `name`, `description`, `sql_expression` or `untranslated` gets its own warning: the Ossie metric supplies those, and the block's copy is not applied. Settings for a metric the model does not declare are still only named as applying to nothing. A top-level `relationships` gets its own pointer to a `yaml` entry under `semantic.sources`, since a `required_filter` or `preferred` has no Ossie home: its `annotations.relationships` for an edge the Ossie model declares, or its own `relationships` for a new one.
+- **`sensitivity`, `from_sql` and `grain` set in the vendor block load onto the metric.** A metric's entry is now parsed by `YamlSource`'s own parser, so the block reads every `MetricDefinition` field a `yaml` source does, and `sensitivity` is validated as it is there. A document that set them before, and saw them dropped, now loads them, and an invalid `sensitivity` entry now fails the load. A `from_sql` runs only if it aliases each table by its Ossie dataset's name and the expression's fields keep their columns' names; `validate_metric_from_sql` checks it, as for any source.
+
+### Changed
+
+- **`YamlSource`'s unread-key warnings and strict-mode errors suggest the nearest read key**, as the Ossie ones do, when one is close (`difflib` ratio 0.75 or more).
+
+## [0.69.0] - 2026-12-09
+
+A repeated mapping key in any YAML the library reads is a load error (#180). PyYAML keeps the last value of a repeated key and raises nothing, so the earlier value vanished before any validation saw it.
+
+**A file with a duplicate key stops loading.** That is the point, but check your contracts and semantic sources before upgrading. None of the 266 YAML files in this repository, the frozen DABStep artifacts included, has one.
+
+### Fixed
+
+- **Duplicate keys are rejected** in contracts (`DataContract.from_yaml`, `from_yaml_string`) and in `yaml` (overlays in `semantic.sources` included), `ossie` and `cube` semantic sources. Before, a second `required_filter: null` pasted into a relationship, or a second `metrics:` section, loaded with the earlier value erased and nothing logged. The error is a `yaml.YAMLError` naming the key, the line it first appeared on, and the file and line of the repeat; a semantic source with one fails closed as `SemanticSourceUnavailableError`, as a malformed source already does. Keys that load as the same value collide too: `on:` and `yes:` are both `True`. A key that overrides one brought in by a merge (`<<: *anchor`) is not a repeat; a repeat inside a merged mapping is. The JSON that `OssieSource` (a legacy `custom_extensions` string) and `DbtSource` (the manifest) parse is not covered.
+
+## [0.68.0] - 2026-12-09
+
+The fan-out warning fires on `many_to_many` joins (#176). A `many_to_many` join multiplies rows on both sides, but only `one_to_many` was flagged, so an aggregate across one drew no warning.
+
+**This changes what agents see.** Evaluation runs on either side of this release should not be pooled, as with v0.65.0:
+
+- An aggregate across a `many_to_many` relationship carries a warning it did not before. The DataAgentBench contracts under `experiments/dabstep-contract-eval/contracts-dataagentbench/` declare `many_to_many` relationships (DEPS_DEV_V1, PANCANCER_ATLAS) and are affected.
+- An Ossie relationship retyped as below shows its new type wherever relationships reach the agent (the system prompt and `lookup_relationships`), with or without an aggregate.
+
+### Fixed
+
+- **`RelationshipChecker` warns on an aggregate across a `many_to_many` join**, and the warning names the join type it saw: "Query aggregates across a many_to_many join (`orders` -> `tags`). ..." The `one_to_many` message is unchanged; `one_to_one` and `many_to_one` stay silent. The types that fan out are `FAN_OUT_TYPES` in `semantic/base.py`. Sources that can produce `many_to_many`:
+  - `YamlSource`, from `type: many_to_many`.
+  - `OssieSource`, when the declared keys show neither side unique, or from `cardinality: ManyToMany`, which the spec does not define.
+  - `CubeSource` and `DbtSource`, from `meta.relationship_type: many_to_many`. Neither tool's own relationship vocabulary has a many-to-many value.
+- **`OssieSource`: keys that add a fan-out flag the declared cardinality lacks override it.** Before, only keys reading `one_to_many` did. Now `orders -> customers` on `customer_id`, declared `ManyToOne` (or `OneToOne`) with `customers` keyed on `id`, reads as `many_to_many` and warns, where it read as declared and stayed silent though each order matches several customers. The contradiction is still named in a warning. This trusts the declared keys over the declared cardinality, as the `one_to_many` case already did: a join on a column that is unique but not declared as a key now warns.
+
+### Changed
+
+- **`OssieSource`: a declared cardinality that already fans out stands, whatever the keys read.** A declared `ManyToMany` whose `from` side is a key read as `one_to_many`; it now stays `many_to_many`. Both warn.
+
+### Notes
+
+- **Affected Ossie relationships change type.** A frozen contract records each relationship's type, so such a relationship gets a new `contract_digest` when refrozen. In `semantic.sources`, an overlay that restates the old type for such an edge (`type: many_to_one` for a contradicted `ManyToOne`) now conflicts with it on `type`; drop the overlay's `type`, or state the new one. Contracts without such a relationship are unaffected.
+
+## [0.67.0] - 2026-12-08
+
+Layered semantic sources (#174, Part B). A contract can list several semantic sources and merge them at load, so a data team can publish Ossie documents per data product and an agent team can add what only an agent needs without editing them.
+
+**Pin `agentic-data-contracts>=0.67.0` in any deployment that adopts `semantic.sources`.** `SemanticConfig` does not reject unknown keys, so a library older than 0.67.0 silently ignores `semantic.sources` and loads such a contract with no semantic source at all: no metric or join enforcement, and no discovery tools.
+
+### Added
+
+- **`semantic.sources`**, a list of entries each with a required, unique `name` plus the settings a single `source` takes. Setting both `source` and `sources`, or `sources: []`, is a load error, as is an `inline` entry whose `type` is not `yaml`, since an inline entry is always read as yaml, and a blank `name` or one with leading or trailing whitespace, which a `use` could never match. A `yaml` entry's file with a non-text top-level key (an unquoted `2024:`) fails at load with a request to quote it, since freezing could not write it. An error loading one entry is prefixed `semantic.sources entry '<name>': ...`, and a missing file fails closed with `SemanticSourceUnavailableError` naming the entry.
+- **`LayeredSource`** (`semantic/layered.py`), which merges the entries eagerly and runs decomposition, `drill_by` and `sensitivity` validation on the merged result. Those errors name the source that declared the failing field. Entities that two sources both declare are compared on enforced fields (for a metric impact, `direction` and `confidence`; its `evidence`, `description` and `last_reviewed` are first-wins); a difference is a load error naming both sources and every differing field, resolved by `use: <source name>`. A `use` that discards a losing source's `sensitivity`, `decompositions`, `drill_by`, `required_filter` or `preferred`, in whole or in part, logs a warning once annotations have applied. Where the chosen definition left the field unset it says how to annotate the value back, or to change the annotation's value when the overlay's annotation already set another; where it set the field, it says to change the chosen definition or choose another source. A sensitivity list that keeps every losing entry, or a value equal to the loser's, does not warn. A `use` must sit in the last conflicting source or a source listed after it, a `use` with no conflict is an error, and an entity declared twice, differently, inside one source is its own error that `use` cannot resolve. Descriptive text is first-wins.
+- **`annotations` in a `yaml` entry** after the first (on the first entry it is a load error, even an empty block), which fills unset fields on earlier sources' metrics, relationships and metric impacts from an allowlist, and appends `notes` to a description. Annotated values are parsed as additions are, under the entry's `expected_extras` policy, and their messages locate them as `annotations.metrics[<name>]`. A target that no earlier source declares is a load error, so an upstream rename fails the load.
+- **Reference checks on overlay additions.** Relationship endpoints and metric impacts are checked against the merged result only when the winning definition comes from a `yaml` entry. `ossie`, `dbt` and `cube` entries validate on their own.
+- **Freezing and the digest.** `freeze_semantic_source()` writes the merged result as one inline `source` and clears `sources`. `sources` and `SemanticSource.name` are excluded from the digest, and `contract_canonical_bytes` refuses to content-address a contract whose `sources` survived freezing.
+- **Bridge and prompt.** The bridge's `source_of_truth` is a list of paths for a `sources` contract, and the prompt's semantic-source fallback renders one entry per source.
+
+### Changed
+
+- **The Ossie composite-join skip warning** no longer advises declaring the join in a `YamlSource` overlay, which no source can express. Composite joins stay out until `Relationship` supports several columns.
+
+### Notes
+
+- **No digest changes for contracts without `sources`.** The pinned round-trip digest is unchanged.
+
+## [0.66.0] - 2026-12-08
+
+`OssieSource` reads the Ossie `0.3.0.dev0` core spec (#174), checked against apache/ossie commit `f990f4d` (2026-12-08). Three upstream changes since v0.63.0 each made a current-spec document fail to load or load as less than it says, without a warning. Part B of #174, layering several semantic sources in one contract, is not in this release.
+
+### Fixed
+
+- **A metric written only in `nonportable_dialects` no longer fails the load** (apache/ossie#817 renamed `expression.dialects`). Before, the whole document was refused with "has no expression". Fields read the new key too, so a field written only in a dialect registers its column again.
+- **Our vendor block under `nonportable_extensions` is read** (apache/ossie#522 renamed `custom_extensions` and made `data` an object). Before, it was never read, so a metric's `domains`, `tier`, owners, `decompositions`, `drill_by` and the metric-impact graph were dropped with no warning. Other vendors' blocks under the new key are carried in extras again, under the unchanged `ossie_custom_extensions` and `ossie_entity_extensions` keys.
+- **`Relationship.cardinality` is read** (apache/ossie#794). Before, an explicit `OneToMany` on a `to` dataset with no keys read as `one_to_one`, which turned the fan-out check off. A declared cardinality is the type, except that when the dataset keys read `one_to_many` that is the type: the fan-out check fires only on `one_to_many`, so keys can add that flag and never take it away. A declaration the keys contradict is named in a warning. With no cardinality, or an unknown value (named in a warning), the type is read off the keys as before. `OneToMany`, `one_to_many` and `one-to-many` are all accepted; `ManyToMany`, which the spec does not define, is read as `many_to_many` with a warning.
+
+### Added
+
+- **`semantic.source.dialect`.** A contract can now choose the expression dialect of an `ossie` source, as `OssieSource(dialect=...)` already could. Without it, the portable `sql` always beat an engine-specific `nonportable_dialects` entry. It is not part of `contract_digest`: `freeze_semantic_source` snapshots the expressions it chose and clears the setting, so published digests do not move. On any other source type it is ignored with a warning. Versions before 0.66.0 ignore the key silently and load the portable expression.
+- **Load warnings for document drift.** A root `version` other than `0.3.0.dev0`, `0.2.0.dev0` or `0.1.1` is named (an absent one is not, as a document from before apache/ossie#691). A model-level key the spec does not define is named instead of being dropped.
+
+### Changed
+
+- **Legacy Ossie shapes are still read, each with one warning per document** that names the current spelling and counts its uses: the `semantic_model` list (already warned since v0.63.0), `expression.dialects`, and `custom_extensions` with a JSON-string `data`. When an expression carries both `dialects` and `nonportable_dialects`, the legacy key is ignored; extension blocks under both spellings are merged, the current key's block kept for a vendor in both. Either case is warned about. A key beside a legacy `semantic_model` list, other than `version` and the old root `dialects` / `vendors` declarations, is named instead of vanishing. A document that uses only the legacy spellings loads with the same content as before, plus these warnings, so a contract frozen from it keeps its digest.
+
+### Documentation
+
+- README and `docs/architecture.md` name the supported spec commit and version, list the legacy shapes still read, document `semantic.source.dialect`, and describe the side-by-side cardinality rule. The governance example now writes the vendor block as `nonportable_extensions` with object `data`.
+
+## [0.65.0] - 2026-11-29
+
+Shortens an agent's path to a metric definition (#139). Governed agents spent more turns than the same agent given plain SQL access, for the same accuracy: they browsed with `list_metrics` to learn metric names and inspected every query before running it. The domain and metric lookups just before a metric query are the step that earns accuracy, so they stay; the hops around them go.
+
+### Added
+
+- **Metric names in the prompt index, from the contract's semantic source.** Each `<domain>` lists its member metrics by name (a metric in several domains is listed under each), and metrics outside every cataloged domain are listed in one `<other_metrics>` group. Descriptions are never added: a metric description is often a paragraph. The agent can go straight to `lookup_domain` / `lookup_metric` without a `list_metrics` call to learn names.
+- **`XmlPromptRenderer(metric_index_threshold=...)` and the class constant `METRIC_INDEX_THRESHOLD = 200`.** Above that many index entries (a metric in three domains counts three times) the names are dropped: domains render as before with `metric_count`, and a contract without domains renders a count line. `None` never drops names. `renderer.metric_index_threshold` reads as the resolved value and can be set after construction. Left unset, it follows `metric_detail_threshold`: `metric_detail_threshold=None` means "never drop names" too, resolved at render time, and a subclass's `METRIC_INDEX_THRESHOLD` (including one that never calls `super().__init__()`) is honoured.
+
+### Changed
+
+- **`to_system_prompt()` loads the contract's semantic source by default**, the same default as `create_tools()`, so the prompt names the metrics the tools already know. Before, it rendered without a source unless one was passed. **This changes the prompt of every caller whose contract configures a source**, on upgrade and with no code change: it gains the metric index and the new hints below. It also reads the source file on each call unless you pass a loaded source: load it once and pass it to both `create_tools()` and `to_system_prompt()`. A declared source that cannot be loaded now raises `SemanticSourceUnavailableError` from `to_system_prompt()` too, failing closed as `create_tools()` does; before, the prompt rendered without it.
+- **Known side effect: metric names in the prompt can steer how a smaller model reads an ambiguous question.** On DABStep's frozen contract, "for the 12th of the year 2023" (day 12) was read as December much more often with names listed, because six of the ten `fees` metrics have "month" in their names. With names listed, glm-5.3-flash got 0 of 12 such runs right, qwen3.8-flash and claude-haiku-5.5 7 of 12, and gpt-6-luna 12 of 12. Without names, Haiku got 11 of 12 and Luna 12 of 12. Elsewhere accuracy held, and runs were cheaper. If your metric names lean on a term your users' questions leave ambiguous, pass `semantic_source=None` or a lower `metric_index_threshold`. Details are in `docs/architecture.md` ("Metric Index in the Prompt").
+- **`semantic_source=None` renders the v0.64.0 prompt.** Pass it explicitly to opt out. That rendering, including the domain hint naming `lookup_domain` / `lookup_metric`, is pinned byte-for-byte by golden tests, and so is a source with no metrics. A contract with no `semantic.source` renders as before.
+- **`bridge.compile_to_contract(dc, *, semantic_source=...)`** takes the same keyword and default for the contract's instructions.
+- **With a source, the metric hints name no tool.** A host may wire a subset of the tools, and a disabled tool would leave a dangling reference. Each hint keeps the "look it up before computing" constraint; with domains it also says the domain's description holds rules that apply to its metrics. A prompt-snapshot test of a source-passed prompt will see the new hint text.
+- **`metric_detail_threshold` now drops descriptions, not names.** A contract without domains and with more metrics than the threshold (default 20) listed only a count; it now lists every name, without descriptions, up to the index threshold. A caller who already passes a source to such a contract with 21-200 metrics gets the names added; the INFO log it already saw on every render now says descriptions were omitted and names are still listed, instead of saying agents "must call list_metrics". Every degradation log says what was omitted and which argument restores it.
+- **Tool descriptions rewritten as contracts in plain register.** Each says what the tool returns, when to use it and what it does not return, and each clause appears only when the capability it names exists. Input schemas are unchanged.
+  - `inspect_query` says inspecting first is optional, since `run_query` applies the same checks; when `max_retries` is set it adds that a blocked or failed `run_query` spends a retry and `inspect_query` does not. Its "use this before spending retry budget" line, which read as "inspect every query", is gone.
+  - `run_query` says the checks run first and a blocked query is not run, and names no other tool outside the metric clause (which names `lookup_metric`). With an adapter, it mentions the query timeout and result checks only when the contract declares them: the timeout says the query is stopped only for an adapter that can cancel (`TimeoutAdapter`), and result checks are described by their enforcement (can block the result, add warnings, or are logged).
+  - `lookup_metric` and `lookup_domain` carry the point-of-use cue: use them before writing SQL that computes a metric, because the definition and the domain's rules are governed. `lookup_domain`'s "before querying", which read as every query, is gone.
+  - `describe_table` and `preview_table` state what they return, with an adapter; `preview_table` states its default and row cap (at most 100, or `max_result_rows` when lower). Without an adapter, both say what they are and nothing more, since they return an error.
+  - `list_metrics` is for browsing when the metric's name is not known (a cue it carries only when metrics exist); `lookup_relationships` says to use it when a query joins tables, when the source declares relationships.
+  - The metric constraint on `run_query` / `inspect_query` and the precedence clause on `run_query` drop `MUST` / `never` and give their reason. Callers asserting on exact description text need to update; `_PROTOCOL_METRIC_ORDERING` and `_PROTOCOL_PRECEDENCE` still hold the two clauses.
+
+### Documentation
+
+- **README: "Recommended production setup".** Load the semantic source once and pass it to both `create_tools()` and `to_system_prompt()`, and a system-prompt sentence that asks for the domain and metric lookups before a metric query without requiring an inspect before every query, with the `max_retries` trade-off. The README quickstarts and the three examples' SDK paths load the source once and pass it to both the tools and `to_system_prompt()`. The revenue example prints the metric index, and its golden output covers it.
+- The evaluation harness's notes on the library's tool descriptions are marked "as of adc ≤ 0.64": they describe what the published runs saw.
+- The per-feature design spec is folded into `docs/architecture.md` ("Metric Index in the Prompt"): rationale, rejected alternatives, thresholds, and the before/after check.
+
+### Internal
+
+- **Dependency refresh.** The root lock takes 23 updates, among them `pydantic-ai-slim` 2.71.0 -> 2.77.0, `sqlglot` 30.33.0 -> 30.35.0 (Layer 1 static analysis), `duckdb` 2.0.0 -> 2.0.1, `anthropic` 2.11.0 -> 2.14.0, `claude-agent-sdk` 0.2.185 -> 0.2.189, `langchain-core` 1.8.3 -> 1.8.5 and `httpx` 0.28.1 -> 0.29.0. No declared floor moves; the lowest-floor suite passes on 3.12 and 3.13, and `uv-secure` reports no advisories. DuckDB 2.0.1 estimates the revenue example's region query at 3 rows (its actual count) instead of 1, so that example's golden `inspect_query` line changes. `experiments/mermaid-joinpath-eval` is upgraded separately (`openai` 3.55.1 -> 3.60.0, `sqlglot` 30.33.0 -> 30.35.0; its 37 tests pass). `experiments/dabstep-contract-eval` takes only the self version: its lock pins the third-party versions of the paper's evaluation panel. It installs this library editable from the repo, so a rerun from v0.65.0 sees the new tool descriptions; its rows record `adc_version`, and runs on either side of 0.65 should not be pooled. Its governed arms pass `semantic_source=None`, so their prompts stay as the published runs saw them.
+- **Pre-commit hooks bumped** (ty; ruff was current). The pinned revs live in `.pre-commit-config.yaml`.
+
+## [0.64.0] - 2026-11-19
+
+### Compatibility
+
+- **DuckDB 2.0 is tested and supported.** The `duckdb` extra was already unbounded above, so a fresh install picked 2.0 up; the lock now moves to it (1.5.6 -> 2.0.0), and the suite also passes at the declared floor. One behaviour change reaches tool output: `inspect_query`'s `estimated_rows` is DuckDB's own cardinality estimate for the plan's root, and 2.0 no longer estimates below 1, so a query 1.5 estimated at 0 rows now reports 1. The revenue example's golden output changes accordingly.
+- **A DuckDB 2.0 connection holds about 50 native threads until it is closed**, up from about 10 in 1.5. A `DuckDBAdapter` that is dropped without being closed keeps them until Python's cyclic garbage collector frees it. A process that builds many adapters should close each one when done, with the new `close()` below.
+
+### Added
+
+- **`DuckDBAdapter.close()`, and the adapter is a context manager** (`with DuckDBAdapter(path) as db:`). `close()` waits for a query another thread is running on the connection, since it takes the adapter's lock (from async code, call it as `await asyncio.to_thread(adapter.close)` so the wait does not block the event loop), and releases the native threads and a file database's lock. Closing twice is a no-op. It is not part of the `DatabaseAdapter` protocol, so custom adapters are unaffected.
+
+### Internal
+
+- **Dependency refresh.** The root lock takes 51 updates, including major versions of `duckdb` (2.0.0), `anthropic` 1.13.0 -> 2.11.0, `logfire-api` 5.1.1 -> 6.0.0 and `websockets` 16.1.1 -> 17.4, plus `sqlglot` 30.22.0 -> 30.33.0 (Layer 1 static analysis), `pydantic-ai-slim` 2.55.0 -> 2.71.0, `langchain-core` 1.6.9 -> 1.8.3 and `claude-agent-sdk` 0.2.165 -> 0.2.185. `opentelemetry-api` is at 1.45.2 for GHSA-mf5v-w3w3-f6cg. No declared floor moves. `experiments/mermaid-joinpath-eval` is upgraded separately (`openai` 3.19.2 -> 3.55.1, `sqlglot` 30.19.0 -> 30.33.0; its 37 tests pass). `experiments/dabstep-contract-eval` takes only the self version, as its lock stays pinned for the paper's evaluation panel.
+- **Pre-commit hooks bumped** (ruff and ty; the pinned revs live in `.pre-commit-config.yaml`).
+- **The test suite closes every DuckDB connection a test opens**, through an autouse fixture in `tests/conftest.py`; the two module-scoped connection fixtures, set up before it, close their own. Fixtures never closed their adapters, so under DuckDB 2.0 the leaked threads reached macOS's per-process cap of 4,096 partway through the suite and later tests failed with "can't start new thread".
+- **The `examples` golden files are scrubbed by one script, `scripts/scrub_example_output.py`**, which the CI job and `scripts/regen_examples.sh` both call; the two kept separate copies of the rules. It adds the session timing: `elapsed_seconds` is masked, being wall-clock time since a session's first call, which is 0.0 locally but crossed 0.05s on a CI runner; and `seconds_remaining` is written as `<budget>-T`, the budget recovered as the sum of the two, so the configured `max_duration_seconds` is still diffed however slow the runner. Keys match in either quote style, since the revenue example prints one report as a Python dict. `regen_examples.sh` writes its raw output to a `mktemp` file instead of a fixed `/tmp` path.
+
+## [0.63.0] - 2026-11-07
+
+### Fixed
+
+- **`OssieSource` reads current-spec Ossie documents.** apache/ossie#383 made a document one model, with `name` and `datasets` at the root, and the spec no longer accepts the earlier `semantic_model` list. `OssieSource` read only that list, so a current-spec document loaded as a source with no tables, metrics or relationships, and nothing reported it. The contract's own allowlist and forbidden operations were still enforced; the agent lost the metrics and joins. NVIDIA Auto-Ontology's Ossie export is in the current shape, and its real converter output is now a test fixture. A document in the legacy shape is still read and logs a warning.
+- **An Ossie table schema lists the physical columns its fields read.** A field is a name over an expression, and the field's name was registered as the column. A field `customer_name` over the column `name` registered `customer_name`, so the agent was told to select a column the table does not have, and a computed field such as `net_total` (`subtotal - discount`) was listed as a column too. The column is now the one the expression reads, in plain, backtick or bracket quoting; a computed field, a keyword such as `current_date` and an unparseable expression register none. Relationship endpoints are mapped the same way; a relationship that joins on a computed field is skipped with a warning. Metric expressions still name fields, so the bridge is in `describe_table`: a renamed column's description ends `(Ossie field: customer_name)`, and a table's lists its computed fields as `net_total = subtotal - discount`. Every fixture named its fields after their columns, so nothing caught this until a real export.
+- **A metric written with only `expression.sql` has an expression.** The spec added `sql` as the primary portable expression (apache/ossie#617); such a metric loaded with an empty `sql_expression`. `sql` is read as Ossie SQL and overrides a `dialects` entry for `OSSIE_SQL_2026`. `ANSI_SQL` is still preferred over both. Dialect names, the caller's `dialect=` included, are now compared ignoring case, so the spec's `OSSIE_SQL_2026` and the proposal's `Ossie_SQL_2026` name one dialect.
+- **Vendor blocks on datasets, fields, metrics and relationships are carried.** The schema allows `custom_extensions` on each, and only the model-level list was read; the rest were dropped silently. They are now in `get_extras()["ossie_entity_extensions"]`, keyed by model, entity kind, entity name, then vendor. NVIDIA Auto-Ontology puts each metric's physical SQL there. Our own block is still read only at the model level; one found on an entity is named in a warning.
+
+### Added
+
+- **A BI formula is never handed to the agent as SQL.** When no preferred dialect is present, an Ossie metric fell back to its first declared expression, whatever its language, so a Tableau export's `SUM([Profit])` reached `lookup_metric` as the metric's SQL. The fallback now skips the formula languages in Ossie's dialect registry (`TABLEAU`, `DAX`, `MDX`, `MAQL`, `SIGMA`, `THOUGHTSPOT`, `HOLISTICS_AQL`, `SPARQL`); asking for one with `dialect=` still returns it, and an unregistered dialect is still a fallback. A metric written only in those is kept with an empty `sql_expression` and an `untranslated` reason quoting each formula, as dbt and Cube report a metric they cannot express. A field written only in one registers no column.
+- **Dataset-scoped Ossie metrics** (`datasets[].metrics`, apache/ossie#591), which were not read. Each is named `dataset.metric`, the form the spec references it by. Our vendor block's `metrics` reaches it by that name, and a key in the bare form is named in a warning that suggests the scoped one. Its expression is passed through unchanged, as a model-scoped one's is.
+
+### Changed
+
+- **An Ossie document is refused at load when it would load as less than it declares**, with a `ValueError` naming what is missing, instead of loading empty or partial. That covers a document with neither `datasets` at the root nor a `semantic_model` list, an empty `semantic_model` list, a document with both, a model with no datasets, a dataset, field or metric with no name, and a metric with no expression. A field with no expression, which the spec also requires, is still read, with its name as its column.
+- **A `drill_by` in our Ossie vendor block names a physical column.** It is validated against the table schema, which now holds physical columns, so a `drill_by` written with a renamed field's name (`orders.customer_name` for a field over `cust_nm`) now fails at load with "unknown column". It named a column the table does not have; write the column instead.
+- **Silent drops in an Ossie document are now named in a warning:** a key in our vendor block that matches no metric (its owners, tier and decompositions applied to nothing), a vendor listed twice in one `custom_extensions` list (the later block wins), and a duplicate metric name (lookups return the first).
+
 ## [0.62.1] - 2026-10-16
 
 ### Fixed

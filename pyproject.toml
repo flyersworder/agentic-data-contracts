@@ -1,6 +1,6 @@
 [project]
 name = "agentic-data-contracts"
-version = "0.62.1"
+version = "0.72.0"
 description = "YAML-first, domain-driven data governance for AI agents"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -187,3 +187,18 @@ exclude = ["experiments", ".venv"]
 # validation/) as a private import. No import form avoids it, and ty does not
 # flag it. Silence only this one rule -- attribute and type checks stay on.
 reportPrivateImportUsage = "none"
+
+# The security job (`uvx uv-secure uv.lock`) reads this table.
+# orjson: four advisories published 2026-12-08..10 affect every release up to
+# 3.13.0, the latest, with no fixed version yet. orjson is never imported here;
+# it reaches the lock only through the optional `langchain` extra
+# (langsmith, langgraph-sdk), and the lock governs CI and development, not
+# what users resolve. Unused ignores fail the job, so once a fixed orjson lands
+# in uv.lock this entry must be deleted -- it cannot linger.
+[tool.uv-secure.vulnerability_criteria]
+ignore_vulnerabilities = [
+    "PYSEC-2026-4403",
+    "PYSEC-2026-4404",
+    "PYSEC-2026-4405",
+    "PYSEC-2026-4406",
+]

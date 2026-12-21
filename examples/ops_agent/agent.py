@@ -43,9 +43,8 @@ import os
 import sys
 from pathlib import Path
 
-from agentic_data_contracts import DataContract, create_tools
+from agentic_data_contracts import DataContract, SemanticSource, create_tools
 from agentic_data_contracts.adapters.duckdb import DuckDBAdapter
-from agentic_data_contracts.semantic.yaml_source import YamlSource
 
 EXAMPLE_DIR = Path(__file__).parent
 
@@ -122,7 +121,8 @@ def main() -> None:
     )
 
     dc = DataContract.from_yaml(EXAMPLE_DIR / "contract.yml")
-    semantic = YamlSource(EXAMPLE_DIR / "semantic.yml")
+    semantic = dc.load_semantic_source()
+    assert semantic is not None
 
     db_path = EXAMPLE_DIR / "sample_data.duckdb"
     if not db_path.exists():
@@ -140,13 +140,15 @@ def main() -> None:
     print(f"Caller: {args.caller}\n")
 
     try:
-        asyncio.run(_run_with_sdk(dc, tools, prompt))
+        asyncio.run(_run_with_sdk(dc, semantic, tools, prompt))
     except (ImportError, AttributeError):
         print("claude-agent-sdk not available. Running demo mode.\n")
         asyncio.run(_run_demo(dc, semantic, tools, prompt, args.caller, adapter))
 
 
-async def _run_with_sdk(dc: DataContract, tools: list, prompt: str) -> None:
+async def _run_with_sdk(
+    dc: DataContract, semantic: SemanticSource, tools: list, prompt: str
+) -> None:
     from claude_agent_sdk import (  # type: ignore[import]
         AssistantMessage,
         ClaudeAgentOptions,
@@ -196,7 +198,7 @@ async def _run_with_sdk(dc: DataContract, tools: list, prompt: str) -> None:
         opts_kwargs["system_prompt"] = {
             "type": "preset",
             "preset": "claude_code",
-            "append": f"{ops_policy}\n\n{dc.to_system_prompt()}",
+            "append": f"{ops_policy}\n\n{dc.to_system_prompt(semantic)}",
         }
         print(
             f"[plugin overlay] data-plugin skills enabled from {plugin_path} "
@@ -204,7 +206,9 @@ async def _run_with_sdk(dc: DataContract, tools: list, prompt: str) -> None:
         )
     else:
         # Governed-tools-only path (default). Plain-string prompt works on any SDK.
-        opts_kwargs["system_prompt"] = f"{ops_policy}\n\n{dc.to_system_prompt()}"
+        opts_kwargs["system_prompt"] = (
+            f"{ops_policy}\n\n{dc.to_system_prompt(semantic)}"
+        )
         if plugin_path is None:
             print(
                 "[plugin overlay] disabled — set DATA_PLUGIN_PATH to a local "
@@ -227,7 +231,7 @@ async def _run_with_sdk(dc: DataContract, tools: list, prompt: str) -> None:
 
 async def _run_demo(
     dc: DataContract,
-    semantic: YamlSource,
+    semantic: SemanticSource,
     tools: list,
     prompt: str,
     caller: str,

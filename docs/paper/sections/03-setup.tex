@@ -1,4 +1,4 @@
-% The setup, shared by both builds; Appendix N (N-system.tex) holds the
+% The setup, shared by both builds; Appendix D (D-system.tex) holds the
 % tools, the experiments table and the arm list in full.
 \section{Setup}
 \label{sec:system}
@@ -199,7 +199,7 @@ repeats measure variance on every model. Four more models ran the ablation
 once each: \mGLM{} (\texttt{glm-5.3-flash}), \mDS{}
 (\texttt{deepseek-v4-flash}), \mSON{} and \mGPT{} (\texttt{gpt-5.6-sol});
 \mDS{} lost 29\%
-of its rows to rate limiting\ifextended{} (\appref{app:truncation})\fi{} and is reported on its 279 complete tasks.
+of its rows to rate limiting (\appref{app:details}) and is reported on its 279 complete tasks.
 Within a run everything but the arm is fixed, and arms ran together within
 each repeat except where a table or the text marks a result as coming from a
 separate run (\appref{app:system}). Table~\ref{tab:coverage} shows which
@@ -230,7 +230,7 @@ submitted to the leaderboard check the reconstruction:
 against the withheld golds the contract still leads the manual, by 33.1
 points on the benchmark's 378 hard tasks on \mGLM{}, and
 our golds are 3.0 to 5.7
-hard-task points lenient on both arms (\appref{app:leniency}). Answers are
+hard-task points lenient on both arms (\appref{app:golds}). Answers are
 graded by DABStep's own scorer applied to the agent's whole final message;
 this is the \emph{official} view. \mQwen{} often states its working and then
 the answer as its last paragraph, which the official view marks wrong. The
@@ -349,7 +349,7 @@ All & 98 & 56 & 30 & 12 & \\
 \end{tabular}}
 \caption{All 98 predictions by family of experiments, and
 where this paper reports from each family; the rest of each family, and
-the constructed procedures, are in \ifextended Appendices~\ref{app:dab} to~\ref{app:chain}\else the extended version~\cite{extended}\fi.}
+the constructed procedures, are in \ifextended Appendices~\ref{app:dab} to~\ref{app:chain}\else the extended version~\cite{extended}\fi{} and the experiment record~\cite{record}.}
 \label{tab:ledger}
 \end{table}
 \fi

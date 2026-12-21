@@ -24,17 +24,17 @@ data dictionary; delivery is engineering. A practitioner deciding where
 to spend needs to know which of the two bought the gain.
 
 This paper evaluates one such layer with the knowledge held equal: before
-any comparison, the layer and its baseline are made to state the same facts
-in the same words. In the four settings we tested, two public benchmarks
-and two experiments on constructed questions, delivering that knowledge
+any comparison, we make the layer and its baseline state the same facts
+in the same words. In the four settings we tested (two public benchmarks
+and two experiments on constructed questions), delivering that knowledge
 through the layer's lookup tools then shows no detectable end-to-end
 accuracy lead (Section~\ref{sec:grading}) over pasting it into the prompt.
 Where we had fixed a bound in advance, a lead of 5 points is ruled out; in
 the other three settings the routes score within 4 points of each other. Plain wording is part of the condition: with our contract's
-original wording, lookup led its paste by 10 points on one model. What
-lookup buys is lower cost and more capacity as the knowledge grows, and a
+original wording, lookup led its paste by 10 points on one model. Lookup
+buys lower cost and more capacity as the knowledge grows, and a
 log of what was fetched. Where
-the knowledge was not equal, the confound was large. On
+the knowledge differed, the confound was large. On
 DABStep~\cite{dabstep} our layer leads the benchmark's own documentation by
 20 to 41 points on the hard tasks, and two notes added to that
 documentation, six sentences stating two facts it omits, close 90\% of the
@@ -75,8 +75,8 @@ Table~\ref{tab:example} shows two invented rules and one payment. Does rule A
 apply? The benchmark's manual says that a \emph{null} field applies to
 all values, as rule A's \texttt{is\_credit} does. Rule A's
 \texttt{account\_type} is not null but an empty list, of which the manual
-says nothing; in the data, an empty list is how ``all'', a wildcard, is
-stored for such fields. And if both rules apply, what does the payment cost?
+says nothing; in the data, such fields store ``all'', a wildcard, as an
+empty list. And if both rules apply, what does the payment cost?
 The manual gives the fee of one rule and never says what happens when
 two match; the benchmark's reference answers add them up. An agent that
 follows the manual with care can drop rule A, or keep one rule of the two,
@@ -182,8 +182,8 @@ contract where the manual had been 41 below. On GPT-6 sol and Qwen~3.8 the
 noted manual ends above the contract (exploratory; not detectably under DABStep's official scorer on Qwen). Further predictions held. A note of
 the same length that states nothing new moves luna by 0.2 points. On 120
 new total-fee questions the summing note lifts luna by 58 and 68 points. And
-when Qwen's cap of 40 tool calls, which it often reached without the note,
-is doubled, the note's lift moves from 46 to 43. Two cautions remain. The notes
+doubling Qwen's cap of 40 tool calls, which it often reached without the note,
+moves the note's lift from 46 to 43. Two cautions remain. The notes
 show what suffices, not what the lead consists of: no arm removes the facts
 from the contract. And on DABStep's own tasks most of the summing note's
 lift is in the question templates of the failures we read.
@@ -209,8 +209,8 @@ which lifts two models by 14 to 16 points over the bare schema. A contract
 a model compiled from it adds nothing: looked up, it scores within 4 points of the
 knowledge base pasted (a bound not fixed in advance). The DABStep
 pattern, a few facts shared by many tasks, did not recur. Two model raters
-who saw the reference answers find the answer left open by LiveSQLBench's
-documentation on 132 of 302 tasks, but corrections written from 27 tasks did
+who saw the reference answers find that LiveSQLBench's documentation leaves the
+answer open on 132 of 302 tasks, but corrections written from 27 tasks did
 not detectably carry to 28 others. In constructed tests an author model
 with the data open recovered most hidden encodings, like DABStep's first
 fact, and never the one hidden convention. Without reference answers,

@@ -51,7 +51,7 @@ The rewrite of 2026-09-06 fixed these; keep them.
   the submission cites the arXiv version for it.
 - **Appendix vs experiment record.** The appendix holds only what a claim
   in the body rests on and FINDINGS.md does not hold (the gold
-  reconstruction, the prediction index, the arms and experiments, the
+  reconstruction, the prediction index, DataAgentBench, the arms and experiments, the
   notes, the multiplicity notes, the chain sweep). Anything else is cited
   from FINDINGS by section title: `\cite[``<heading>'']{record}`, with the
   heading copied exactly so a reader can search for it.

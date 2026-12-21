@@ -7,8 +7,8 @@ reconstruct them from the leaderboard's own published artifacts, and because
 this is the one component a reader cannot check independently, we describe
 it in full.
 
-Every submission to the DABStep leaderboard publishes a per-task file
-containing, for each task, the submitted answer and whether the official
+Every submission to the DABStep leaderboard publishes a file
+giving, for each task, the submitted answer and whether the official
 grader marked it correct. At the time of reconstruction the corpus held
 2{,}199 such submissions. Reconstruction proceeds by plurality over
 \emph{officially-graded-correct} answers only:
@@ -24,13 +24,13 @@ grader marked it correct. At the time of reconstruction the corpus held
       plurality of admitted votes. Median realised share: 0.981.
 \end{enumerate}
 
-After excluding five tasks whose consensus answer manual verification showed
-to be wrong, this yields golds for 401 of 450 tasks (332 hard, 69 easy).
+Manual verification showed the consensus answer wrong on five tasks;
+excluding them leaves golds for 401 of 450 tasks (332 hard, 69 easy).
 Consensus inherits the leaderboard's errors, and we found some.
 
 \paragraph{Independent verification.} Consensus can be wrong, so we checked it
-against the database. The largest template
-families, the three fee-average question shapes, were recomputed directly
+against the database. We recomputed the largest template
+families, the three fee-average question shapes, directly
 from DuckDB using the matching rule documented in \texttt{manual.md}. All 59
 reconstructed golds reproduce exactly.
 
@@ -48,10 +48,10 @@ the claim.
 \paragraph{External validation.} A leaderboard submission converts the
 argument into a measurement, because every submission returns per-task
 official verdicts on the exact answers we scored against reconstructed
-golds. We ran that check on both arms of the main contrast. Sweeps of
-\armC{} and \armM{} over all 450 tasks on \mGLM{}, at the same commit, the
-same pinned provider endpoint and the same harness, were submitted and
-graded against the withheld golds. (The \armM{} sweep was interrupted and
+golds. We ran that check on both arms of the main contrast. We submitted
+sweeps of \armC{} and \armM{} over all 450 tasks on \mGLM{}, at the same
+commit, the same pinned provider endpoint and the same harness, for grading
+against the withheld golds. (The \armM{} sweep was interrupted and
 resumed; three hard tasks it stamped \texttt{db\_corrupted} were re-run
 serially and merged, changing no verdict.)
 
@@ -86,7 +86,7 @@ the 401-task subset stands in fairly for the 450.
 The reconstructed golds are \emph{lenient}, one-sidedly, and only on hard
 tasks. Across the 401 shared tasks the two gradings agree on 382 (95.3\%).
 All 19 disagreements run the same way, correct under our grading and wrong
-under the official one, and none run the other way. Easy is exact (49/69
+under the official one. Easy is exact (49/69
 under both); hard is 193/332 against 174/332 official, $+5.7$~pp. The same
 measurement on \armM{} gives $+3.0$~pp, likewise one-sided.
 
@@ -115,7 +115,7 @@ interpretation taken from the data, and the summing over every matching
 rule, written unmarked as the join-and-sum idiom. The commits show the
 order and the rule; they cannot show from outside that the rule was kept.
 The stronger compile of Section~\ref{sec:better-compile}, made by a model
-that never had the golds, surfaced both from the data in part: its notes
+that never had the golds, partly surfaced both from the data: its notes
 record the empty-list wildcard and that several rules can match one
 payment, and its fee definition returns one row per matching rule, though
 the note leaves open how overlapping fees combine. That is a partial

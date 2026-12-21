@@ -138,8 +138,8 @@ rules to a merchant's payments, and they include every question that totals
 fees. All 199 are hard. The remaining 133 are the \emph{other hard} tasks;
 all but 8 ask about the fee rules themselves, such as which rules apply to
 given characteristics or what a card scheme would charge on average, with no
-payments to total. The
-subset was defined partway through the study, and every later run on
+payments to total. We
+defined the subset partway through the study, and every later run on
 DABStep's own tasks, from the first route contrast with the original
 contract (Section~\ref{sec:delivery}) on, fixed it in advance as its primary
 subset;
@@ -199,7 +199,7 @@ repeats measure variance on every model. Four more models ran the ablation
 once each: \mGLM{} (\texttt{glm-5.3-flash}), \mDS{}
 (\texttt{deepseek-v4-flash}), \mSON{} and \mGPT{} (\texttt{gpt-5.6-sol});
 \mDS{} lost 29\%
-of its rows to rate limiting (\appref{app:details}) and is reported on its 279 complete tasks.
+of its rows to rate limiting~\cite[``Two harness defects found by a post-hoc code review'']{record} and is reported on its 279 complete tasks.
 Within a run everything but the arm is fixed, and arms ran together within
 each repeat except where a table or the text marks a result as coming from a
 separate run (\appref{app:system}). Table~\ref{tab:coverage} shows which
@@ -230,8 +230,8 @@ submitted to the leaderboard check the reconstruction:
 against the withheld golds the contract still leads the manual, by 33.1
 points on the benchmark's 378 hard tasks on \mGLM{}, and
 our golds are 3.0 to 5.7
-hard-task points lenient on both arms (\appref{app:golds}). Answers are
-graded by DABStep's own scorer applied to the agent's whole final message;
+hard-task points lenient on both arms (\appref{app:golds}). DABStep's own
+scorer grades the agent's whole final message;
 this is the \emph{official} view. \mQwen{} often states its working and then
 the answer as its last paragraph, which the official view marks wrong. The
 \emph{end-to-end} view also accepts an answer when the same scorer accepts
@@ -261,7 +261,7 @@ neither the table nor \ifextended\appref{app:predictions}\else the extended vers
 after data had been seen and is \emph{exploratory}; we repeat the word
 where a claim leans on one.
 
-In all, 98 predictions were fixed in 22 commits: 56 held\ifextended{} (32 by a
+In all, we fixed 98 predictions in 22 commits: 56 held\ifextended{} (32 by a
 directional
 significance test, 10 by a count or point estimate, 7 ties and 7 one-sided
 bounds)\fi, 3 held in part, one was read as
@@ -361,8 +361,8 @@ sign test (McNemar's exact test for the single
 runs~\cite{mcnemar,dietterich}). Tasks are not independent: DABStep's
 fall into question shapes, LiveSQLBench's into databases, the constructed
 questions into pieces of knowledge.
-Effects are therefore given in percentage points with a 95\% bootstrap
-interval over those clusters, and the text says
+We therefore give effects in percentage points with a 95\% bootstrap
+interval over those clusters and say
 where a task-level test and its cluster-level counterpart disagree. The
 reworded-contract experiment fixed one analysis in advance, which the chain
 sweep reused and Section~\ref{sec:delivery} uses throughout: the task-weighted mean
@@ -378,7 +378,7 @@ test, or the test fixed in advance for it, gives $p<0.05$; and an arm leads
 establishes the lead. Differences are computed from
 unrounded accuracies and can differ by 0.1 from the difference of two
 printed cells. $p$-values in the text are two-sided unless marked, and are
-quoted no smaller than $10^{-10}$; a prediction's verdict is read at the sidedness it was fixed with. Holm's correction is applied within the
+quoted no smaller than $10^{-10}$; a prediction's verdict is read at the sidedness it was fixed with. We apply Holm's correction within the
 reworded-contract experiment (four predictions) and within \mLuna{}'s and
 \mQwen{}'s parts of the chain sweep (the directional ones), where we give a
 Holm-adjusted $p$; there is no other multiplicity correction; Section~\ref{sec:threats} says which results would fail one.

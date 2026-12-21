@@ -1,13 +1,14 @@
 """Where does the contract arm's bill go, token class by token class?
 
-Section 6.2 of the paper explains why the contract arm is the cheapest way
-to buy a correct answer on three models and not on GPT-5.6: at that
+Section 6.2 of the first arXiv version (v1) explained why the contract arm
+is the cheapest way to buy a correct answer on three models and not on GPT-5.6: at that
 endpoint's ten-to-one price ratio between fresh and cached input, the
 contract's knowledge (delivered as tool results, billed fresh the first time
 it enters a context) costs more than the manual's (a system prompt that is
 the same cached prefix in every request). This script recomputes every
 number that section prints from the result rows and the pinned prices, and
-`--check` fails if any of them drifts from the paper.
+`--check` fails if any of them drifts from the numbers v1 printed; the
+current paper no longer prints them, and its `make check` no longer runs this.
 
 `--operating` prints instead the operating numbers of the k=3 runs (review
 round 2): per arm, the mean run's dollars, turns, input (and its cached

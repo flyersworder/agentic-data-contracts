@@ -54,7 +54,7 @@ $^\dagger$ From a later run, in which lookup took 71k at 1x and 133k at
 
 One database's contract, about 25k tokens, fits in a cached prompt, so
 pasting it costs about what looking it up does. The scale experiment grows
-the contract. Each constructed database's contract is padded
+the contract, padding each constructed database's contract
 with real but irrelevant ones, in five levels up to all 22
 (Table~\ref{tab:scale}).
 
@@ -73,7 +73,7 @@ metric, and the padding is other databases under distinct names), not a
 test of context rot~\cite{nolima,context-rot}.
 
 \textbf{Cost and capacity are where the routes differ.} At one database the
-paste is as cheap or cheaper on the GPT-6 models: its prompt is cached, and it
+paste costs no more on the GPT-6 models: its prompt is cached, and it
 takes
 fewer turns\ifextended{} (2.7 and 3.8, against lookup's 5.1)\fi. From 2x on, lookup is
 cheaper on the GPT-6 models. At 4x, as predicted, it is cheaper\ifextended{} on 58 of 60 questions on \mLuna{} and

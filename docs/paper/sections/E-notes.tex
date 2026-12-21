@@ -1,7 +1,7 @@
 \section{The Ablation and the Notes in More Detail}
 \label{app:notes}
 
-\paragraph{The knowledge step by fee and other questions.} A second way to divide the hard tasks, by whether the question names fees, shows the same thing as Section~\ref{sec:decomposition}. On the 294 hard tasks that name fees the step from \armH{} to \armC{} is $+57.6$ points on \mSol{}; on the other 38 it is $-8.8$ on \mSol{} and $-0.9$ on \mQwen{} (end-to-end, in the panels; \mLuna{}'s chain sweep was not divided this way). This division is not the one of Section~\ref{sec:benchmarks}: the 294 are the hard tasks whose question names fees, and they come from both of its parts.
+\paragraph{The knowledge step by fee and other questions.} A second way to divide the hard tasks, by whether the question names fees, shows the same thing as Section~\ref{sec:decomposition}. On the 294 hard tasks that name fees the step from \armH{} to \armC{} is $+57.6$ points on \mSol{}; on the other 38 it is $-8.8$ on \mSol{} and $-0.9$ on \mQwen{} (end-to-end, in the panels; \mLuna{}'s chain sweep was not divided this way). This division differs from the one in Section~\ref{sec:benchmarks}: the 294 are the hard tasks whose question names fees, and they come from both of its parts.
 
 \paragraph{Removing a fact from the contract.} Before the first note, we
 tried the opposite design on \mSol{}: the contract with its reading of the
@@ -15,8 +15,8 @@ schema's 176 to 181 and the manual's 258 to 264 on the same model. The
 contract's prose says a rule matches when ``every non-null field of the rule
 agrees'', which is the literal rule again, and the agent followed it:
 its transcripts count the empty lists and then reject them. A contract
-cannot be emptied of a reading its text was written around, so the design
-was replaced by adding the fact to the manual, which never held it. The
+cannot be emptied of a reading its text was written around, so we
+replaced the design by adding the fact to the manual, which never held it. The
 runs are exploratory and not a control. They show that a model trusts a
 contract over data it can see, which is also what makes a wrong contract
 costly.

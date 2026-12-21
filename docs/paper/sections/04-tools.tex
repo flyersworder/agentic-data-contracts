@@ -69,11 +69,11 @@ $-8.5$ points on \mSol{}
 (23 tasks to 66; over shapes [$-16$, $-2$]) and $-5.5$ (official) or $+0.2$
 (end-to-end) on \mQwen{}. \mSol{}'s deficit is mostly abstention. With the
 emptied
-contract it answers ``Not Applicable'', which DABStep allows and which is
-the gold of no hard task, on 42.3\% of its hard-task runs, against 0.6\%
-with the bare schema, and 90 of the 107 rule-matching runs it lost to the
-schema are such answers; on the other hard tasks the step is
-$+4.0$. Its rule points at definitions that are blank (Section~\ref{sec:hollow}). The chain sweep reproduced the abstentions (45.1\%); with the rule dropped they fell to 32.1\% (shape
+contract it answers ``Not Applicable'' on 42.3\% of its hard-task runs,
+against 0.6\% with the bare schema; DABStep allows that answer, and it is
+the gold of no hard task. Such answers are 90 of the 107 rule-matching
+runs it lost to the schema; on the other hard tasks the step is
+$+4.0$. Its rule points at blank definitions (Section~\ref{sec:hollow}). The chain sweep reproduced the abstentions (45.1\%); with the rule dropped they fell to 32.1\% (shape
 $p{<}0.001$), short of the halving we had predicted, and accuracy stayed
 below the schema's. Most abstentions remain without the rule, and their cause is open. We therefore do
 not read the 8.5 points as a cost of the tools, and \mSol{}'s
@@ -82,7 +82,7 @@ bare schema the contract gains 41.5. No other model abstains in more than
 10\% of its hard-task runs with the emptied contract. On the models run once
 the step is $+0.0$ on \mDS{}, $+5.4$ on \mGLM{}, $+15.1$ on \mSON{} and
 $+14.2$ on \mGPT{}; on those last two \armH{} also beats the manual, by 14.2
-and 0.9 points, to which the metric names it keeps may contribute. On \mLuna{} the step is $+1.1$, 2.4\% of the contract's lead over the schema and under the half we had predicted. On all
+and 0.9 points, perhaps helped by the metric names it keeps. On \mLuna{} the step is $+1.1$, 2.4\% of the contract's lead over the schema and under the half we had predicted. On all
 seven the knowledge step is the larger one, and \armH{} ends 26 to 50 points
 below the contract.
 

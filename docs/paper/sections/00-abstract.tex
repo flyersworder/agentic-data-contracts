@@ -1,9 +1,9 @@
-Context layers for analytics agents are evaluated by comparing an agent
-with the layer against one without it, and large gains are reported. This confounds what a layer knows with how it delivers it. We evaluate
+Evaluations of context layers for analytics agents compare an agent
+with the layer against one without it and report large gains. This confounds what a layer knows with how it delivers it. We evaluate
 one layer, a data contract behind lookup tools, with the knowledge held
-equal: the baseline states the same facts in the same words. In four settings, two benchmarks and two experiments on constructed questions, lookup then shows no detectable end-to-end accuracy lead over pasting the same text. Bounds fixed before the runs rule out a lead of 5 points on DABStep's rule-matching tasks on three models,
+equal: the baseline states the same facts in the same words. In four settings (two benchmarks and two experiments on constructed questions), lookup then shows no detectable end-to-end accuracy lead over pasting the same text. Bounds fixed before the runs rule out a lead of 5 points on DABStep's rule-matching tasks on three models,
 and on LiveSQLBench the contract scores within 4 points of the documentation
-it was compiled from. Lookup buys lower cost and more capacity as the contract grows. Where the knowledge was not equal, the confound was large. On DABStep
+it was compiled from. Lookup buys lower cost and more capacity as the contract grows. Where the knowledge differed, the confound was large. On DABStep
 the contract leads the benchmark's manual by 20 to 41 hard-task points on
 three models. The manual omits two facts the contract holds: an empty list
 means ``all'', which the data shows, and the fees of all matching rules add

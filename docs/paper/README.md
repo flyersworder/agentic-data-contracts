@@ -174,11 +174,6 @@ read) and its **gold answers are public** (the EA&B availability rule).
 
 ## What is not finished
 
-- **Before arXiv v2, after the transcript release.** Name the new release
-  in the conclusion's Artifact Availability paragraph (it still says the
-  latest runs' transcripts "will be attached to the next release"), and pin
-  the `record` entry in `refs.bib` from `blob/main` to that release's tag.
-
 - **`motherduck-semantic` is dated from page metadata.** The page shows no
   byline or date, but its `datePublished` metadata says 8 June 2026, and the
   bib entry says so.

@@ -166,7 +166,7 @@ domain, so the lead looks like delivery.
 definitions emptied and its tools, instruction and rules kept, the contract
 scores 26 to 50 hard-task points below the full one on seven models. The
 emptied contract is not the tools alone: it keeps the metric names and a
-rule, and under it GPT-6 sol often answers ``Not Applicable'', even with
+rule, and under it \mSol{} often answers ``Not Applicable'', even with
 the rule dropped. Measured from the bare schema instead, the full contract leads by
 29 to 45 points.
 
@@ -176,13 +176,13 @@ note lifts mainly its own part of the hard tasks (a split that is itself
 exploratory). The wildcard note lifts the 133 outside the
 \emph{rule-matching} subset (Section~\ref{sec:benchmarks}) by 26 to 36
 points; the summing note, written after we read 34 failures, lifts the 199
-inside it by 20 to 46, as predicted. Together they close 90\% of GPT-6 luna's lead, where we had
+inside it by 20 to 46, as predicted. Together they close 90\% of \mLuna{}'s lead, where we had
 predicted over half, leaving the noted manual 4 points below the
-contract where the manual had been 41 below. On GPT-6 sol and Qwen~3.8 the
-noted manual ends above the contract (exploratory; not detectably under DABStep's official scorer on Qwen). Further predictions held. A note of
-the same length that states nothing new moves luna by 0.2 points. On 120
-new total-fee questions the summing note lifts luna by 58 and 68 points. And
-doubling Qwen's cap of 40 tool calls, which it often reached without the note,
+contract where the manual had been 41 below. On \mSol{} and \mQwen{} the
+noted manual ends above the contract (exploratory; not detectably under DABStep's official scorer on \mQwen{}). Further predictions held. A note of
+the same length that states nothing new moves \mLuna{} by 0.2 points. On 120
+new total-fee questions the summing note lifts \mLuna{} by 58 and 68 points. And
+doubling \mQwen{}'s cap of 40 tool calls, which it often reached without the note,
 moves the note's lift from 46 to 43. Two cautions remain. The notes
 show what suffices, not what the lead consists of: no arm removes the facts
 from the contract. And on DABStep's own tasks most of the summing note's
@@ -191,22 +191,22 @@ lift is in the question templates of the failures we read.
 \textbf{4. Wording counts; once it is matched, lookup shows no 5-point lead
 on the rule-matching tasks} (Sections~\ref{sec:plain}
 and~\ref{sec:delivery}). The
-contract holds both facts, yet on Qwen its YAML pasted into the prompt
+contract holds both facts, yet on \mQwen{} its YAML pasted into the prompt
 scores 16.6 rule-matching points below the noted manual, and appending the
 two notes to it gains 18.9, as predicted. With the contract reworded to
 state the two facts in the notes' words, the bounds we had predicted hold:
 an end-to-end lookup lead of 5 points or more over pasting is ruled out on
-the rule-matching tasks, on three models, and a loss is not. The result depends on wording and scorer. On Qwen lookup led by 10 points with the
+the rule-matching tasks, on three models, and a loss is not. The result depends on wording and scorer. On \mQwen{} lookup led by 10 points with the
 original wording, as predicted, and with the reworded one DABStep's
 official scorer, which also grades answer format, still puts it ahead in
 estimate. On the other hard tasks the routes differ by up to 14 points, in
-opposite directions on luna and Qwen and not detectably.
+opposite directions on \mLuna{} and \mQwen{} and not detectably.
 
 \textbf{5. Beyond DABStep: no lead where the knowledge was equal, and no
 second pair of facts} (Section~\ref{sec:authoring}). On LiveSQLBench the
 baseline already holds the knowledge: each database ships a knowledge base,
 which lifts two models by 14 to 16 points over the bare schema. A contract
-a model compiled from it adds nothing: looked up, it scores within 4 points of the
+a model compiled from it adds nothing detectable: looked up, it scores within 4 points of the
 knowledge base pasted (a bound not fixed in advance). The DABStep
 pattern, a few facts shared by many tasks, did not recur. Two model raters
 who saw the reference answers find that LiveSQLBench's documentation leaves the
@@ -220,7 +220,7 @@ disagreement between repeated runs is enriched in the affected tasks.
 questions over 1 to 22 databases accuracy does not separate the routes. With
 one database's contract the pasted YAML is as cheap or cheaper on the GPT-6
 models; with four it costs 1.7 to 2.4 times as much as lookup; beyond four
-it no longer fits Qwen's window, though the same knowledge as prose does;
+it no longer fits \mQwen{}'s window, though the same knowledge as prose does;
 and lookups leave a log of which definitions each run fetched.
 
 The study evaluates one contract, ours, in one harness, and its large

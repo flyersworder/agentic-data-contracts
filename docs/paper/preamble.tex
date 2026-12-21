@@ -29,19 +29,20 @@
 \newcommand{\mSol}{GPT-6~sol}
 \newcommand{\mLuna}{GPT-6~luna}
 \newcommand{\mQwen}{Qwen~3.8}
-% Arms added after the four-arm ablation. The manual gains notes stating
-% the facts the contract carries (w: the empty-list wildcard, s: that
-% overlapping fee rules each apply); text is the contract's own files in
-% the prompt over the plain tools.
-\newcommand{\armMw}{\textsc{manual+1f}}
-\newcommand{\armMws}{\textsc{manual+2f}}
-\newcommand{\armT}{\textsc{text}}
-\newcommand{\armTws}{\textsc{text+2f}}
-\newcommand{\armCws}{\textsc{contract+2f}}
-% Experiment 5e: the two facts written into the contract itself, in the
-% notes' words, where each is used; no prompt note.
-\newcommand{\armCp}{\textsc{contract(2f)}}
-\newcommand{\armTp}{\textsc{text(2f)}}
+% Arms added after the four-arm ablation, named for what the agent gets.
+% The manual gains notes stating the facts the contract carries:
+% +wildcard, the empty-list wildcard alone; +notes, both facts. yaml is the
+% contract's own YAML pasted into the prompt over the plain tools; contract
+% is the same contract looked up through the governed tools. -edit: the
+% contract edited to state both facts itself, in the notes' words, where
+% each is used, with no note in any prompt (experiment 5e).
+\newcommand{\armMw}{\textsc{manual+wildcard}}
+\newcommand{\armMws}{\textsc{manual+notes}}
+\newcommand{\armT}{\textsc{yaml}}
+\newcommand{\armTws}{\textsc{yaml+notes}}
+\newcommand{\armCws}{\textsc{contract+notes}}
+\newcommand{\armCp}{\textsc{contract-edit}}
+\newcommand{\armTp}{\textsc{yaml-edit}}
 \newcommand{\armMsql}{\textsc{manual+sql}}
 \newcommand{\armComp}{\textsc{compiled}}
 

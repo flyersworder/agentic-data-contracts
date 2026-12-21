@@ -1,16 +1,17 @@
 \section{Scorer Leniency and the Correction}
 \label{app:leniency}
 
-Every accuracy in the paper except the officially graded pair of
-\appref{app:golds} is measured against reconstructed golds, which the
+Every DABStep accuracy in the paper except the officially graded pair of
+\appref{app:golds} and experiment~5f, whose golds come from the contract's
+compiled views, is measured against reconstructed golds, which the
 leaderboard submissions show to be one-sidedly permissive: 19 answers graded
 correct here are wrong officially and none go the other way, $+5.7$~pp on
 the hard split for \armC{} and $+3.0$~pp for \armM{}. What remains exposed is
-every absolute number for the other two arms and the other three models, and
+every absolute number for the other two arms and the other six models, and
 the 20--26\% leaderboard band where it is quoted against a self-graded
 figure.
 
-The sharper question is whether the leniency is arm-neutral. If it is, it
+What matters for the contrasts is whether the leniency is arm-neutral. If it is, it
 moves levels and not contrasts. That is checkable from a proxy. Every one of
 the 19 failed exact string match against the reconstructed gold and was
 rescued by the scorer's tolerance. Assuming the remaining lenient
@@ -63,10 +64,9 @@ correcting both sides moves that contrast from 44.6 to 46.0~pp. That 40.5\%
 also makes \mSON{}'s corrected \armM{} figure of 18.2\% the least safe
 extrapolation in the analysis, applying a conversion rate measured on
 \armC{} and \mGLM{} to the arm and model furthest from it; read it as a
-direction, not a second measurement. The honest summary is not that the
-leniency favours either side, but that its estimated effect on every
-contrast is under 3~pp. That leaves the knowledge contrasts standing; the
-smaller effects, the representation's 3.7 and 5.5 points and the compile's
+direction, not a second measurement. The leniency favours neither side consistently, and its estimated effect
+on every contrast is under 3~pp. That leaves the knowledge contrasts standing; the
+smaller effects, the contract YAML's form leads of 3.7 to 6.5 points and the compile's
 3.4-point residual, are of the same size and are read as provisional.
 
 The correction's weakness is that it applies a conversion rate calibrated
@@ -78,9 +78,45 @@ $3.0$~pp. The point estimates agree, but on 18 flags the realised conversion
 measured bias between about $1.8$ and $4.1$~pp would have been equally
 consistent. The transfer assumption survives its first test rather than
 being confirmed by it. It remains our only estimate, not a bound, for the
-fourteen of sixteen arm~$\times$~model cells we do not submit, and it is
+fourteen of the single runs' sixteen arm~$\times$~model cells we do not submit, and it is
 not applied to the later experiments, whose small effects are checked
 under exact matching instead (Section~\ref{sec:alike}). Two limits
 survive: the conversion rate carries that interval into every corrected
 cell, and transfer across \emph{models} remains untested, which is
 where the estimator does most of its work.
+
+\paragraph{The reworded-contract block, arm by arm.}
+\label{app:corun}
+Table~\ref{tab:corun} gives the accuracy of the six arms the
+reworded-contract experiment ran together, on the rule-matching tasks,
+the rest and all 401, so that \armMws{} can be set beside the contract
+within one run and under both scoring views. On \mLuna{} the two views
+agree exactly. \armMws{} is level with the governed contract on the
+rule-matching tasks and behind it on the rest (68.5\% against 77.9\%). On
+\mQwen{} it is ahead of the contract on every subset end-to-end; on the
+official view it is 1.2 points behind on the rule-matching tasks and
+ahead on the rest and over all tasks.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{The reworded-contract experiment, accuracy (\%), $k{=}3$, all
+six arms run together. RM: the 199 rule-matching tasks; rest: the other
+202. \mLuna{}'s official and end-to-end views are identical.}
+\label{tab:corun}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{\mLuna{}} & \multicolumn{3}{c}{\mQwen{}, end-to-end} & \multicolumn{3}{c}{\mQwen{}, official} \\
+\tabhead{Arm} & RM & rest & all & RM & rest & all & RM & rest & all \\
+\midrule
+\armMws{} & 82.4 & 68.5 & 75.4 & 84.8 & 74.8 & 79.7 & 46.4 & 64.7 & 55.6 \\
+\armT{} & 80.4 & 71.9 & 76.1 & 72.0 & 62.2 & 67.1 & 40.4 & 54.5 & 47.5 \\
+\armTp{} & 88.9 & 73.6 & 81.2 & 89.6 & 69.8 & 79.6 & 51.4 & 62.5 & 57.0 \\
+\armC{} & 81.9 & 77.9 & 79.9 & 79.1 & 55.1 & 67.0 & 47.6 & 51.0 & 49.3 \\
+\armCp{} & 86.4 & 77.7 & 82.0 & 83.8 & 61.7 & 72.7 & 59.0 & 56.9 & 57.9 \\
+\armCws{} & 85.3 & 77.4 & 81.3 & 87.4 & 76.6 & 82.0 & 57.3 & 64.9 & 61.1 \\
+\bottomrule
+\end{tabular}}
+\end{table}

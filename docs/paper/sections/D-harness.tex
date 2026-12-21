@@ -28,7 +28,7 @@ differ by arm ($1.86{\times}$ on \armS{} against $3.40{\times}$ on \armM{},
 replaying \mGPT{}'s rows at the same rates), so the \mSON{} cost ordering is
 a property of the route as well as of the arms.
 
-\paragraph{The row limit.} Symmetric result limits are not a detail. An
+\paragraph{The row limit.} The result limit has to be the same in every arm. An
 earlier iteration of this experiment used a 1{,}000-row limit, and the
 governed arm looked $11{\times}$ more expensive than the baselines; the cause
 was oversized result payloads poisoning the context window, not the
@@ -42,8 +42,7 @@ of tool calls: small, but in the treatment's favour. \mSON{} ran with the
 cap in place (484 preview calls, none over 50 rows); the other three are as
 they ran.
 
-\paragraph{The forced-answer policy.} When an agent exhausts its output
-budget the harness forces a final answer instead of discarding the row. On
+\paragraph{The forced-answer policy.} When an agent reaches a usage cap, in nearly every case the cap of 40 tool calls, the harness asks for a final answer instead of discarding the row. On
 \mGLM{} that produced one additional correct answer out of 59, nearly
 worthless for accuracy, but it eliminated unscoreable rows, and those rows
 were 41 \armS{}, 18 \armM{} and zero in either governed arm. Dropping them
@@ -51,8 +50,17 @@ would have inflated the two baselines by silently discarding their hardest
 tasks. In the arm order of the tables (\armS{}, \armH{}, \armM{}, \armC{}), \mDS{}
 repeats the pattern (49, 15, 38 and zero on its complete-case set; 55, 15
 and 42 before it), \mSON{} forces 43, 27, 32 and zero, and \mGPT{} forces 8
-answers in \armH{} and none elsewhere. \armC{} is the only arm
-that never exhausted its budget on any run.
+answers in \armH{} and none elsewhere. \armC{} is the only arm that never reached a cap in any of the four single runs.
+
+\paragraph{What the chain sweep changed.} From the chain sweep on, the
+request timeout is 1{,}200 seconds on every route where it had been 300:
+two pilot runs had failed on requests the shorter limit cut off, and both
+answered when rerun. A run that overflows the context window gets no forced
+answer and counts as wrong; one of \mQwen{}'s did. The retry pass, which
+reruns an errored run once, replaced 101 of \mQwen{}'s 9{,}624 rows, most of
+them in the manual arms. \mQwen{}'s endpoint reported a newer serving build
+than in its earlier runs, so those runs and the chain sweep may not have
+been served alike, and comparisons between them are descriptive.
 
 \paragraph{The digest defect.} The contract digest is stamped
 unconditionally, so \armH{}'s rows on \mGLM{}, \mDS{} and \mGPT{} carry the
@@ -66,7 +74,7 @@ fixed; the released rows of the three earlier runs are left as they ran, and
 \mSON{}, executed after the fix, stamps the hollow digest on all 401 of its
 \armH{} rows.
 
-\paragraph{The substituted primary model.} The pre-registration named
+\paragraph{The substituted primary model.} The plan committed before the run named
 \texttt{deepseek-v4-pro-0813} as the primary comparison. Before sweeping it
 we probed the bare-schema arm on 50 stratified tasks per candidate; on the
 40 hard tasks all candidates scored, \mGLM{} answered 6, \mDS{} 10,
@@ -75,11 +83,10 @@ discordant pairs (2 against 1), $p{=}1.0$; \mGPT{} leads \mGLM{} 11 tasks
 to 0 ($p{=}0.001$), \mDS{} 7 to 0 ($p{=}0.016$) and Pro 7 to 1
 ($p{=}0.07$). Pro would therefore not have supplied the
 capability contrast the primary was chosen to provide, and \mGPT{} was
-substituted by the same pre-specified criterion. What makes that a
-substitution rather than a researcher degree of freedom is that the probe
-measured the covariate, not the effect: model selection used bare-schema
-accuracy while blind to the \armC{}-versus-\armM{} contrast the paper is
-about. The public prediction of Section~\ref{sec:ceiling} was recorded
+substituted by the same pre-specified criterion. The substitution was not a
+researcher degree of freedom, because the probe measured the covariate and
+not the effect: model selection used bare-schema
+accuracy while blind to the lead of \armC{} over \armM{}. The public forecast of Appendix~\ref{app:buckets} was recorded
 against \mGPT{} after the substitution was made. \mSON{} was added after a
 three-model draft of the paper had been written; its rows carry the
 commit, the contract digest and the hollow digest, which is the evidence

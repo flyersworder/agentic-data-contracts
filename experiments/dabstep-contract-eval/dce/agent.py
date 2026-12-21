@@ -104,8 +104,23 @@ REQUEST_LIMIT: int = 50
 # answer — see the F1 note directly below, which is why 4,000 was wrong.
 MAX_OUTPUT_TOKENS_PER_REQUEST: int = 64_000
 #: Seconds one model request may take, the same on every route. Only
-#: `dce.author` asks for longer: it writes a whole contract in one response.
-REQUEST_TIMEOUT_S: float = 300
+#: `dce.author` sets its own (`AUTHOR_TIMEOUT_S`, chosen when this was 300):
+#: it writes a whole contract in one response.
+#:
+#: 300 until experiment 8. Two things run into this clock on qwen3.8-27b,
+#: and its transcripts show both. Long turns: on 2026-11-26 it generated a
+#: median of 47 tokens a second, a tenth of the time under 25 (64 and 48 in
+#: October), so 300 s ended a turn of more than 7,500 to 14,000 output
+#: tokens. Stalls: a request held far longer than its output explains (660 s
+#: for 1,570 tokens), about half of the answered requests that took over
+#: 200 s in the pilot and 25 of 87 in October. At 40 tool calls neither
+#: showed much, because the cap cut the long runs first; at 80, two of the
+#: pilot's ten `manual_resolved` runs ended in a timeout on both attempts,
+#: and a run that times out gets no forced answer. At 1,200 s both runs
+#: answered. That removes the clock for a long turn (the output bound ends
+#: it first) and for a stall that clears; a request stalled past 1,200 s
+#: still fails. The gateway served one 480 s request that day.
+REQUEST_TIMEOUT_S: float = 1200
 # RAISED AGAIN, 16,000 -> 64,000, AND THIS TIME THE FAILURE WAS ARM-DEPENDENT
 # AND LARGE. F1 raised it 4,000 -> 16,000 after the same error killed one arm
 # of the first smoke run. 16,000 was sized against `glm-5.3-flash`, which
@@ -738,6 +753,7 @@ def build_result_row(
     scorer: str,
     failure: str | None = None,
     grade_fields: Mapping[str, Any] | None = None,
+    tool_call_cap: int = MAX_TOOL_CALLS,
 ) -> dict:
     row = {
         **task_fields,
@@ -821,6 +837,9 @@ def build_result_row(
         "enforcement_blocks": enforcement_blocks,
         "retry_prompts": retry_prompts,
         "request_limit": request_limit,
+        # The tool-call cap in force for this task: `MAX_TOOL_CALLS`, or the
+        # arm's own (`ArmSetup.max_tool_calls`, experiment 8).
+        "tool_call_cap": tool_call_cap,
         # The `total_tokens_limit` in force for this task — `TOKEN_BUDGET`,
         # fixed and uniform across every arm/model (see its module-level
         # comment) — recorded so a `hit_limit` row shows which limit
@@ -982,6 +1001,9 @@ def _priced_fallback_row(
     usage,
     verdict: str,
     note: str,
+    request_limit: int = REQUEST_LIMIT,
+    tool_call_cap: int = MAX_TOOL_CALLS,
+    token_cap: int = TOKEN_BUDGET,
 ) -> dict:
     """A `build_result_row`-shaped row for when something AFTER the model
     call itself failed: transcript/session bookkeeping, scoring's own
@@ -1056,8 +1078,9 @@ def _priced_fallback_row(
         "inspect_rejections": 0,
         "enforcement_blocks": 0,
         "retry_prompts": 0,
-        "request_limit": REQUEST_LIMIT,
-        "token_cap": TOKEN_BUDGET,
+        "request_limit": request_limit,
+        "tool_call_cap": tool_call_cap,
+        "token_cap": token_cap,
         "contract_digest": contract_digest,
         "golds_hash": golds_hash,
         # The scorer in force for this process — see `build_result_row`.
@@ -1295,7 +1318,7 @@ def _litellm_openai_agent(*, model: str, system_prompt: str, tools: list, retrie
                 # certifi's store, and `SSL_CERT_FILE` is what makes httpx see
                 # it. Not disabling verification -- this request carries a live
                 # gateway key. See README.
-                http_client=AsyncClient(timeout=300),
+                http_client=AsyncClient(timeout=REQUEST_TIMEOUT_S),
             ),
         ),
         system_prompt=system_prompt,
@@ -1311,7 +1334,7 @@ def _litellm_openai_agent(*, model: str, system_prompt: str, tools: list, retrie
             # backend rejects `seed` outright with HTTP 400 -- vLLM accepts it
             # (verified live). This model keeps BOTH determinism controls.
             seed=0,
-            timeout=300,
+            timeout=REQUEST_TIMEOUT_S,
             # The shared bound, unchanged. The gateway advertises
             # `max_output_tokens: 32768` for this model while ACCEPTING a
             # declared 64,000 (verified live, HTTP 200), and with a 262k
@@ -1405,7 +1428,7 @@ def _litellm_responses_agent(
                 base_url=f"{base_url.rstrip('/')}/v1",
                 api_key=api_key,
                 # Same CA setup as the other gateway routes; see README.
-                http_client=AsyncClient(timeout=300),
+                http_client=AsyncClient(timeout=REQUEST_TIMEOUT_S),
             ),
             profile=openai_model_profile(RESPONSES_PROFILE_MODEL),
         ),
@@ -1414,7 +1437,7 @@ def _litellm_responses_agent(
         # Identical to every other route -- a confound control.
         retries=retries,
         model_settings=OpenAIResponsesModelSettings(
-            timeout=300,
+            timeout=REQUEST_TIMEOUT_S,
             max_tokens=MAX_OUTPUT_TOKENS_PER_REQUEST,
             openai_reasoning_effort=REASONING_EFFORT,
             openai_reasoning_summary="detailed",
@@ -1507,7 +1530,7 @@ def _default_agent_factory(
             # below. `seed` is safe: pydantic-ai's `SAMPLING_PARAMS` strip
             # covers temperature/top_p/penalties/logit_bias/logprobs, not seed.
             seed=0,
-            timeout=300,
+            timeout=REQUEST_TIMEOUT_S,
             max_tokens=MAX_OUTPUT_TOKENS_PER_REQUEST,
             # F3: pin the serving ENDPOINT, not merely the model id, and pin
             # the reasoning effort. `allow_fallbacks: False` is the load-
@@ -1608,6 +1631,12 @@ def run_task(
         # here.
         raise AgentConstructionError(f"{type(exc).__name__}: {exc}") from exc
 
+    # Experiment 8: an arm may carry its own tool-call cap and request limit
+    # (the cap-80 arms); every other arm keeps the caller's cap and the
+    # shared request limit. These are the limits in force from here on.
+    max_tool_calls = getattr(setup, "max_tool_calls", None) or max_tool_calls
+    request_limit = getattr(setup, "request_limit", None) or REQUEST_LIMIT
+
     # Set as soon as a priced row exists (in either branch of the guarded
     # tail below), so the `finally` block can still attach `close_error`
     # to it — mutating the SAME dict object a `return row` further up has
@@ -1647,7 +1676,7 @@ def run_task(
             # runaway guards, not budgets, and must stay loose enough never
             # to bind before this one does in normal operation.
             tool_calls_limit=max_tool_calls,
-            request_limit=REQUEST_LIMIT,
+            request_limit=request_limit,
             # Real protection against runaway spend does not come from this
             # — see `_assert_cost_limit_is_unenforceable_for_pinned_models`
             # — but it is left in place for any pinned model that ever does
@@ -1870,7 +1899,8 @@ def run_task(
                 inspect_rejections=rejections,
                 enforcement_blocks=enforcement_blocks,
                 retry_prompts=retry_prompts,
-                request_limit=REQUEST_LIMIT,
+                request_limit=request_limit,
+                tool_call_cap=max_tool_calls,
                 token_cap=token_cap,
                 failure=failure,
                 grade_fields=grade_fields,
@@ -1884,6 +1914,9 @@ def run_task(
                 usage=usage,
                 verdict="post_run_error",
                 note=f"{type(exc).__name__}: {exc}",
+                request_limit=request_limit,
+                tool_call_cap=max_tool_calls,
+                token_cap=token_cap,
             )
         return row
     finally:

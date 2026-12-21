@@ -1,0 +1,122 @@
+\section{Disagreement Between Repeats}
+\label{app:disagreement}
+
+Section~\ref{sec:disagreement} asks whether an agent that disagrees with
+itself across repeats points to the tasks a missing fact breaks. The
+analysis uses rows from earlier runs and no new one. Its plan, with the
+definitions, the four predictions and the bar below, was committed
+(\texttt{e6d2130}) before anything about the relationship was computed,
+and the script had run on synthetic rows only.
+
+\paragraph{Definitions.} A run's \emph{value} is what it submitted. On
+DABStep that is the final paragraph of its answer, the text the end-to-end
+view grades. On LiveSQLBench it is the result table of its graded SQL,
+replayed read-only on the task's database under the grader's cleaning. A run that ended at an error or at a cap without an answer has no value, nor does one
+whose SQL fails or times out. Two runs \emph{agree} when both have a value
+and the benchmark's own scorer accepts one against the other, in either
+order. A task is \emph{flagged} on a model and arm when its three repeats
+do not all agree.
+
+On DABStep the arm is \armMw{}, the manual before the summing note, and
+the \emph{target} is the tasks that note fixes: those \armMws{} gets right
+in at least two more repeats than \armMw{}, end-to-end. A second target
+uses no gold: the 45 tasks of the three total-fee families. On
+LiveSQLBench the arm is the KB as a manual, and the target is the 132
+tasks both Opus raters call open, against the 138 both call settled; the
+32 they split on are dropped.
+
+\begin{table}[h]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Disagreement between three repeats as a pointer to the target
+tasks. \emph{Recall}: the share of target tasks flagged. \emph{Precision}:
+the share of flagged tasks in the target. \emph{With golds}: the target's
+share among tasks the arm gets wrong in at least two repeats, which is
+what choosing failures by reference answers would give. \emph{Usable}: the
+bar fixed in advance, recall of at least half at a precision of at least
+twice the base rate. The last two rows count, among tasks wrong in all
+three repeats, those whose three repeats agree.}
+\label{tab:disagreement}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\tabhead{DABStep}} & \multicolumn{2}{c}{\tabhead{LiveSQLBench}} \\
+ & \mLuna{} & \mQwen{} & \mLuna{} & \mQwen{} \\
+\midrule
+tasks & 401 & 401 & 270 & 270 \\
+target tasks & 65 & 105 & 132 & 132 \\
+flagged & 39\% & 37\% & 46\% & 40\% \\
+recall & 77\% & 88\% & 64\% & 58\% \\
+precision & 32\% & 62\% & 69\% & 71\% \\
+base rate & 16\% & 26\% & 49\% & 49\% \\
+with golds & 41\% & 62\% & 69\% & 67\% \\
+Fisher $p$, one-sided & $<10^{-10}$ & $<10^{-10}$ & $8.6{\times}10^{-10}$ & $1.3{\times}10^{-9}$ \\
+prediction & P82 holds & P83 holds & P84 holds & P85 holds \\
+usable & no & yes & no & no \\
+\midrule
+one repeated value, target & 15 of 40 & 13 of 94 & 38 of 108 & 40 of 104 \\
+one repeated value, others & 42 of 76 & 39 of 58 & 25 of 48 & 31 of 51 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Results.} All four predictions hold
+(Table~\ref{tab:disagreement}): on both benchmarks and both models the
+flagged tasks are enriched in the target. Flagging is about as precise as
+choosing failures with the golds, 62\% against 62\% on \mQwen{}'s DABStep
+runs and 69\% against 69\% and 71\% against 67\% on LiveSQLBench, and less
+precise on \mLuna{}'s DABStep runs, 32\% against 41\%. Against the target
+that uses no gold, the flagged tasks hold 42 of the 45 total-fee tasks on
+\mLuna{} and 44 on \mQwen{}, at a precision of 27\% and 30\% where the
+base rate is 11\%.
+
+\paragraph{The third model.} The plan added \mSol{} with the same
+definitions once its run with both notes was in, outside the four
+predictions. On its 401 DABStep tasks 48 are in the target. Flagging
+marks 22\% of the tasks, against 39\% and 37\% on the other two models,
+and catches 34 of the 48 (71\%) at a precision of 39\%, where the base
+rate is 12\% and choosing with the golds gives 56\% (one-sided Fisher
+$p{=}3.6{\times}10^{-15}$). Of the 45 total-fee tasks it catches 28, at
+a precision of 32\%. Among tasks wrong in all three repeats, 14 of 33
+target tasks give one repeated value, and 20 of 30 others.
+
+\paragraph{The bar.} Of the four analyses fixed in advance, only \mQwen{}'s DABStep runs meet the
+bar for a usable locator; \mSol{}'s, which had no verdict fixed in advance,
+would meet it too. \mLuna{}'s catch 50 of the 65 target tasks and miss on
+precision: 50 of 156 flagged tasks is 1.98 times the base rate. On
+LiveSQLBench recall passes, but twice a base rate of 49\% is 98\%, which
+only a flag set made up almost wholly of target tasks would reach. We saw
+that defect of the bar after the run, and the verdicts stand as fixed.
+
+\paragraph{One repeated wrong value.} A missing fact could also produce
+the same wrong answer every time, which agreement between repeats cannot
+see. The plan fixed the reading in advance: if at least half of the target
+tasks that are wrong in all three repeats give one repeated value,
+reference answers are needed to find the fact. They give one in 38\%,
+14\%, 35\% and 38\% of cases, in the table's column order, and the other
+tasks in 55\%, 67\%, 52\% and 61\%. A missing fact gave a repeatable wrong
+answer on a minority of the tasks it broke, and those are the tasks this
+signal misses.
+
+\paragraph{Corrections after a code review.} Two models of other families
+reviewed the script after its first run, and three points changed how the
+results are stated. First, the LiveSQLBench replay now runs on one thread.
+With several threads the database returned tied rows in a different order
+from one replay to the next, so an ordered comparison passed or failed by
+chance, and a rerun moved \mQwen{}'s LiveSQLBench column by one task (it
+first read: flagged 41\%, precision 70\%). On one thread two runs print
+the same output, and the other three columns are as first recorded.
+Second, the benchmark's matcher never accepts an empty table, so two runs
+that both return no rows do not agree. Three open tasks on \mLuna{} are
+flagged for that reason alone; letting empty tables agree gives \mLuna{}
+on LiveSQLBench 44\% flagged, a recall of 62\% and a precision of 68\%,
+and leaves \mQwen{} unchanged. Third, the plan said a task right in every
+repeat cannot be flagged. The scorers match within a tolerance, so it can,
+but none was in any of the four analyses.
+
+\paragraph{Limits.} Target tasks are wrong more often than others, which
+accounts for part of the enrichment. A flag locates a task, and a person
+still has to read its transcripts to find the fact. The DABStep target is
+one benchmark's one convention, and the LiveSQLBench target is one set of
+model labels.

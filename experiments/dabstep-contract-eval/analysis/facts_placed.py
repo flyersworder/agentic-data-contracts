@@ -489,12 +489,14 @@ def report(
         rm = rated & tasks
         subsets = (("rule-matching", rm), ("rest", tasks - rm), ("all", tasks))
         e2e = by_model[model]["end-to-end"]
-        print(f"== {model}: accuracy, end-to-end strict, k={RUNS}")
-        for label, among in subsets:
-            print(
-                f"   {label:14s} {len(among):4d} tasks  "
-                + "  ".join(f"{a} {_acc(e2e[a], among):.1%}" for a in ARMS)
-            )
+        for view in views:
+            print(f"== {model}: accuracy, {view} strict, k={RUNS}")
+            for label, among in subsets:
+                score = by_model[model][view]
+                print(
+                    f"   {label:14s} {len(among):4d} tasks  "
+                    + "  ".join(f"{a} {_acc(score[a], among):.1%}" for a in ARMS)
+                )
         for view in views:
             tag = "primary" if view == "end-to-end" else "exploratory"
             print(f"== {model}: contrasts, {view} ({tag})")

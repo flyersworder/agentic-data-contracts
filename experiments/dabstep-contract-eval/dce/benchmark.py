@@ -37,7 +37,12 @@ if TYPE_CHECKING:
 #: contract's lead that is knowledge rather than delivery.
 ROLES: tuple[str, ...] = ("baseline", "manual", "manual_plus", "contract")
 
-BENCHMARK_NAMES: tuple[str, ...] = ("dabstep", "livesqlbench", "dataagentbench")
+BENCHMARK_NAMES: tuple[str, ...] = (
+    "dabstep",
+    "livesqlbench",
+    "dataagentbench",
+    "dabstep_fresh",
+)
 
 #: What a row with no `benchmark` field is: every row written before the
 #: field existed is a DABStep row.
@@ -116,6 +121,10 @@ def benchmark_class(name: str) -> type[Benchmark]:
         from dce.benchmarks.dataagentbench import DataAgentBench
 
         return DataAgentBench
+    if name == "dabstep_fresh":
+        from dce.benchmarks.dabstep_fresh import DABStepFresh
+
+        return DABStepFresh
     raise ValueError(f"unknown benchmark: {name!r}; expected one of {BENCHMARK_NAMES}")
 
 

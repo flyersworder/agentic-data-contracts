@@ -1,12 +1,12 @@
 \pdfoutput=1
-% Which Part of the Context Layer Does the Work?
+% Two Missing Facts: Knowledge-Equal Evaluation of a Context Layer on Two Benchmarks
 %
 % TARGET: PVLDB "Experiment, Analysis & Benchmark" track; arXiv preprint
 % 2609.22259 (primary cs.CL).
 %
 % This is the EXTENDED build (arXiv): stock `article` + `twocolumn`, so it
 % compiles with a plain TeX Live install, appendix included. The PVLDB
-% submission is `pvldb.tex`: the official PVLDB template, same section
+% submission is `pvldb.tex`: the official PVLDB template, the same body
 % files, no appendix (PVLDB counts appendices toward its 12 content pages),
 % with appendix references pointing at this version.
 
@@ -37,9 +37,12 @@
 \setlength{\columnsep}{0.28in}
 
 \input{preamble}
+% The predictions table (Section 3.6) is taller than the default 0.7 of a
+% page allowed to a full-width float at the top; without this it is held
+% back and every later table queues behind it to the end of the document.
+\renewcommand{\dbltopfraction}{0.85}
 
-\title{\vspace{-2em}\bfseries Which Part of the Context Layer Does the Work?\\
-\large Separating Data Semantics from Delivery on Two Text-to-SQL Benchmarks}
+\title{\vspace{-2em}\bfseries Two Missing Facts: Knowledge-Equal Evaluation of a Context Layer on Two Benchmarks}
 
 \author{
   Qing Ye\\
@@ -56,15 +59,15 @@
 \input{sections/00-abstract}
 \end{abstract}
 
-\input{sections/01-intro}
+\input{sections/01-introduction}
 \input{sections/02-background}
-\input{sections/03-system}
-\input{sections/04-design}
-\input{sections/05-knowledge}
-\input{sections/06-delivery}
-\input{sections/07-authoring}
-\input{sections/08-buys}
-\input{sections/09-threats}
+\input{sections/03-setup}
+\input{sections/04-tools}
+\input{sections/05-facts}
+\input{sections/06-route}
+\input{sections/07-sources}
+\input{sections/08-lookup}
+\input{sections/09-validity}
 \input{sections/10-conclusion}
 
 % Content ends here; `make check` reads this label's page from the .aux
@@ -88,6 +91,14 @@
 \input{sections/J-single-runs}
 \input{sections/K-cross-family}
 \input{sections/L-dataagentbench}
+\input{sections/M-disagreement}
+\input{sections/N-system}
+\input{sections/O-notes}
+\input{sections/P-delivery}
+\input{sections/Q-authoring}
+\input{sections/R-writes}
+\input{sections/S-details}
+\input{sections/T-chain}
 \fi
 
 \end{document}

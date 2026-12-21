@@ -1,0 +1,83 @@
+\section{The Ablation and the Notes in More Detail}
+\label{app:notes}
+
+\paragraph{The knowledge step by fee and other questions.} A second way to divide the hard tasks, by whether the question names fees, shows the same thing as Section~\ref{sec:decomposition}. On the 294 hard tasks that name fees the step from \armH{} to \armC{} is $+57.6$ points on \mSol{}; on the other 38 it is $-8.8$ on \mSol{} and $-0.9$ on \mQwen{} (end-to-end, in the panels; \mLuna{}'s chain sweep was not divided this way). This division is not the one of Section~\ref{sec:benchmarks}: the 294 are the hard tasks whose question names fees, and they come from both of its parts.
+
+\paragraph{Removing a fact from the contract.} Before the first note, we
+tried the opposite design on \mSol{}: the contract with its reading of the
+empty list taken out. Three versions each turned out to state a reading of
+their own, found only after a run. The first rewrote the matching SQL to the
+manual's literal rule, that only a null field means ``all''; it scored 116 of
+401 in one run. The second emptied that SQL and left the fee columns'
+descriptions saying ``null means all'' (138, one run). The third dropped
+those sentences as well (150 and 153, two runs). All are below the bare
+schema's 176 to 181 and the manual's 258 to 264 on the same model. The
+contract's prose says a rule matches when ``every non-null field of the rule
+agrees'', which is the literal rule again, and the agent followed it:
+its transcripts count the empty lists and then reject them. A contract
+cannot be emptied of a reading its text was written around, so the design
+was replaced by adding the fact to the manual, which never held it. The
+runs are exploratory and not a control. They show that a model trusts a
+contract over data it can see, which is also what makes a wrong contract
+costly.
+
+\paragraph{\mSol{}'s hypothetical shapes.} Section~\ref{sec:catches} reports that nearly all of the noted manual's lead over the contract on \mSol{}'s rule-matching tasks is in four question shapes, 34 tasks. The counts follow. On \mSol{}'s hard tasks the second note's lift is 13.7 points and over
+all 401 tasks 11.2 (exploratory); scored on the exact answer it is 14.2 on the
+rule-matching tasks, and \armMws{} leads the contract by 5.0 (over
+shapes $p{=}0.09$). The four shapes ask what a merchant would pay after
+moving its fraudulent transactions to another ACI, or which card scheme
+it should steer traffic to; the contract's fee definitions are a
+building block for them and not the answer. On the other 165
+rule-matching tasks the two arms are level, 475 and 471 of 495 runs.
+We read the two arms' transcripts on these 34 tasks after the analysis
+was recorded, five in full and the rest by a pattern match over their
+SQL and answers. On the nine scheme tasks the gold prices all of a
+merchant's payments under each scheme's rules. The contract's matching
+predicate ties a fee rule to the payment's own scheme, and the contract
+arm keeps it: its last fee query has that form in 21 of 27 runs, so it
+totals what each scheme charged on the payments that already used it.
+It names the gold's scheme in 18 of 27 runs, never with the gold's fee
+(for one task 108.50 against 347.81). One run says it will ``adhere
+strictly to the governing match predicates without any adaptations''.
+\armMws{} writes its own matching, applies each scheme's rules to every
+payment and is right in 25 of 27. On the 25 indicator (ACI) tasks, whose answer
+guideline asks for an ACI in the format \texttt{\{card\_scheme\}:\{fee\}},
+the contract arm answers with a card scheme in 65 of 75 runs and
+\armMws{} with an ACI in 52, the gold's in 33. The contract does not stop the agent from posing the hypothetical: its
+reasoning weighs the two readings in 15 of the 27 steering runs and
+settles on fees as charged. By a pattern match over the reasoning
+summaries, 23 of the 27 runs treat payments that match no rule as a
+defect of the hypothetical total (the note says such a payment adds
+nothing; the contract says only to sum over matched pairs), 21 mention the elapsed time the governed tools report with each result
+(9 read it as time left), and 7 cite the
+contract's rule that fee computations follow its declared definitions.
+These are counts of mentions in one model's one run, read after the
+result, and do not separate the three.
+
+\subsection{What a pre-computed layer would add}
+\label{sec:ceiling}
+
+Compiling the DABStep contract's own SQL expressions into two views gives
+an oracle for the layer a context-layer product would ship; no agent is
+given the views. Instantiated by us with each task's parameters, they
+reproduce the gold answer on every one of the 176 hard tasks whose
+question shape they cover, selected by a pattern over the question text.
+On those tasks whatever an agent misses is a failure to derive from
+knowledge it provably had, or to read the contract's wording of it as meant
+(Section~\ref{sec:plain}). In the four single runs that \emph{derivation
+gap} is 39.2 points on \mGLM{}, 37.3 on \mDS{} (on the 118 of these tasks its run completed), 26.1 on \mSON{} and 5.1 on
+\mGPT{}, falling with capability (single runs, so a trend, not a
+per-model estimate), while
+the shortfall on the 148 tasks that need the same semantics and reasoning
+beyond the views moves
+under no ordering (\appref{app:buckets}). The benchmark's score also hides
+some of the gap: re-executed on data where every merchant's monthly
+volume is ten times larger, 40 of the 143 contract-arm fee-ID queries that
+were correct on the original data answer wrong, 31 of them with the same
+answer as before, as a volume band frozen into a literal would; all 45 of
+\mGPT{}'s queries changed their answer. This is a coverage diagnostic,
+not a comparison with executable semantic layers. The contract's gain also
+stays inside its domain: on the 38 hard tasks that do not name fees it
+shows no advantage in any of the four runs, and so few tasks cannot
+show its absence either
+(\appref{app:domain}).

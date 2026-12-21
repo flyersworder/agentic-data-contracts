@@ -1,0 +1,183 @@
+\section{The Instrument, the Arms and the Experiments}
+\label{app:system}
+
+Section~\ref{sec:system} describes the setup in brief. This appendix gives the tools, one metric of the contract beside its emptied counterpart (Figure~\ref{fig:contract}), every experiment with the identifier its run commits and the prediction index use (Table~\ref{tab:experiments}), every arm (Table~\ref{tab:arms}) and the models (Table~\ref{tab:models}). The appendices use the experiments' identifiers and names; the body calls experiment 5e the reworded contract, 5f the new questions and 8 the chain sweep.
+
+\begin{figure*}[t]
+\begin{minipage}[t]{0.63\textwidth}
+\begin{lstlisting}
+- name: fee_rule_matches_transaction
+  description: >
+    True when fee rule `f` applies to transaction `p` of merchant `m`, on
+    every field that a single transaction can decide. The manual's rule is
+    that "if a field is set to null it means that it applies to all possible
+    values of that field", so each clause below is satisfied either by the
+    field being null or by the field agreeing with the transaction. [...]
+    INTERPRETATION: the list-typed fields (account_type, aci,
+    merchant_category_code) are never null in the annexed `fees` data --
+    they express "applies to all values" as an empty list -- so each clause
+    accepts an empty list as the wildcard the manual describes.
+  sql_expression: >
+    (f.card_scheme IS NULL OR f.card_scheme = p.card_scheme)
+    AND (f.is_credit IS NULL OR f.is_credit = p.is_credit)
+    AND (f.aci IS NULL OR len(f.aci) = 0 OR list_contains(f.aci, p.aci))
+    AND (f.intracountry IS NULL
+         OR (f.intracountry = 1) = (p.issuing_country = p.acquirer_country))
+    [... three more clauses: account_type, merchant_category_code,
+     capture_delay mapped from days to the manual's bands]
+  source_model: main.fees
+  domains: [fees]
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.35\textwidth}
+\begin{lstlisting}
+- name: fee_rule_matches_transaction
+  description: No definition is
+    available for this metric.
+  sql_expression: ''
+  source_model: main.fees
+  domains:
+  - fees
+\end{lstlisting}
+\vspace{2pt}
+{\small The same metric in the hollow contract. Name, source table and
+domain membership survive; the description and the SQL expression do not.
+Domain prose and column descriptions are emptied the same way.}
+\end{minipage}
+\caption{One of the 14 metrics of the frozen contract (left, abridged) and
+its hollow counterpart (right). The contract arm can fetch the left with one
+\texttt{lookup\_metric} call; the hollow arm fetches the right.}
+\label{fig:contract}
+\end{figure*}
+
+{\sloppy The tools fall into three groups. Four discover structure:
+\texttt{describe\_table}, \texttt{preview\_table},
+\texttt{lookup\_relationships} and \texttt{list\_metrics}. Three deliver
+semantics: \texttt{lookup\_domain} returns a domain's prose,
+\texttt{lookup\_metric} a metric's description and SQL expression, and
+\texttt{trace\_metric\_impacts} the metrics that depend on a table. Two
+handle queries: \texttt{inspect\_query} validates a statement and returns
+either a pass or a reason, and \texttt{run\_query} validates and executes
+it. Validation is two-layer. Every statement is parsed with
+sqlglot~\cite{sqlglot} and checked statically against the table allow-list
+and the forbidden operations; where a database adapter is available, a dry
+run follows. A rejected statement returns its reason to the model rather
+than an error to the user. The tool descriptions themselves carry 3{,}042
+characters of procedural text (\texttt{inspect\_query} tells the model to
+call \texttt{lookup\_metric} first), and that text is part of what the
+hollow arm holds fixed.\par}
+
+\begin{table*}[tp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+% The extended version's text block is narrower, so its question column is too.
+\newcommand{\expqw}{3.9cm}
+\begin{tabular}{@{}lllL{\expqw}lL{3.0cm}cr@{}}
+\toprule
+\tabhead{\S} & \tabhead{Experiment} & \tabhead{ID} & \tabhead{Question} & \tabhead{Benchmark, tasks} & \tabhead{Models} & $k$ & \tabhead{Held} \\
+\midrule
+\ref{sec:decomposition} & single runs & A--D & knowledge against tools: the four-arm ablation & DABStep, 401 & \mGLM{}, \mDS{}, \mSON{}, \mGPT{} & 1 & --- \\
+\ref{sec:decomposition} & panels & panel & the same, repeated & DABStep, 401 & \mSol{}, \mQwen{} & 3 & --- \\
+\midrule
+\ref{sec:one-fact} & one fact & one fact & does one fact the manual lacks explain the contract's lead? & DABStep, 401 & \mSol{}, \mQwen{}, \mLuna{} & 3 & 2/3 \\
+\ref{sec:second-fact} & second fact & 5b; 5g & the second fact, stated in prose; on the third repeated model & DABStep, 401 & \mLuna{}, \mQwen{}; \mSol{} & 3 & 3/4; 1/1 \\
+\ref{sec:second-fact} & new questions & 5f & the second fact on total-fee questions DABStep does not ask & new, 120 & \mLuna{}, \mQwen{} & 3 & 4/4 \\
+\ref{sec:alike} & facts alike & 5c & both facts as notes in the manual and in the contract's YAML & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 1/3 \\
+\ref{sec:tools-add} & YAML or tools & 5 & the contract's YAML in the prompt against its governed tools & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 4/4 \\
+\ref{app:delivery} & governed with notes & 5d & both facts added to the governed contract & DABStep, 401 & \mLuna{}, \mQwen{} & 3 & 2/4 \\
+\ref{sec:tools-add} & facts in the contract & 5e & both facts written into the contract, looked up or pasted; the prose KB at 22 databases & DABStep, 401; constructed, 60 & \mLuna{}, \mQwen{} & 3 & 4/6 \\
+\midrule
+\ref{sec:compiled} & DABStep compile & compiler & compiled against the original; a stronger compiler & DABStep, 401 & \mLuna{} & 3 & 2+2/4 \\
+\ref{sec:gaps} & gaps & 4b & gaps in the documentation, and an author who can query the data & constructed, 60 & \mLuna{}, \mQwen{}, \mSol{} & 3 & 7/7 \\
+\ref{sec:lsb-knowledge} & LSB compile & LSB 1 & compiled knowledge, delivered three ways & LiveSQLBench, 302 & \mLuna{}, \mQwen{} & 3 & 2+1/5 \\
+\ref{app:authoring} & LSB author & LSB 2 & a stronger compile and a whole-contract author & LiveSQLBench, 55 & \mLuna{} & 3 & 0/3 \\
+\ref{app:authoring} & LSB oracle & LSB 3 & corrections from training golds, tested on held-out tasks & LiveSQLBench, 55 & \mLuna{} & 3 & 1/3 \\
+\ref{sec:disagreement} & disagreement & disagr. & do repeats that disagree point to the tasks a missing fact breaks? & both, 401 + 270 & (existing runs) & --- & 4/4 \\
+\ref{sec:procedures} & load ratings & load & is the gain where the knowledge is procedural? & both, 401 + 302 & (existing runs) & --- & 3/4 \\
+\ref{sec:procedures} & constructed procedures & 4 & a rule-matching procedure and a composite, plain and styled & constructed, 60 & \mLuna{}, \mSol{}; \mQwen{} & 3 & 2/8 \\
+\midrule
+\ref{sec:scale} & scale & 6 & the contract grown from one database to 22 & constructed, 60 & \mLuna{}, \mSol{}, \mQwen{} & 3 & 2+1/5 \\
+\ref{app:dab} & DataAgentBench & 7 & a contract written from the data, without the questions, against the benchmark's hints & DataAgentBench, 40 & \mLuna{}, \mQwen{} & 5 & 1/5 \\
+\midrule
+\ref{sec:decomposition}--\ref{sec:delivery} & chain sweep & 8 & the steps of the account rerun in one sweep per repeated model, all of them on \mLuna{}; the emptied contract without its kept rule; a neutral note; a cap of 80 tool calls & DABStep, 401 & \mLuna{}, \mQwen{}; \mSol{} (332 hard) & 3 & 11/13 \\
+\bottomrule
+\end{tabular}
+\caption{The experiments, with the section or appendix that reports each. \emph{ID}:
+the label the run commits and the prediction index use; the runs went
+roughly in the order panels, one fact, LSB 1--3, load, 4, 5, 5b, 5c, 4b,
+6, 5d, 5e, 7, 5f, 5g, 8. \emph{Held}: predictions that held, of those
+fixed; ``$a$+$b$/$n$'' is $a$ held and $b$ held in part (LSB 1,
+compiler) or read as equivalent (scale), of $n$; for 7, $n$ counts those
+read. All 98 are listed in \appref{app:predictions}.}
+\label{tab:experiments}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lL{2.7cm}L{2.1cm}@{}}
+\toprule
+\tabhead{Arm} & \tabhead{Knowledge} & \tabhead{Delivery} \\
+\midrule
+\armS{} & none & plain tools \\
+\armM{} & the manual or KB & prompt, plain tools \\
+\armH{} & none (contract emptied) & governed tools \\
+\armC{} & original contract & governed tools \\
+\midrule
+\armMw{} & \armM{} + the first fact as a note & prompt, plain tools \\
+\armMws{} & \armM{} + both facts as notes & prompt, plain tools \\
+\armT{} & \armC{}'s YAML & prompt, plain tools \\
+\armTws{} & \armT{} + both notes & prompt, plain tools \\
+\armCws{} & \armC{} + both notes & governed tools \\
+\armTp{} & \armC{} edited to state both & prompt, plain tools \\
+\armCp{} & \armC{}, edited likewise & governed tools \\
+\midrule
+\armComp{} & contract compiled from \armM{} & governed tools \\
+\armMsql{} & \armM{} + compiled SQL & prompt, plain tools \\
+\midrule
+\armH{}, rule dropped & none (the rule \armH{} keeps removed too) & governed tools \\
+\armM{} + summing note & \armM{} + the second fact alone & prompt, plain tools \\
+\armM{} + neutral note & \armM{} + a note of the same length that states nothing new & prompt, plain tools \\
+\bottomrule
+\end{tabular}
+\caption{The arm family. The first block is the four-arm ablation; the
+second adds the two facts or restates them, varying how they are stated
+and delivered; the third varies who wrote it; the fourth is the chain
+sweep's own arms (\appref{app:chain}), which on \mQwen{} also ran \armM{},
+\armMw{}, \armMws{} and \armC{} at a cap of 80 tool calls. The gaps and
+scale experiments add arms of their own, defined where they are used.}
+\label{tab:arms}
+\end{table}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llL{1.9cm}r@{}}
+\toprule
+\tabhead{Model} & \tabhead{Pinned id} & \tabhead{Route} & $k$ \\
+\midrule
+\mSol{} & \texttt{gpt-6-sol} & gateway & 3 \\
+\mLuna{} & \texttt{gpt-6-luna} & gateway & 3 \\
+\mQwen{} & \texttt{qwen3.8-27b} & self-hosted, FP8 & 3 \\
+\midrule
+\mGLM{} & \texttt{glm-5.3-flash} & OpenRouter, FP8 & 1 \\
+\mDS{} & \texttt{deepseek-v4-flash-0731} & OpenRouter, FP8 & 1 \\
+\mSON{} & Claude Sonnet~5 & gateway & 1 \\
+\mGPT{} & \texttt{gpt-5.6-sol} & OpenRouter & 1 \\
+\bottomrule
+\end{tabular}
+\caption{The seven models. The gateway is an enterprise LiteLLM proxy.
+\mGLM{} and \mDS{} are the two flash-tier models; \mGPT{} is the
+generation before \mSol{}.}
+\label{tab:models}
+\end{table}
+
+\paragraph{What is held fixed.} Within a run everything but the arm is fixed: the row limit (50 rows per
+result), the cap of 40 tool calls and 50 requests (80 and 90 in the four higher-cap arms of \mQwen{}'s chain sweep), the token limits, the model, its settings and
+endpoint, the tasks, golds and scorer. Arms ran together within each
+repeat, except the rows marked $\dagger$ in Table~\ref{tab:facts} and \armMw{} in \mSol{}'s first run with the first note, which pair by task and repeat. An agent that reaches the tool-call cap is asked for a final
+answer, a retry pass reruns transient errors once, and harness defects are
+recorded with the rows they affected (\appref{app:harness}).

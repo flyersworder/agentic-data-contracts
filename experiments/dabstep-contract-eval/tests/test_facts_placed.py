@@ -335,6 +335,36 @@ def test_the_report_runs_end_to_end_on_synthetic_files(tmp_path: Path, capsys):
     assert "Holm" in out
     assert "drift" in out
     assert "rule-matching" in out and "all" in out
+    # every view's accuracy is printed, the end-to-end one first
+    assert "accuracy, end-to-end strict" in out
+    assert "accuracy, official strict" in out
+    first, second = "accuracy, end-to-end strict", "accuracy, official strict"
+    assert out.index(first) < out.index(second)
+
+
+def test_each_view_prints_its_own_accuracy(tmp_path: Path, capsys):
+    """`manual_summed` answers in a final paragraph after its working: wrong
+    officially, right end-to-end. Every other arm is right in both views."""
+    results = tmp_path / "results"
+    results.mkdir()
+    for model, name in (("luna", "gpt-6-luna"), ("qwen", "qwen3.8-27b")):
+        for i in (1, 2, 3):
+            rows = []
+            for t in TASKS:
+                for arm in fp.ARMS:
+                    row = _row(t, arm, name, True)
+                    if arm == "manual_summed":
+                        row.update(verdict="incorrect", answer="The working.\n\n1")
+                    rows.append(row)
+            _write(results / fp.FILES[model].format(i), rows)
+    fp.report(results, shapes=SHAPES, rated=set(TASKS[:60]), traces=None)
+    out = capsys.readouterr().out
+    e2e = out.index("== luna: accuracy, end-to-end strict")
+    official = out.index("== luna: accuracy, official strict")
+    after = out.index("== luna: contrasts")
+    assert "manual_summed 100.0%" in out[e2e:official]
+    assert "manual_summed 0.0%" in out[official:after]
+    assert "contract 100.0%" in out[official:after]
 
 
 def test_the_report_says_when_there_are_no_results_yet(tmp_path: Path, capsys):

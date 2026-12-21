@@ -1,0 +1,384 @@
+% The setup, shared by both builds; Appendix N (N-system.tex) holds the
+% tools, the experiments table and the arm list in full.
+\section{Setup}
+\label{sec:system}
+\label{sec:design}
+
+\subsection{The instrument: a contract that can be emptied}
+\label{sec:contract}
+\label{sec:tools}
+
+\texttt{agentic-data-contracts} is an open-source Python library that loads
+a data contract and exposes a database to an agent through governed tools.
+A contract is two YAML files. One declares the tables the agent may read,
+the operations it may
+not issue, and the domains, each with a prose description. The other
+declares the metrics, each with a description and an executable SQL
+expression, and the tables, with a description for each column. The DABStep
+contract is
+59{,}465 characters with 14 metrics.
+
+The \emph{governed tools} are the library's nine: lookups that return a
+domain's prose or a metric's description and SQL, and a validator that
+checks every statement against the table list and the forbidden operations
+before it runs. Their system prompt names the domains and metrics and tells
+the agent to look them up before writing SQL. The \emph{plain tools} are
+three
+ungoverned ones: list the tables, describe a table, execute SQL.
+
+\textbf{The hollow contract}\label{sec:hollow}, in the text the \emph{emptied} contract, is the control. A script
+generates it from the original contract by emptying every description (of a
+domain, metric, column or relationship) and every SQL expression, and
+keeping every name, type, table list, rule and tool. A domain lookup against
+it returns \emph{``No documentation is available for this domain.''} A
+test asserts that no 6-gram of the manual survives into it, and the
+transcripts confirm the agents still looked things up\ifextended{} (\mGLM{} called the domain lookup on 272 of its 401 tasks)\fi. What differs between \armH{} and
+\armC{} is therefore the knowledge, words and SQL together. The control is not neutral. It keeps the 14 metric names, which outline the
+procedure, and it keeps a rule that fee computations must follow the
+contract's metric definitions, which are now blank
+(Section~\ref{sec:decomposition} reports what one model did with that).\ifextended{}
+Emptying also shortens the system prompt, from 2{,}475 characters to
+1{,}984, and we did not pad it.\fi
+
+\textbf{The original contract}\label{sec:authoring-paths} for DABStep was
+written in one interactive session on 2026-08-30: a model drafted most of
+it from the manual, the dataset README and the data, under the author's
+direction and under a rule that barred consulting any question, gold or score. Its digest was fixed in a commit before any
+run (\appref{app:golds}; Section~\ref{sec:threats} says what the commits
+cannot show). It states two facts the manual does not. That the
+data stores ``all'' as an empty list was taken from the data and marked as
+an interpretation. That the fees of overlapping rules add up was not
+marked: the contract sums over a join of each transaction to ``the fee
+rule that matches it'', which counts every rule that matches. The data
+cannot settle that convention; the gold uses it too. The study began on
+the premise that contract and manual hold the same knowledge\ifextended, as the contract's own
+header says\fi; these two facts are where it fails.
+
+\subsection{Arms}
+\label{sec:arms}
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  arm/.style={font=\scriptsize\scshape, inner sep=1.5pt},
+  alt/.style={font=\scriptsize\itshape, inner sep=1.5pt},
+  move/.style={-{Latex[length=1.6mm]}, thick, gray!70!black},
+  lab/.style={font=\scriptsize, align=center, inner sep=1pt}]
+\def\r{0.62}
+\node[font=\scriptsize\bfseries] at (2.0,0.55) {in the prompt};
+\node[font=\scriptsize\bfseries] at (4.6,0.55) {looked up};
+\node[font=\scriptsize, anchor=east] at (0.5,0) {no documentation};
+\node[font=\scriptsize, anchor=east] at (0.5,-\r) {documentation};
+\node[font=\scriptsize, anchor=east] at (0.5,-2*\r) {+ first fact};
+\node[font=\scriptsize, anchor=east] at (0.5,-3*\r) {+ both facts};
+\node[font=\scriptsize, anchor=east] at (0.5,-4*\r) {contract};
+\node[font=\scriptsize, anchor=east] at (0.5,-5*\r) {contract, reworded};
+\node[arm] (S) at (2.0,0) {\armS};
+\node[arm] (H) at (4.6,0) {\armH};
+\node[arm] (M) at (2.0,-\r) {\armM};
+\node[arm] (MW) at (2.0,-2*\r) {\armMw};
+\node[arm] (MN) at (2.0,-3*\r) {\armMws};
+\node[arm] (T) at (2.0,-4*\r) {\armT};
+\node[arm] (C) at (4.6,-4*\r) {\armC};
+\node[alt] (TP) at (2.0,-5*\r) {pasted};
+\node[alt] (CP) at (4.6,-5*\r) {looked up};
+\draw[move] (S) -- node[lab, above]{tools and rules, \S\ref{sec:decomposition}} (H);
+\draw[move] (H) -- node[lab, right]{knowledge,\\\S\ref{sec:decomposition}} (C);
+\draw[move] (M) -- node[lab, right]{the wildcard, \S\ref{sec:one-fact}} (MW);
+\draw[move] (MW) -- node[lab, right]{the summing, \S\ref{sec:second-fact}} (MN);
+\draw[move] (T) -- node[lab, above]{route, \S\ref{sec:tools-add}} (C);
+\draw[move] (TP) -- node[lab, above]{route, \S\ref{sec:tools-add}} (CP);
+\draw[move] (T) -- node[lab, left]{wording, \S\ref{sec:tools-add}} (TP);
+\end{tikzpicture}}
+\caption{The DABStep arms by what the agent is told, and in which words
+(rows), and how it reaches the agent (columns). Each arrow is one contrast
+and the section that
+measures it. Prompt arms use the plain tools, lookup arms the governed ones,
+so a route arrow changes both. The puzzle is the lead of \armC{} over
+\armM{}.}
+\label{fig:ladder}
+\end{figure}
+
+Within an experiment every arm sees the same tasks, database, model,
+answer-format instruction
+and scorer, and differs in what it knows and how that reaches the agent
+(Figure~\ref{fig:ladder}). \armS{} gives the agent the plain tools and
+the schema. \armM{} adds the benchmark's own documentation to the prompt:
+on DABStep \texttt{manual.md} (22{,}126 characters) and the short dataset
+README, on LiveSQLBench
+the database's KB. \armC{} is the original contract behind the governed
+tools, and \armH{} its hollow counterpart. These four form the ablation.
+
+Two more prompt arms add facts and keep the route: \armMw{} appends the
+first fact to \armM{} as a note, and \armMws{} the second as well. Each note sits at
+the end of the prompt under its own heading, and no note's wording changes
+between runs. \armT{} goes the other way and changes
+the \emph{route}: it pastes the original contract's YAML files into
+the prompt over the plain tools, so it holds what \armC{} holds and reaches
+the agent as \armM{} does. A route contrast is thus a bundle: the tools,
+their validator and their instructions change together with where the text
+sits. The text differs too. The pasted files include their YAML comments,
+28\% of their length, which a lookup never returns; no comment states either
+fact, and a header names the benchmark. In running text \emph{the noted
+manual} is \armMws{}
+and \emph{the paste} is the pasted contract.
+The
+\emph{reworded} contract is a copy edited to state the two facts in the
+notes' words, where each is used; it is pasted or looked up like the original.
+
+\subsection{Benchmarks and tasks}
+\label{sec:benchmarks}
+
+\textbf{DABStep}~\cite{dabstep}. We use the 401 of its 450 test tasks for
+which we reconstruct a gold (332 \emph{hard}, 69 easy). The 199
+\emph{rule-matching} tasks are those that two blind model raters both marked
+as matching records against a rule table: in practice they apply the fee
+rules to a merchant's payments, and they include every question that totals
+fees. All 199 are hard. The remaining 133 are the \emph{other hard} tasks;
+all but 8 ask about the fee rules themselves, such as which rules apply to
+given characteristics or what a card scheme would charge on average, with no
+payments to total. The
+subset was defined partway through the study, and every later run on
+DABStep's own tasks, from the first route contrast with the original
+contract (Section~\ref{sec:delivery}) on, fixed it in advance as its primary
+subset;
+outside the chain sweep's predictions, reading the hard tasks in these two
+parts is exploratory. A \emph{question
+shape} is a question template with its parameters, such as merchant and
+month, taken out: 25 shapes cover the rule-matching tasks and 13 the other
+hard ones.
+
+\textbf{LiveSQLBench}~\cite{livesqlbench} (Base-Full v1) asks SQL
+questions over 22 databases, each shipped with a KB of 30 to 96 entries.
+We port it from PostgreSQL to DuckDB and use the 302 read-only tasks whose
+gold reproduces exactly there. For experiments that need knowledge
+complete by construction, we added two new pieces of knowledge to the KB of
+each of three of its databases, with 60 \emph{constructed questions};
+separate model sessions drafted them, reimplemented each piece from its text
+and solved every question from the KB alone.
+
+\begin{table}[t]
+\centering
+\ifextended\scriptsize\else\footnotesize\fi
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\tabhead{Experiment (Section)} & \mSol{} & \mLuna{} & \mQwen{} \\
+\midrule
+Ablation (\ref{sec:decomposition}) & $\bullet$ & c & $\bullet$ \\
+Hollow without its rule (\ref{sec:decomposition}) & c & c & \\
+Two notes (\ref{sec:one-fact}, \ref{sec:second-fact}) & $\bullet$ & $\bullet$\,c & $\bullet$\,c \\
+New questions (\ref{sec:second-fact}) & & $\bullet$ & $\bullet$ \\
+Neutral note; note 2 alone (\ref{sec:second-fact}) & & c & \\
+Cap of 80 calls (\ref{sec:decomposition}, \ref{sec:second-fact}) & & & c \\
+Notes on pasted YAML (\ref{sec:plain}) & & $\bullet$ & $\bullet$ \\
+Routes, original (\ref{sec:delivery}) & & $\bullet$\,c & $\bullet$ \\
+Routes, reworded (\ref{sec:delivery}) & c & $\bullet$\,c & $\bullet$ \\
+LiveSQLBench (\ref{sec:lsb-knowledge}) & & $\bullet$ & $\bullet$ \\
+Gaps (\ref{sec:gaps}); scale (\ref{sec:scale}) & $\bullet$ & $\bullet$ & $\bullet$ \\
+\bottomrule
+\end{tabular}
+\caption{Which of the three repeated models ran which experiment
+($k{=}3$): $\bullet$ in a sweep of its own, c in the chain sweep.}
+\label{tab:coverage}
+\end{table}
+
+\subsection{Models and runs}
+\label{sec:models}
+\label{sec:fixed}
+
+Three models carry the repeated experiments, three repeats each: \mSol{},
+a frontier model; \mLuna{}, the small tier of its family on the same
+deployment; and \mQwen{}, an open-weight model we serve ourselves
+(\texttt{gpt-6-sol} and \texttt{gpt-6-luna} at reasoning effort
+\texttt{medium}; \texttt{qwen3.8-27b} at FP8, temperature~0, seed~0).
+Between
+any two repeats 8 to 14\% of a model's task-arm verdicts change, so the
+repeats measure variance on every model. Four more models ran the ablation
+once each: \mGLM{} (\texttt{glm-5.3-flash}), \mDS{}
+(\texttt{deepseek-v4-flash}), \mSON{} and \mGPT{} (\texttt{gpt-5.6-sol});
+\mDS{} lost 29\%
+of its rows to rate limiting\ifextended{} (\appref{app:truncation})\fi{} and is reported on its 279 complete tasks.
+Within a run everything but the arm is fixed, and arms ran together within
+each repeat except where a table or the text marks a result as coming from a
+separate run (\appref{app:system}). Table~\ref{tab:coverage} shows which
+model ran which experiment. A final sweep, the \emph{chain sweep}, reran
+the introduction's chain of steps together on each repeated model: every arm on \mLuna{}, the
+schema, hollow and reworded-contract arms on \mSol{}'s 332 hard tasks, and four
+\mQwen{} arms at caps of 40 and 80 tool calls.
+
+Outside those higher-cap arms a run may make 40 tool calls. One that reaches the cap is asked once
+more, without tools, for its answer.
+The GPT-6 models reach the cap in under 1\% of runs in every arm but
+\mLuna{}'s hollow arm, with and without its rule (13 and 16\% of rule-matching runs), and no model on more than 3\% of runs on the other hard tasks. On the rule-matching
+tasks \mQwen{} reaches it on 26 to 34\% of runs in the ablation's three arms
+without the contract, on 3 to 5\% with both notes and on under 3\% with the contract; \mSON{}, \mGLM{} and \mDS{} reach it on 9\% or more in \armS{} and
+\armM{} and never with the contract. An agent that lacks
+a fact spends tool calls looking for it, so where the cap binds a lift
+cannot be divided into answers corrected and calls saved.
+
+\subsection{Scoring}
+\label{sec:grading}
+\label{sec:golds}
+
+DABStep withholds its test golds. We reconstruct them from the
+leaderboard's published per-task files, taking for each task the answer
+shared by at least 75\% of the submissions graded correct on it\ifextended; excluding
+five such answers that verification showed wrong leaves the 401\fi. Two arms
+submitted to the leaderboard check the reconstruction:
+against the withheld golds the contract still leads the manual, by 33.1
+points on the benchmark's 378 hard tasks on \mGLM{}, and
+our golds are 3.0 to 5.7
+hard-task points lenient on both arms (\appref{app:leniency}). Answers are
+graded by DABStep's own scorer applied to the agent's whole final message;
+this is the \emph{official} view. \mQwen{} often states its working and then
+the answer as its last paragraph, which the official view marks wrong. The
+\emph{end-to-end} view also accepts an answer when the same scorer accepts
+that last paragraph, and never downgrades. On the GPT-6 models the two
+agree. On \mQwen{} we give both, and tables are end-to-end unless marked.
+LiveSQLBench answers are
+SQL, graded by the benchmark's own result-table comparison, with three
+normalisations for the DuckDB port fixed with the task set. Accuracy is
+\emph{strict}: a run that ends in an error or without an
+answer is wrong.
+
+\subsection{Predictions and statistics}
+\label{sec:prereg}
+
+From the first experiment with a note (Section~\ref{sec:one-fact}) on, every
+experiment committed its arms, endpoints, predictions and decision rules to
+the repository before its sweep, or before the analysis where it analyses
+existing runs, and every result row stamps the commit it ran on. This is hypothesis testing with each hypothesis and its test fixed before
+the data are produced or analysed (pre-registration, by commits to our
+repository and not in a third-party registry).
+
+\textbf{How to read the results.} A \emph{prediction} in this paper is
+one fixed this way. Table~\ref{tab:predicted} lists the predictions behind
+the results reported here, failed ones included; ``as predicted'' in the
+text reports one that held. Every comparison, interval and $p$-value that
+neither the table nor \ifextended\appref{app:predictions}\else the extended version's index\fi{} covers was chosen
+after data had been seen and is \emph{exploratory}; we repeat the word
+where a claim leans on one.
+
+In all, 98 predictions were fixed in 22 commits: 56 held\ifextended{} (32 by a
+directional
+significance test, 10 by a count or point estimate, 7 ties and 7 one-sided
+bounds)\fi, 3 held in part, one was read as
+equivalent, 30 failed, and 8 were not read because the check that their
+experiment's treatment had worked failed; one was fixed after two repeats' totals had been seen. \ifextended Table~\ref{tab:ledger} counts them
+by family, failures included, and \appref{app:predictions}\else The extended version\fi{} lists each with its commit and outcome.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.97}
+\ifextended\def\predw{0.71\textwidth}\else\def\predw{0.76\textwidth}\fi
+\begin{tabular}{@{}lL{\predw}ll@{}}
+\toprule
+\tabhead{Sec.} & \tabhead{Prediction, fixed before its run or analysis} & \tabhead{Models} & \tabhead{Outcome} \\
+\midrule
+\ref{sec:decomposition} & On the hard tasks the contract beats the manual, and it beats the emptied contract & luna & held \\
+ & The emptied contract gains less than half as much over the bare schema as the full contract does (hard tasks) & luna & held \\
+ & With the cap on tool calls doubled to 80, the contract still beats the manual on the hard tasks & Qwen & held \\
+ & Dropping the emptied contract's rule to follow its (now blank) definitions at least halves its abstentions & sol & failed \\
+\midrule
+\ref{sec:one-fact} & The first note (an empty list means ``all'') closes a smaller share of the contract's lead on Qwen than on sol (all 401 tasks) & Qwen, sol & held \\
+ & Over all 401 tasks, luna's share lies between Qwen's and sol's & luna & failed \\
+ & The first note raises accuracy on the other hard tasks, those outside the rule-matching subset & luna & held \\
+\ref{sec:second-fact} & The second note (the fees of all matching rules add up) raises accuracy on the rule-matching tasks & all three & held \\
+ & It still does with the cap doubled to 80 tool calls (Qwen) and on 120 new total-fee questions that are not DABStep tasks & luna, Qwen & held \\
+ & For a note as long as the second that only repeats the manual, a lift of 5 hard-task points is ruled out & luna & held \\
+\ref{sec:catches} & Together the two notes close over half of the contract's lead over the manual on the hard tasks & luna & held \\
+ & For the manual with both notes, a deficit of 5 points or more against the contract is ruled out & luna & failed \\
+\ref{sec:plain} & The original contract's YAML, pasted into the prompt, ties the manual with both notes & luna & held \\
+ & The same tie on Qwen (the manual with both notes scored higher) & Qwen & failed \\
+ & Appending the two notes to that pasted YAML, which already holds both facts, raises its accuracy & Qwen & held \\
+\midrule
+\ref{sec:delivery} & With the original contract, looking it up ties pasting it on luna and beats pasting it on Qwen & luna, Qwen & held \\
+ & With the reworded contract, a lookup lead of 5 points or more over the paste is ruled out & all three & held \\
+ & Rewording detectably raises the accuracy of the looked-up contract on Qwen and of the paste on luna & Qwen, luna & failed \\
+\midrule
+\ref{sec:gaps} & An author (a model session) with the data open recovers two thirds of the facts we removed from a KB that the data can reveal, most often those it shows outright; an author without the data recovers at most one in five & authors & held \\
+ & The contract that author writes beats the KB with the facts removed & pooled & held \\
+\ref{sec:lsb-knowledge} & On LiveSQLBench the KB in the prompt beats the bare schema & luna, Qwen & held \\
+ & A contract compiled from that KB and looked up beats the same contract pasted & luna & failed \\
+ & Corrections written from some tasks' reference answers raise accuracy on tasks they were not written from & luna & failed \\
+\ref{sec:disagreement} & Tasks whose three repeats give different answers are more often tasks a missing fact affects, on both benchmarks & luna, Qwen & held \\
+\midrule
+\ref{sec:scale} & As the contract grows to hold more databases, the pasted YAML loses accuracy & all three & equivalent \\
+ & Lookup loses accuracy too, but less than the pasted YAML & all three & failed \\
+ & At four databases lookup costs less than the pasted YAML (luna, sol); it still runs where that paste no longer fits (Qwen) & all three & held \\
+ & At 22 databases a loss of 5 points for the knowledge pasted as prose is ruled out, and lookup uses fewer input tokens than it & Qwen & held \\
+\bottomrule
+\end{tabular}
+\caption{The predictions behind the results reported here. Rows of
+Sections~\ref{sec:one-fact} to~\ref{sec:delivery} are on the rule-matching
+tasks unless they name another set. ``Beats'' and ``raises'' are read by a
+significance test, ``ruled out'' by a 90\% interval; \emph{equivalent}
+means the loss stayed inside the 5-point margin. The rows cover 49 of the 98 predictions (38
+held, 10 failed, one equivalent); the other 49 (18 held, 20 failed, 3 held
+in part, 8 not read) are in
+\ifextended\appref{app:predictions}\else the extended version~\cite{extended}\fi.}
+\label{tab:predicted}
+\end{table*}
+
+\ifextended
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\ifextended\def\fitcol#1{\resizebox{\columnwidth}{!}{#1}}\else\def\fitcol#1{#1}\fi
+\fitcol{\begin{tabular}{@{}lrrrll@{}}
+\toprule
+\tabhead{Experiments} & \tabhead{Fixed} & \tabhead{Held} & \tabhead{Failed} & \tabhead{Other} & \tabhead{Section} \\
+\midrule
+Notes in the manual & 12 & 10 & 2 & & \ref{sec:knowledge} \\
+Delivery routes, DABStep & 15 & 9 & 6 & & \ref{sec:catches}--\ref{sec:delivery} \\
+Authoring: compile, gaps & 11 & 9 & 0 & 2 in part & \ref{sec:gaps} \\
+LiveSQLBench's own tasks & 11 & 3 & 7 & 1 in part & \ref{sec:lsb-knowledge} \\
+Analyses of existing runs & 8 & 7 & 1 & & \ref{sec:disagreement} \\
+Constructed procedures & 8 & 2 & 6 & & --- \\
+Scale & 7 & 4 & 2 & 1 equivalent & \ref{sec:scale} \\
+DataAgentBench & 13 & 1 & 4 & 8 not read & \ref{sec:threats} \\
+The chain sweep & 13 & 11 & 2 & & \ref{sec:decomposition}--\ref{sec:delivery} \\
+\midrule
+All & 98 & 56 & 30 & 12 & \\
+\bottomrule
+\end{tabular}}
+\caption{All 98 predictions by family of experiments, and
+where this paper reports from each family; the rest of each family, and
+the constructed procedures, are in \ifextended Appendices~\ref{app:dab} to~\ref{app:chain}\else the extended version~\cite{extended}\fi.}
+\label{tab:ledger}
+\end{table}
+\fi
+
+The unit is the task. With three repeats a task scores 0 to 3 for each
+arm, and a comparison counts the tasks on which each arm scores higher,
+dropping ties; we write ``205 tasks to 12'' and test it with an exact
+sign test (McNemar's exact test for the single
+runs~\cite{mcnemar,dietterich}). Tasks are not independent: DABStep's
+fall into question shapes, LiveSQLBench's into databases, the constructed
+questions into pieces of knowledge.
+Effects are therefore given in percentage points with a 95\% bootstrap
+interval over those clusters, and the text says
+where a task-level test and its cluster-level counterpart disagree. The
+reworded-contract experiment fixed one analysis in advance, which the chain
+sweep reused and Section~\ref{sec:delivery} uses throughout: the task-weighted mean
+difference on the rule-matching tasks, a two-sided sign-flip test over the
+per-shape sums, and 90\% and 95\% intervals by inverting that test. Applied
+to the contrasts run before it, that analysis is exploratory. A predicted \emph{tie} holds when the difference is within 5 points and
+the sign test gives $p \geq 0.10$, which does not show equivalence. A
+one-sided \emph{bound} of 5 points holds when the 90\% interval's end on the
+bounded side lies within 5 points. \emph{Shape $p$} is the $p$-value of the
+sign-flip test over shapes; a difference is \emph{detectable} when that
+test, or the test fixed in advance for it, gives $p<0.05$; and an arm leads
+\emph{in estimate} when the point estimate favours it and no test
+establishes the lead. Differences are computed from
+unrounded accuracies and can differ by 0.1 from the difference of two
+printed cells. $p$-values in the text are two-sided unless marked, and are
+quoted no smaller than $10^{-10}$; a prediction's verdict is read at the sidedness it was fixed with. Holm's correction is applied within the
+reworded-contract experiment (four predictions) and within \mLuna{}'s and
+\mQwen{}'s parts of the chain sweep (the directional ones), where we give a
+Holm-adjusted $p$; there is no other multiplicity correction; Section~\ref{sec:threats} says which results would fail one.

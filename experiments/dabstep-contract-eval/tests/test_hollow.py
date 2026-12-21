@@ -6,6 +6,7 @@ fails either one silently produces a number that looks like a measurement.
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 from dce import hollow
 
@@ -137,3 +138,45 @@ def test_the_real_contract_would_fail_that_same_check():
     assert any(g in text for g in grams), (
         "the real contract shares no 6-gram with the manual — the check is broken"
     )
+
+
+# ── experiment 8: the same control without the rule it keeps ─────────────
+
+
+def test_the_norule_contract_is_the_hollow_one_minus_exactly_the_kept_rule(
+    tmp_path: Path,
+):
+    hollow_dir = hollow.build(REAL, tmp_path / "h")
+    norule_dir = hollow.build_norule(REAL, tmp_path / "n")
+    h = yaml.safe_load((hollow_dir / "contract.yml").read_text(encoding="utf-8"))
+    n = yaml.safe_load((norule_dir / "contract.yml").read_text(encoding="utf-8"))
+    rules = h["semantic"]["rules"]
+    assert [r["name"] for r in rules].count(hollow.KEPT_RULE) == 1
+    h["semantic"]["rules"] = [r for r in rules if r["name"] != hollow.KEPT_RULE]
+    assert n == h
+    assert yaml.safe_load(
+        (norule_dir / "semantic.yml").read_text(encoding="utf-8")
+    ) == yaml.safe_load((hollow_dir / "semantic.yml").read_text(encoding="utf-8"))
+
+
+def test_the_committed_norule_artifact_matches_the_generator(tmp_path: Path):
+    fresh = hollow.build_norule(REAL, tmp_path / "fresh")
+    for name in ("contract.yml", "semantic.yml"):
+        assert (hollow.NORULE_DIR / name).read_text(encoding="utf-8") == (
+            fresh / name
+        ).read_text(encoding="utf-8"), f"{name} is stale: re-run hollow.build_norule"
+
+
+def test_a_source_without_exactly_one_kept_rule_is_refused(tmp_path: Path):
+    src = tmp_path / "src"
+    src.mkdir()
+    contract = yaml.safe_load((REAL / "contract.yml").read_text(encoding="utf-8"))
+    contract["semantic"]["rules"] = [
+        r for r in contract["semantic"]["rules"] if r["name"] != hollow.KEPT_RULE
+    ]
+    (src / "contract.yml").write_text(yaml.safe_dump(contract), encoding="utf-8")
+    (src / "semantic.yml").write_text(
+        (REAL / "semantic.yml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match=hollow.KEPT_RULE):
+        hollow.build_norule(src, tmp_path / "out")

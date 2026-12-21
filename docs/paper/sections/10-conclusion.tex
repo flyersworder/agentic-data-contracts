@@ -1,39 +1,38 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-Context layers are evaluated with and without, which credits their
-machinery with whatever knowledge they add. Separating the two, we find on DABStep that emptying a contract's knowledge
-while keeping its tools costs 26 to 50 hard-task points on six models,
-and that its lead over the pasted manual is mostly two pieces of data
-semantics the manual omits: a wildcard stored as an empty list, and fees
-that add up when several rules match. Stated plainly in prose, they
-recover most of that lead on \mLuna{} and, end-to-end, all of it on
-\mQwen{}; how plainly they are stated matters as much as whether they
-are. With the facts held equal, the contract's form leads prose on the
-rule-matching tasks (unregistered), and written into the contract the
-facts are delivered no better by lookup than by pasting it.
-Before crediting a context layer's machinery, check that the comparison
-holds its semantics equal.
-
-Delivery is then a choice on other grounds. Against a verbose YAML in the
-prompt, lookup is cheaper from twice a database's size on the GPT models
-and works where the YAML no longer fits; a prose KB fits too, at about
-seven times the input. Lookup logs the definitions each answer consulted.
-No run whose prompt stated the forbidden operations corrupted its database
-copy, against 51 without; that is an association, not enforcement.
+Context layers are evaluated with and without the layer, which credits
+their delivery with whatever knowledge they add. We held the knowledge
+equal for one layer. In four settings, two benchmarks and two experiments on constructed questions, looking the knowledge up then showed no detectable end-to-end accuracy lead over pasting the same text: a lead of 5 points or more is ruled out on
+DABStep's rule-matching tasks on three models, a loss is not, and on
+LiveSQLBench the compiled contract stayed within 4 points of the
+documentation it came from. As a contract grows, lookup costs less than the
+paste and fits where the pasted YAML does not; at any size it leaves a log
+of what each run fetched. One case shows how large the confound can be. On DABStep our
+contract led the pasted manual by 20 to 41 hard-task points on three models.
+Two facts the manual does not state, an encoding the data shows and a
+convention someone has to decide and state, closed 90\% of the lead on one
+model when added as notes and left the noted manual above the contract on
+the other two. Wording counted as well: the contract held both facts, and
+two notes appended to its pasted text still gained 19 rule-matching points on one model. The case has limits: it is one fee procedure, and the notes show only what
+suffices, since no arm removes the facts from the contract. The
+pattern did not recur on LiveSQLBench, whose documentation
+leaves the reference answer open on 132 of 302 tasks by two model raters, in ways specific to each task. The protocol, a hollow control,
+facts added as notes in fixed words, and the same words by two routes, can
+be run on other layers.
 
 \ifextended
-\paragraph{Future work.} The knowledge ladder run together on two models,
-with a retrieval arm over the original documentation; human raters on a
-sample of the determinacy labels; a second benchmark whose documentation
-states rules once for many tasks; a scale test with paraphrased questions
+\paragraph{Future work.} A retrieval arm over the original documentation; the chain sweep's remaining arms on \mSol{} and \mQwen{}; what keeps \mSol{} abstaining under the emptied contract once its rule is gone; more human raters on the open-choice labels, and any on the rule-matching labels; a further
+benchmark whose documentation
+states rules once for many tasks and detectably helps (DataAgentBench's hints did not, \appref{app:dab}); a scale test with paraphrased questions
 and padding from one warehouse; and a validator that can state ``a filter
 on this list column must accept the empty-list wildcard''.
 
 \section*{Artifact Availability}
 
 The library, the harness, every contract and compiler, the analysis
-scripts, the blind ratings, the run commits and the raw result rows are
+scripts, the blind ratings, the run commits and the raw result rows (all
+but those of LiveSQLBench's correction arms, \appref{app:authoring}) are
 tracked at \url{https://github.com/flyersworder/agentic-data-contracts}
 and archived on Zenodo, \url{https://doi.org/10.5281/zenodo.23598671}.
 Every row records its commit, contract digest, gold-set hash, scorer,
@@ -44,12 +43,15 @@ DataAgentBench runs are attached to the releases tagged
 \texttt{dabstep-eval-2026-11}, with SHA-256 digests, and the last two
 are archived as \url{https://doi.org/10.5281/zenodo.23598749}. The
 DataAgentBench transcripts are derived from that benchmark and are not
-covered by the archive's CC~BY~4.0 license. 208 of the 82{,}262 rows in
-those two releases have no transcript, because a pod restart lost the
+covered by the archive's CC~BY~4.0 license. The transcripts of the three
+latest runs (the new questions, \mSol{}'s run with both notes and the chain
+sweep) will be attached to the next release. 208 of the 82{,}262 rows in
+the 2026-10 and 2026-11 releases have no transcript, because a pod restart lost the
 transcripts written before it, and \texttt{dabstep-eval-2026-10} lists
 them. LiveSQLBench's
 private gold, test cases and task mapping are not redistributed, nor are
-the transcripts of its own tasks, since one graded correct is a solution the benchmark
+the transcripts of its own tasks, since one graded correct is a solution the
+benchmark
 keeps private; its rows carry a hash of the gold result, and the analyses
 that use the gold print aggregates only.
 \else

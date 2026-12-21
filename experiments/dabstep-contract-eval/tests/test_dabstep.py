@@ -278,3 +278,81 @@ def test_contract_compiled_check_loads_the_semantic_source(tmp_path, monkeypatch
     monkeypatch.setattr(frozen, "COMPILED_CONTRACT_PATH", stand_in / "contract.yml")
     with pytest.raises(SystemExit, match="does not load"):
         _bench(tmp=tmp_path).check_arms(("contract_compiled",), [])
+
+
+# ── experiment 8: a level filter, for a sweep on the hard tasks ──────────────
+
+
+def _two_level_files(tmp_path: Path) -> Path:
+    """Golds, tasks and context for one easy and two hard tasks, one of the
+    hard ones without a gold. Returns the context directory."""
+    from dce.golds import golds_sha256
+
+    golds = {"1": "a", "2": "b"}
+    (tmp_path / "golds.json").write_text(
+        json.dumps(
+            {
+                "revision": DATASET_REVISION,
+                "threshold": PLURALITY_THRESHOLD,
+                "golds": golds,
+                "golds_sha256": golds_sha256(golds),
+            }
+        ),
+        encoding="utf-8",
+    )
+    records = [
+        {"task_id": "1", "question": "q1", "guidelines": "g", "level": "easy"},
+        {"task_id": "2", "question": "q2", "guidelines": "g", "level": "hard"},
+        {"task_id": "3", "question": "q3", "guidelines": "g", "level": "hard"},
+    ]
+    (tmp_path / "tasks.json").write_text(json.dumps(records), encoding="utf-8")
+    ctx = tmp_path / "data" / "hf" / "data" / "context"
+    ctx.mkdir(parents=True)
+    (ctx / "manual.md").write_text("M", encoding="utf-8")
+    (ctx / "payments-readme.md").write_text("R", encoding="utf-8")
+    return ctx
+
+
+def _from(tmp_path: Path, ctx: Path, **kwargs) -> DABStep:
+    return DABStep.from_files(
+        db=tmp_path / "d.duckdb",
+        golds_path=tmp_path / "golds.json",
+        tasks_path=tmp_path / "tasks.json",
+        context_dir=ctx,
+        **kwargs,
+    )
+
+
+def test_a_level_filter_keeps_only_that_levels_golded_tasks(tmp_path: Path):
+    ctx = _two_level_files(tmp_path)
+    assert [t.task_id for t in _from(tmp_path, ctx, level="hard").tasks()] == ["2"]
+    assert [t.task_id for t in _from(tmp_path, ctx, level="easy").tasks()] == ["1"]
+
+
+def test_without_a_level_every_golded_task_runs(tmp_path: Path):
+    ctx = _two_level_files(tmp_path)
+    assert [t.task_id for t in _from(tmp_path, ctx).tasks()] == ["1", "2"]
+
+
+def test_the_level_flag_reaches_the_benchmark_and_refuses_an_unknown_level(
+    tmp_path: Path, monkeypatch
+):
+    import argparse
+
+    _two_level_files(tmp_path)
+    parser = argparse.ArgumentParser()
+    DABStep.add_arguments(parser)
+    files = [
+        "--db",
+        str(tmp_path / "d.duckdb"),
+        "--golds",
+        str(tmp_path / "golds.json"),
+        "--tasks",
+        str(tmp_path / "tasks.json"),
+    ]
+    assert parser.parse_args(files).level is None
+    monkeypatch.chdir(tmp_path)  # CONTEXT_DIR is relative to the experiment directory
+    bench = DABStep.from_args(parser.parse_args([*files, "--level", "hard"]))
+    assert [t.task_id for t in bench.tasks()] == ["2"]
+    with pytest.raises(SystemExit):
+        parser.parse_args([*files, "--level", "medium"])

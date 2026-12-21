@@ -1,0 +1,118 @@
+% The third result section, shared by both builds; Appendix P
+% (P-delivery.tex) reports the form contrast and the earlier delivery runs.
+\section{Delivery with the Wording Matched}
+\label{sec:delivery}
+\label{sec:tools-add}
+
+Section~\ref{sec:knowledge} varied what the agent is told. This section
+holds the two facts fixed and varies the route by which the contract
+reaches the agent, on \mLuna{} and \mQwen{}, and in the chain sweep on
+\mLuna{} again and on \mSol{}. The contrast is the contract looked up against the same
+files pasted, a bundle of changes (Section~\ref{sec:arms};
+Table~\ref{tab:contrasts}). We run it on the original contract and on the
+reworded one, with no note in any prompt. Because
+\mQwen{} does not reliably use the facts as the original words them
+(Section~\ref{sec:plain}), the reworded contract is the cleaner test.
+Pasted, it scores 6.5 rule-matching points above the noted manual on \mLuna{} and 4.9 on \mQwen{} (shape $p{=}0.014$ and $0.059$; exploratory), and 7.4 below it on
+\mSol{}, whose noted manual ran in an earlier sweep. The route
+contrasts below hold that content fixed, though not the text exactly: the
+paste also carries the files' comments (Section~\ref{sec:arms}).
+
+The predicted contrasts are on the 199 rule-matching tasks
+(Table~\ref{tab:contrasts}). The shape-level analysis of
+Section~\ref{sec:prereg} was fixed for the reworded contract; for the
+original, and on the other hard tasks, it is exploratory.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}L{2.75cm}rrrL{2.25cm}@{}}
+\toprule
+\tabhead{Contrast} & luna & Qwen & sol & \tabhead{Predicted} \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Route: looked up minus pasted, rule-matching
+tasks}} \\
+Reworded contract & $-2.5$ & $-5.9$ & & bound holds on both \\
+\quad official view & $-2.5$ & $+7.5$ & & \\
+\quad chain sweep & $-0.3$ & & $-2.0$ & bound holds on both \\
+Original contract & $-0.7$ & $+10.1$ & & luna: tie holds; Qwen: lead holds \\
+\quad rerun & $+1.5$ & $+7.0$ & & \\
+\ifextended\quad chain sweep & $+1.0$ & & & \\\fi
+\multicolumn{5}{@{}l}{\emph{The same, other hard tasks}} \\
+Reworded contract & $+8.3$ & $-13.5$ & & \\
+\quad chain sweep & $+3.8$ & & $+0.0$ & \\
+Original contract & $+8.8$ & $-11.0$ & & \\
+\ifextended\quad chain sweep & $+2.3$ & & & \\\fi
+\midrule
+\multicolumn{5}{@{}l}{\emph{Wording: reworded minus original, rule-matching
+tasks}} \\
+Looked up & $+4.5$ & $+4.7$ & & Qwen: lift fails \\
+Pasted & $+8.5$ & $+17.6$ & & \\
+\quad chain sweep & $+7.4$ & & & luna: lift fails \\
+\bottomrule
+\end{tabular}
+\caption{Delivery contrasts on DABStep, in points, $k{=}3$, each between
+arms run together. End-to-end unless marked; on the GPT-6 models the two
+views are identical. The last column gives the outcome of a prediction where one was made. Ties and bounds are defined in
+Section~\ref{sec:prereg}; the bound is on a lookup lead of 5 points, and a
+lead or lift is a detectable positive contrast.}
+\label{tab:contrasts}
+\end{table}
+
+\textbf{On the rule-matching tasks a lookup lead of 5 points or more is
+ruled out; the end-to-end estimates favour the paste.} In the looked-up arm
+the two facts appear only
+inside the reworded contract, so the agent reaches them only by lookup; one
+lookup of the fees domain returns both.
+Against its paste it scores $-2.5$ points on \mLuna{} (90\% interval
+[$-8.3$, $+3.1$], shape $p{=}0.61$) and $-5.9$ on \mQwen{} end-to-end
+([$-12.8$, $-0.4$], shape $p{=}0.077$; at the task level 5 tasks to
+30). After Holm correction the predicted bounds hold: they rule out a lookup lead
+of 5 points or more on both models. They do not show equivalence, and they
+do not rule out a loss: both intervals reach below $-5$. For the chain sweep we predicted the bound again and it held on \mLuna{} ($-0.3$, 90\%
+interval [$-3.3$, $+2.4$]) and on \mSol{} ($-2.0$, [$-5.1$, $+0.6$]).
+
+\textbf{The lost lookup runs had fetched the facts.} On the tasks the
+looked-up contract lost to its paste, all 34 of \mLuna{}'s wrong lookup
+runs and all 52 of \mQwen{}'s had looked up the fees domain before their
+first fee query (Section~\ref{sec:audit}), so the loss is not a failure to
+fetch.
+
+\textbf{On \mQwen{} the estimate's sign changes with the wording.} With the
+original wording the looked-up contract led its paste by 10.1 points on
+\mQwen{} (64 tasks to 16; shape $p{=}0.02$) and was level with it on
+\mLuna{} ($-0.7$; 15 tasks to 18). We had predicted both outcomes.
+Rewording lifts the looked-up contract by 4.5 points on \mLuna{} and 4.7 on
+\mQwen{}, short of the detectable lift we had predicted for \mQwen{} (shape
+$p{=}0.059$; over tasks 32 to 10), and it lifts the paste more, by 8.5 and
+17.6 points; in the chain sweep the paste's lift on \mLuna{} was 7.4, short
+of the detectable lift we had predicted (90\% interval [$+0.7$, $+14.9$]; Holm $p{=}0.058$). In the run that held both wordings, \mQwen{}'s route contrast is $+7.0$
+with the original and $-5.9$ with the reworded (interaction over shapes
+$p{=}0.016$, exploratory).
+
+\textbf{It also changes with the scorer.} On \mQwen{}'s official view
+the reworded contract looked up is ahead of its paste by 7.5 points. Over
+shapes that is not detectable ($p{=}0.19$); over tasks it is (78 to 42,
+$p{=}0.001$). Answer format can produce
+such a difference, since the official scorer reads the whole message\ifextended: in an
+earlier run with notes in both routes the looked-up arm gave the value
+alone in 67\% of its answers that were right end-to-end, and the paste in
+59\% (\appref{app:delivery})\else~\cite{extended}\fi.
+
+\textbf{On the other hard tasks the route estimates point in opposite directions.}
+On the other 133 hard tasks lookup is ahead of the paste on
+\mLuna{}, by 8.3 points with the reworded contract\ifextended{} (34 tasks to 10)\fi{} and by 8.8 and 8.5 with
+the original in two runs\ifextended{} (34 to 8 and 29 to 12)\fi, and by
+3.8 (reworded) and 2.3 (original) in the chain sweep, where \mSol{}'s routes tie. On \mQwen{}
+it is behind, by 13.5 points end-to-end with the reworded contract\ifextended{} (25 tasks
+to 51)\fi{} and by 11.0 and 9.8 with the original. None is detectable over the 13 shapes (every $p{\geq}0.23$); outside the
+chain sweep each is over tasks ($p{<}0.02$), so we treat them as hypotheses; the bound above is a statement about
+the rule-matching tasks only.
+
+In sum, with the wording matched no predicted contrast found lookup ahead on the rule-matching tasks, and on \mQwen{} the estimate changes sign
+with the wording and with the scorer. The comparisons of
+Sections~\ref{sec:gaps}, \ref{sec:lsb-knowledge} and~\ref{sec:scale}, which
+paste and look up one text, find no lookup lead either, the first within one point, the second within 4 and the last near the ceiling.
+These are three models, one contract and one bundle of changes, and do not
+bound what delivery can do elsewhere.

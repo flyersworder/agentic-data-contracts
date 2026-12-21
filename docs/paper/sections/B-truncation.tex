@@ -9,7 +9,7 @@ of 468 error rows are rate limits. Error rate was 0.2\% over the first
 finished early, because a throttled request fails instantly, and exited
 cleanly.
 
-The loss costs power, not validity, and the evidence for that is specific:
+The loss costs power, not validity:
 
 \begin{itemize}
 \itemsep2pt
@@ -32,7 +32,7 @@ arm is affected identically. The 122 tasks are re-runnable, but only on a
 different provider than the other 279, which would be its own confound;
 leaving them out is cleaner.
 
-One lesson generalises beyond this paper. Pinning a single provider endpoint
+Pinning a single provider endpoint
 with fallbacks disabled is correct for validity, since it holds
 quantization, price and throughput fixed across arms, but it transfers
 responsibility for transient failures to the harness, and here nothing

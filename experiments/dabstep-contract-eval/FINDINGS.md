@@ -1475,9 +1475,11 @@ arms run together. Its 12-task smoke: `manual_resolved` 8, `manual_summed`
 11, `contract_text` 12.
 
 **Where the summing convention came from (traced 2026-10-21).** The
-upstream merge squashed the history. The pre-squash commits survive locally
-on branch `archive/dabstep-eval-presquash`, and they give this order, all
-on 2026-08-30:
+upstream merge squashed the history. The pre-squash commits survive in a
+local git bundle, kept with the author's held results (ref
+`archive/dabstep-eval-presquash`, every hash intact; it carries the commits'
+original trailers and is not published), and they give this order, all on
+2026-08-30:
 
 - **09:56, `46b0ed6`:** the design sets the rule "No question text, no gold
   answer, and no score is consulted while authoring".
@@ -2086,7 +2088,12 @@ Exploratory, rule-matching unless said:
   on a rule-matching task the governed arm lost to its paste had fetched
   the fees domain first (luna 31 and 34 runs, Qwen 37 and 52): "fetched,
   not used", none "never fetched". The governed arm's losses are not
-  failures to look the facts up.
+  failures to look the facts up. *Clarified 2026-11-09:* the pairs are
+  `contract` against `contract_text` (luna 31, Qwen 37) and
+  `contract_plain` against `contract_plain_text` (luna 34, Qwen 52). The
+  split counts any of three fees lookups; re-run on `lookup_domain("fees")`
+  alone, which returns both facts, every one of these runs had made that
+  call before its first fee query.
 
 What it means. With the facts written into the contract and found only by
 lookup, the route does not beat the paste on either model, and on Qwen the
@@ -2098,6 +2105,1100 @@ neither shape-significant), and helps the paste more. Every lost governed
 run had fetched the facts, so the difference is in use, not retrieval. At
 22 databases the prose KB held its accuracy on Qwen and cost about seven
 times the input of lookup.
+
+### The second note on fresh questions: predictions (54)-(55Q)
+
+The second note (`SUM_NOTE`) was written after reading the transcripts of
+34 rule-matching tasks, and every test of it since has reused DABStep's 401:
+the 165 never read share question shapes with the 34, and the 105 in shapes
+nobody read are an exploratory reading. Experiment 5f tests the frozen note
+on total-fee questions DABStep does not ask, written and graded before any
+run. Design:
+`docs/superpowers/specs/2026-11-06-experiment-5f-fresh-instances-design.md`.
+
+Tasks (`prep/fresh/tasks.json`, from `prep/fresh/make_tasks.py`, seed 5):
+120 total-fee questions over DABStep's database, in its wording and with
+its answer guideline.
+- Part A, 80 fresh instances of read shapes: the 40 merchant-months no
+  DABStep `total_fees_month` task names, and 40 merchant-days (8 per
+  merchant) no DABStep task of any family names.
+- Part B, 40 questions in four shapes absent from DABStep's 450, 10 each,
+  2 per merchant: a quarter, one card scheme in a month, credit cards in a
+  month, a 7-day window.
+- Golds through `analysis/coverage.py`'s `FEE_SUM` over
+  `analysis/macro.sql`. Precondition, met before generation: the same code
+  reproduces DABStep's gold on all 45 covered total-fee tasks, exactly to
+  the cent. Part A's
+  golds also agree with `coverage.py`'s own family handlers.
+- Informativeness: on all 120 tasks the gold differs from the single-rule
+  answer (each transaction charged by its lowest-id matching rule only) by
+  more than 0.5%; the single-rule answer is 36% to 93% of the gold, median
+  64%. Every task separates the two conventions.
+
+Three arms run together in each repeat, `--retry-pass`, gpt-6-luna then
+Qwen 3.8, k=3, through the `dabstep_fresh` benchmark (DABStep's database,
+arms, prompts and scorer): `manual_resolved` (the manual and the first
+note), `manual_summed` (plus `SUM_NOTE`, word for word as in 5b) and
+`contract`, a reference. 2,160 runs. Analysis: `analysis/fresh_note.py`.
+
+Primary view end-to-end strict: a run that errors or hits the turn limit is
+wrong. The official view is printed beside it.
+
+- **(54)** gpt-6-luna and **(54Q)** Qwen 3.8, Part A: `manual_summed` beats
+  `manual_resolved`: one-sided sign test over the 80 tasks, each scored 0-3
+  by its correct runs, ties dropped, p < 0.05; and the direction holds in
+  both shapes.
+- **(55)** gpt-6-luna and **(55Q)** Qwen 3.8, Part B: the same test over
+  the 40 tasks, the direction holding in at least three of the four shapes.
+- The direction holds in a shape when `manual_summed` has strictly more
+  correct runs than `manual_resolved`, pooled over the shape's tasks and
+  the three repeats; a tie does not hold.
+- Estimates, no verdict: `manual_summed` - `manual_resolved` and
+  `manual_summed` - `contract` on each part, in points, with a 90% bootstrap
+  interval over tasks.
+
+Fixed before the run, how the outcomes read:
+- (54)/(54Q) holding: the note carries to new instances of the read shapes,
+  outside the test set, and the adaptive-reuse threat no longer carries the
+  held-out claim on those shapes.
+- (55)/(55Q) holding: it carries to total-fee shapes nobody read.
+- Failing on A and holding on B, or the reverse, is reported as such.
+- With two shapes in A and four in B, no shape-level test is run; the
+  direction per shape is printed.
+- What 5f cannot show: anything about questions that need other knowledge,
+  or that the summing convention is right. The golds follow DABStep's
+  convention; 5f tests whether stating it helps an agent apply it.
+
+No transcript is read before the analysis is run and recorded. Smoke:
+`results/dabstep_fresh/exp5f-smoke6.jsonl`, six tasks from the runner's
+stratified sample (two per Part A shape, one quarter, one scheme in a
+month), three arms, gpt-6-luna: 18 rows, all answered, none errored or hit
+the turn limit, every transcript written. Checked for health only; its
+accuracy was not read and it is used in no result.
+
+Deviation, 2026-11-10 16:15: a health check read the job log's last 15
+lines, which held the runner's own end-of-repeat summary for Qwen r2 (one
+arm's per-shape counts on two shapes, and its paired McNemar counts of
+`manual_resolved` and `manual_summed` against `contract`). The predictions,
+the test and `analysis/fresh_note.py` were fixed in the run commit before
+the run, so nothing that was read could change the analysis; later health
+checks read only file sizes and the log's `==` lines.
+
+#### Results (2026-11-10): (54), (54Q), (55) and (55Q) all hold
+
+Job done 2026-11-10 23:00, 31 h. `results/dabstep_fresh/exp5f-{luna,qwen}-r{1,2,3}.jsonl`,
+copied from the archive with sha256 verified; transcripts held off-repo.
+Health: 2,160 units, each stamped `b8bd3a3` and the task file's hash, each
+with its transcript; spend $8.23 ($4.92 luna, $3.31 Qwen). gpt-6-luna: no
+error, no forced answer, no corrupted copy. Qwen 3.8: 15 units still errors
+after the retry pass, all request timeouts and all `manual_resolved`; 4 more
+hit the turn limit with no answer (1 `manual_resolved`, 2 `manual_summed`,
+1 `contract`); forced answers at the turn limit 200 of 360 in
+`manual_resolved`, 8 in `manual_summed`, 6 in `contract`, mean turns by arm
+27.8, 16.9, 11.9; 7 corrupted copies, all `manual_resolved`. All count as
+wrong in the primary view. `analysis/corruption.py` reads DABStep's own
+tasks only (`results/*.jsonl`, benchmark `dabstep`), so the paper's
+cross-run corruption counts exclude 5f; 5f adds 7 corrupted copies in 1,440
+runs whose prompt did not state the forbidden operations (all Qwen,
+`manual_resolved`) and none in 720 that did.
+
+`uv run python analysis/fresh_note.py`, end-to-end strict, correct runs of
+3 per task, as a share:
+
+| | Part | `manual_resolved` | `manual_summed` | `contract` | tasks summed/resolved, p | shapes |
+|---|---|---|---|---|---|---|
+| (54) luna | A (80) | 32.9% | 90.8% | 99.6% | 74 / 1, 2e-21 | 2 of 2 |
+| (55) luna | B (40) | 25.0% | 93.3% | 100.0% | 39 / 0, 1.8e-12 | 4 of 4 |
+| (54Q) Qwen | A (80) | 0.0% | 92.9% | 99.2% | 80 / 0, 8.3e-25 | 2 of 2 |
+| (55Q) Qwen | B (40) | 0.0% | 91.7% | 100.0% | 40 / 0, 9.1e-13 | 4 of 4 |
+
+All four hold. Lift of `manual_summed` over `manual_resolved`, 90%
+bootstrap over tasks: luna +57.9 [+52.1, +63.3] on A, +68.3 [+61.7, +75.0]
+on B; Qwen +92.9 [+90.0, +95.8] on A, +91.7 [+87.5, +95.8] on B. The
+direction holds in every shape on both models (Part B per shape, luna:
+quarter 33/97, scheme 17/90, credit 13/87, window 37/100; Qwen 0 against
+87 to 93). The official view gives the same verdicts on all four, as does
+luna's official view number for number; Qwen's official scores are lower
+(`manual_summed` 51.7% on A, 45.0% on B; `contract` 53.3% on both) for the
+answer-format reason known from 5d.
+
+Estimates, no verdict: `manual_summed` - `contract`, end-to-end, -8.8
+[-12.1, -5.8] (luna A), -6.7 [-10.0, -3.3] (luna B), -6.2 [-9.6, -3.3]
+(Qwen A), -8.3 [-12.5, -4.2] (Qwen B). The note carries most, not all, of
+what the contract does on these questions.
+
+Read as fixed before the run: the note carries to new instances of the read
+shapes and to four total-fee shapes nobody read, on both models, so the
+adaptive-reuse threat no longer carries the held-out claim for total-fee
+questions. It shows nothing about questions that need other knowledge.
+
+Exploratory, read after the analysis (answers only, no transcript): what
+`manual_resolved` answers. Within 0.5% of the gold, of the single-rule total,
+or neither, over 360 runs: luna 109 / 60 / 173 (18 gave no number); Qwen
+2 / 53 / 282 (8 no number, 15 errors). Without the note luna sums on about
+a third of runs; Qwen applies neither convention and mostly runs to the
+turn limit.
+
+### Both notes on gpt-6-sol: predictions (56S)-(57S)
+
+**Registered before any row; results follow.**
+
+gpt-6-sol is the one repeated model that never got the second note. Its
+`manual_resolved` scored 69.3% on the rule-matching tasks in a run of its
+own, against the panel's `manual_prompt` 68.5% and `contract` 79.4%: the
+first note recovered 77% of the contract's lead over all tasks and almost
+none of it on these. So the paper's attribution of the lead to two facts
+rests on gpt-6-luna and Qwen 3.8, and its table has an empty column.
+
+Experiment 5g runs four arms together in each repeat, gpt-6-sol, k=3,
+`--retry-pass`, the 401 golded DABStep tasks: `manual_prompt`,
+`manual_resolved`, `manual_summed` and `contract`. Nothing is new in the
+harness: the arms, the two notes (`DATA_NOTE`, `SUM_NOTE`, never reworded)
+and the contract are those of experiments 5 and 5b. 4,812 runs.
+Analysis: `analysis/sol_notes.py`, committed in `0485b35` and tested on
+synthetic rows only.
+
+Inference is the engine registered for experiment 5e (`dce.inference`): the
+task scored as its mean over the three repeats; the task-weighted mean
+difference; a two-sided sign-flip test over the per-shape sums of the 25
+rule-matching shapes; 90% and 95% intervals by inverting the same test. The
+shape bootstrap and the task-level sign test are reported beside and decide
+nothing. Primary view: end-to-end on the 199 rule-matching tasks. The hard
+tasks, all 401, and the official and exact views are reported and are
+exploratory. On gpt-6-sol the official and end-to-end views have so far
+agreed exactly.
+
+- **(56S)** `manual_summed` beats `manual_resolved`: shape-level p < 0.05
+  and a positive estimate. It is the one confirmatory test, so no
+  multiplicity correction applies.
+- **(57S)**, an estimate with no verdict: `manual_summed` - `contract`,
+  with its 90% and 95% intervals.
+- Reported beside, in point estimate: the share of the contract's lead over
+  `manual_prompt` that the first note and both notes recover.
+- **Drift check:** `manual_prompt` and `contract` against the panel
+  (`gpt6-panel-r*`), `manual_resolved` against `gpt6-resolved-r*`, each
+  within 3 points on every subset; a larger drift is reported and that
+  arm's cross-run comparisons are not made.
+
+Fixed before the run, how the outcomes read:
+- (56S) fails: the two-fact attribution is not extended to gpt-6-sol, and
+  the paper says it holds on two of the three repeated models.
+- (56S) holds and both notes recover more than half of the contract's lead
+  on the rule-matching tasks: most of the lead there is the two facts, on
+  this model too.
+- "Level with the contract" is said only if, besides, the 90% interval of
+  (57S) lies within -5 and +5 points. Said in advance: under this engine
+  gpt-6-luna's interval for the same contrast was [-6.9, +8.2], so a
+  repeat of that spread leaves it an estimate, and it is reported as one.
+- (56S) holds and the notes recover half of the lead or less: the second
+  note lifts the manual, and most of gpt-6-sol's lead is something else.
+  That is a result about this model, reported as such.
+- Why the outcome is open: on gpt-6-sol the first note moved the families
+  that need only the right set of rules and left the total-fee families
+  where they were (`total_fees_month` 40 of 60 against the contract's 60).
+  The summing note addresses those families, but its effect on a model
+  that already scores 69% is not known.
+
+Run health: a run that ends at an error or the turn limit counts as wrong;
+`--retry-pass` gives each such unit one more attempt. No result line is
+read before all three repeats are archived: health is checked from the
+job's `==` lines, file sizes and row counts, never from a log tail. No
+transcript is read before the analysis is run and recorded.
+Smoke: `results/exp5g-smoke6.jsonl`, six tasks from the runner's own
+order, four arms, 24 runs, all answered; health only, used in no result,
+and its scores were not read.
+
+Expected cost: $45 to $65 a repeat (the smoke's 24 runs cost $0.94; the
+earlier `manual_resolved` run cost $11.40 a repeat). The job's
+`--max-spend` is an authorisation ceiling sized off the ledger's reserve,
+not a forecast.
+
+**Amendment, 2026-11-23, while the job was running and before any result
+row was read.** A code review of `analysis/sol_notes.py` by two models of
+other families, given the script, its tests and this plan and no rows,
+found cases the plan did not settle. They are settled here, and the script
+changed to match, before the results are opened:
+- *Incomplete rows.* Nothing is reported unless every repeat holds each of
+  the 401 tasks exactly once in each of the four arms, with the 199
+  rule-matching tasks in their 25 shapes. Before, a missing run would have
+  counted as wrong without notice. The drift check likewise skips an
+  earlier run that lacks the arm.
+- *Exactly half.* The shares of the lead are exact fractions of run counts.
+  "More than half" is read exactly, so a share of exactly one half is "half
+  of the lead or less", as the plan says; float accuracies could round it
+  the other way.
+- *No lead.* If the contract does not lead `manual_prompt` on the
+  rule-matching tasks, no share is defined, and the reading is: the second
+  note lifts the manual, and the contract has no lead on these tasks to
+  attribute. The plan had no line for this case.
+- *(56S) fails.* The printed reading now carries the plan's second half,
+  that the attribution holds on two of the three repeated models.
+- *Level within 5.* The engine finds an interval end to 1e-7, from the
+  inside. An end within that distance of the 5-point bound is not counted
+  as inside it.
+
+The contrasts, the test, the primary view and subset, and the readings of
+the cases the plan did name are unchanged.
+
+#### Results (2026-11-23): (56S) holds; (57S), an estimate, puts the noted manual ahead
+
+Job done 2026-11-23 20:25, 10 h, three repeats of about 3 h each.
+`results/exp5g-sol-r{1,2,3}.jsonl`, copied from the archive with sha256
+verified; transcripts held off-repo. Health: 4,812 units, each stamped
+`17f362f` and the golds' hash, each with its transcript; no error, no
+forced answer, no empty answer, no corrupted copy; spend $155.11 ($51.42,
+$51.95, $51.74 by repeat; $35.13 `manual_prompt`, $34.75
+`manual_resolved`, $27.97 `manual_summed`, $57.26 `contract`). No result
+line was read before the third repeat was held.
+
+`uv run python analysis/sol_notes.py` at `a222b09`, end-to-end strict,
+k=3. On gpt-6-sol the official view gives the same numbers throughout.
+
+| | `manual_prompt` | `manual_resolved` | `manual_summed` | `contract` |
+|---|---:|---:|---:|---:|
+| rule-matching (199) | 68.3% | 69.0% | 89.3% | 78.9% |
+| hard (332) | 59.3% | 74.3% | 88.0% | 79.1% |
+| all (401) | 65.0% | 77.6% | 88.8% | 81.0% |
+
+- **(56S) holds.** `manual_summed` beats `manual_resolved` on the
+  rule-matching tasks by 20.3 points: 90% [+11.6, +29.5], 95% [+9.7,
+  +31.5], shape p = 6.1e-05 (15 of 25 shapes non-zero); shape bootstrap 95%
+  [+11.0, +30.4]; tasks 75 to 1, p = 2.0e-21. Hard tasks +13.7 (shape p =
+  0.006), all tasks +11.2 (p = 0.0069), both exploratory.
+- **(57S), estimate, no verdict.** `manual_summed` - `contract` on the
+  rule-matching tasks: +10.4 points, 90% [+1.6, +19.6], 95% [+0.6, +22.0],
+  shape p = 0.031 (10 of 25 shapes non-zero); tasks 33 to 2. The noted
+  manual is ahead of the contract in estimate. The 90% interval does not
+  lie within -5 and +5, so "level with the contract" is not said. Hard
+  tasks +8.8, all tasks +7.8.
+- **Shares of the contract's lead over `manual_prompt`, point estimates.**
+  Rule-matching: lead 10.6 points, first note 6%, both notes 198%. Hard:
+  lead 19.8, 76% and 145%. All: lead 16.0, 79% and 149%.
+- **Drift check passes.** Each rerun arm is within 0.5 points of its
+  earlier run on every subset (`manual_prompt` -0.2, -0.2, -0.1; `contract`
+  -0.5, -0.3, -0.1; `manual_resolved` -0.3, 0.0, +0.2).
+- **Exact views, exploratory.** Scored on the exact answer, the second
+  note's lift is +14.2 on the rule-matching tasks (shape p = 2.4e-04) and
+  the noted manual's lead over the contract +5.0 (95% [0.0, +13.3], shape p
+  = 0.086).
+
+Read as fixed before the run: (56S) holds and both notes recover more than
+half of the contract's lead on the rule-matching tasks, so most of the lead
+there is the two facts, on this model too. The paper's attribution now
+covers all three repeated models. The first note alone does almost nothing
+on gpt-6-sol's rule-matching tasks (+0.7, shape p = 0.83), as in its
+earlier run; the second note carries the lift.
+
+Exploratory, read after the analysis (verdicts only, no transcript):
+- The three total-fee families (45 tasks, 135 runs per arm):
+  `manual_prompt` 98, `manual_resolved` 93, `manual_summed` 134, `contract`
+  134. The note takes the manual to the contract there, as the plan asked.
+- The noted manual's lead over the contract is in four what-if shapes, 34
+  of the 199 tasks: moving a merchant's fraudulent transactions to another
+  ACI (20 tasks), and which card scheme a merchant should steer traffic to
+  (5, 5 and 4 tasks). On them `contract` is right in 0 of 102 runs and
+  `manual_summed` in 58; `manual_prompt` 1, `manual_resolved` 2. On the
+  other 165 rule-matching tasks the two are level (`manual_summed` 475 of
+  495 runs, `contract` 471). These are counterfactual and optimisation
+  questions, for which the contract's fee definitions are a building block
+  and not the answer (`DERIVED` in `analysis/coverage.py`). With the summing
+  convention stated, gpt-6-sol works them out from the manual, and with the
+  contract it does not. Over the same shapes without the rule-matching
+  restriction (39 tasks, 117 runs) gpt-6-luna's contract arm was right in
+  29 runs in experiment 5.
+
+Exploratory, transcripts read after the analysis was recorded (2026-11-23;
+the `contract` and `manual_summed` runs of the 34 tasks, three repeats:
+five read in full, the rest classified by their SQL and answers with a
+pattern match, which is approximate):
+- *Card-scheme steering, 9 tasks, 27 runs an arm.* The gold prices all of
+  the merchant's payments under each scheme's rules and takes the
+  cheapest. The contract arm copies the contract's matching predicate as
+  written. That predicate ties a fee rule to the payment's own card
+  scheme, so the query totals what each scheme charged on the payments
+  that already used it. The last fee query has that form in 21 of 27 runs
+  (26 of 27 ran one), and the answer names the gold's scheme in 18 of 27
+  with a fee about a third of the gold's (task 2644: `NexPay:108.50`
+  against `NexPay:347.81`); none gives the gold's fee. The runs say why:
+  "adhere strictly to the governing match predicates without any
+  adaptations"; "the theoretical costs are invalid due to incomplete
+  coverage, I should focus on the observed scheme cost". `manual_summed`
+  writes its own matching, applies each scheme's rules to every payment
+  and is right in 25 of 27.
+- *Moving fraud to another ACI, 25 tasks, 75 runs an arm.* The task's
+  answer guideline asks for an ACI in the format `{card_scheme}:{fee}`.
+  The contract arm answers with a card scheme in 65 of 75 runs (its fee
+  queries group by scheme in 50) and with a wrong ACI in the other 10.
+  `manual_summed` answers with an ACI in 52 of 75, the gold's in 33.
+- Reading, revised the same evening after reading the reasoning of all 27
+  steering runs of the contract arm: the contract does not stop the agent
+  from posing the hypothetical. The reasoning weighs "actual fees per
+  scheme" against "hypothetical rerouting" in 15 of 27 runs and settles on
+  the first. What it cites, by a pattern match over the reasoning
+  summaries (a count of mentions, not a causal test):
+  - *Payments that match no rule*, 23 of 27 runs (8 of 27 in
+    `manual_summed`). Under another scheme most payments match no rule
+    (NexPay: 364 of 1,212 in task 2644), and the run calls the
+    hypothetical total "invalid due to incomplete coverage". The summing
+    note says "A transaction that no rule matches adds nothing"; the
+    contract says only "sum only over matched (transaction, rule) pairs".
+  - *The session's time report*, 21 of 27 runs (6 of 27 in `manual_summed`
+    mention a budget of some kind). Every governed query result carries
+    the contract session's state, here `"session": {"remaining":
+    {"elapsed_seconds": ...}}`: the seconds elapsed, with no limit set in
+    this contract. The timer is correct and is part of the governed route
+    as designed; the plain tools return no such field. Of the 27 runs, 8
+    read it as time elapsed and 9 as time left ("about 11 seconds left",
+    "a time budget with 10 remaining"), and 11 say they should hurry or
+    keep queries light.
+  - *The declared definitions*, 7 of 27 runs: "adhere strictly to the
+    governing match predicates without any adaptations", "avoid
+    introducing any fabricated fee metrics", "comparing against existing
+    schemes seems easier". The contract's warning-level rule
+    `use_declared_fee_definitions` asks for that; the validator raised it
+    in none of these runs.
+  Which of the three decides the outcome is not separated; a rerun of the
+  contract arm on these tasks with each changed in turn would. One model,
+  one run, read after the result; not tested on gpt-6-luna or Qwen 3.8.
+
+### Does disagreement between repeats point to the missing fact? Predictions (58)-(59Q)
+
+**Registered before anything was computed; results follow.**
+
+The summing rule was found by reading the transcripts of 34 tasks chosen
+with the reconstructed golds (*The prose lacked a second fact*). A team
+without reference answers cannot choose that way. This analysis asks
+whether a signal that needs no reference answer, the agent disagreeing with
+itself across repeats, points to the same tasks. It uses rows already in
+`results/`; no new run. Nothing about this relationship had been computed
+or looked at when this plan was committed, and the analysis
+(`analysis/disagreement.py`) was tested on synthetic rows only.
+
+**Definitions.**
+- *Value.* What a run submitted. DABStep: the final paragraph of its
+  answer, the text the end-to-end view grades; none if the run gave no
+  answer. LiveSQLBench: the result table of its graded SQL, run read-only
+  on the task's database under the grader's own cleaning; none if there is
+  no SQL or it fails or times out.
+- *Agree.* Two runs agree when both have a value and the benchmark's own
+  scorer accepts one against the other, in either order (DABStep's scorer;
+  LiveSQLBench's table match under the task's order flag).
+- *Flagged.* A task is flagged on a model and arm when its three repeats do
+  not all agree with each other.
+- *Target, DABStep.* A task is note-fixable on a model when `manual_summed`
+  is right in at least two more repeats than `manual_resolved`,
+  end-to-end. These are the tasks whose transcripts would show the missing
+  convention. Beside it, a target that uses no gold: the 45 total-fee tasks
+  (the three total-fee families of `analysis/coverage.py`).
+- *Target, LiveSQLBench.* The tasks the two Opus raters both call
+  undetermined (132), against those both call determined (138); the 32 they
+  split on are dropped.
+
+**Runs.** DABStep, the 401 golded tasks, the arm before the summing note,
+`manual_resolved`: gpt-6-luna (`exp5-luna-r*`) and Qwen 3.8
+(`exp5-qwen-r*`), with `manual_summed` from `exp5b-luna-r*` and
+`exp5-qwen-r*` for the target. gpt-6-sol is added with the same
+definitions when experiment 5g is in, and is not part of the predictions.
+LiveSQLBench, the 302 primary tasks, `manual_prompt`: gpt-6-luna
+(`luna-r*`) and Qwen 3.8 (`qwen38-r*`).
+
+**Reported per model.** The share of tasks flagged; recall (the share of
+target tasks flagged); precision (the share of flagged tasks in the
+target); the base rate (the target's share of all tasks); and, as the
+reference a team with gold answers would have, the target's share among
+tasks the arm gets wrong in at least two repeats.
+
+- **(58)** gpt-6-luna and **(58Q)** Qwen 3.8, DABStep: flagged tasks are
+  enriched in note-fixable tasks: precision above the base rate, one-sided
+  Fisher exact p < 0.05.
+- **(59)** gpt-6-luna and **(59Q)** Qwen 3.8, LiveSQLBench: flagged tasks
+  are enriched in undetermined tasks among the 270: the same test.
+- Estimates, no verdict: among tasks an arm gets wrong in all three
+  repeats, the share where the three repeats agree (one repeated wrong
+  value), for target and other tasks, on each benchmark and model.
+
+Fixed before computing, how the outcomes read:
+- Disagreement is called a usable locator on a benchmark and model only if
+  it flags at least half of the target tasks (recall of 0.5 or more) at a
+  precision of at least twice the base rate. A prediction that holds
+  without that is reported as enrichment that misses most of the target.
+- If at least half of the target tasks that are wrong in all three repeats
+  give one repeated value, the reading is that the missing fact mostly
+  produces a repeatable wrong answer, which agreement between repeats
+  cannot see, and reference answers are needed to find it.
+- A task right in every repeat cannot be flagged, and target tasks are
+  right less often, so enrichment says where to look and not why. The
+  repeated-value estimate is the one that bears on why.
+- No multiplicity correction; the four tests are read one by one, and the
+  paper reports all four.
+
+**Results (2026-11-23, `analysis/disagreement.py` at `e6d2130`; the Qwen
+LiveSQLBench column corrected the same day, see the last bullet).** All four
+predictions hold.
+
+| | DABStep, luna | DABStep, Qwen | LiveSQLBench, luna | LiveSQLBench, Qwen |
+|---|---:|---:|---:|---:|
+| tasks | 401 | 401 | 270 | 270 |
+| target tasks | 65 | 105 | 132 | 132 |
+| flagged | 39% | 37% | 46% | 40% |
+| recall | 77% | 88% | 64% | 58% |
+| precision | 32% | 62% | 69% | 71% |
+| base rate | 16% | 26% | 49% | 49% |
+| reference, with gold answers | 41% | 62% | 69% | 67% |
+| Fisher p, one-sided | 1e-11 | 2.5e-36 | 8.6e-10 | 1.3e-09 |
+| prediction | (58) holds | (58Q) holds | (59) holds | (59Q) holds |
+| usable locator, as fixed | no | yes | no | no |
+| wrong three times, one repeated value: target | 15 of 40 | 13 of 94 | 38 of 108 | 40 of 104 |
+| the same, other tasks | 42 of 76 | 39 of 58 | 25 of 48 | 31 of 51 |
+
+**gpt-6-sol, added with the same definitions when experiment 5g was in
+(2026-11-23); not part of the predictions.** DABStep, `manual_resolved`
+before the note and `manual_summed` for the target, both from the 5g
+co-run: 401 tasks, 48 note-fixable. Flagged 22%, recall 71% (34 of 48),
+precision 39%, base rate 12%, one-sided Fisher p = 3.6e-15; reference with
+gold answers 56%. The bar for a usable locator is met: recall is above
+half and precision is about 3.2 times the base rate. No verdict was
+registered for this model. Wrong in all three repeats with one repeated value: 14 of 33
+target tasks (42%), 20 of 30 others (67%). The 45 total-fee tasks, no gold
+used: recall 62% (28 of 45), precision 32% against a base rate of 11%, p =
+3.2e-10. gpt-6-sol disagrees with itself less often than the other two
+models (22% of tasks against 39% and 37%), so the flag set is smaller and
+catches fewer of the total-fee tasks; the reading of the repeated-value
+estimate is unchanged (under half).
+
+- **Flagged tasks are enriched in the target on both benchmarks and both
+  models.** On DABStep, three repeats that do not agree catch 77% and 88% of
+  the tasks the summing note fixes, among 39% and 37% of all tasks.
+- **Against the bar fixed in advance, only Qwen on DABStep is a usable
+  locator.** gpt-6-luna on DABStep misses it narrowly: its precision, 50 of 156
+  flagged tasks, is 1.98 times the base rate where the bar is twice. On LiveSQLBench the bar
+  was out of practical reach: with a base rate of 49%, twice the base rate
+  is 98%, which only a flag set made up almost wholly of target tasks would
+  meet. That is a defect of the bar as written, seen only after the run,
+  and the verdict stands as registered. The two misses differ: gpt-6-luna
+  on DABStep catches most of the target (50 of 65) and misses on precision;
+  on LiveSQLBench recall passes and the precision bar is the one out of
+  reach.
+- **Disagreement is about as precise as choosing failures with gold
+  answers.** Its precision against the reference is 62% against 62% (Qwen,
+  DABStep), 69% against 69% and 71% against 67% (LiveSQLBench), and 32%
+  against 41% (luna, DABStep).
+- **With no gold in the target either:** flagged tasks hold 42 of the 45
+  total-fee tasks on gpt-6-luna and 44 on Qwen (recall 93% and 98%;
+  precision 27% and 30% against a base rate of 11%).
+- **A missing fact mostly makes the answers scatter.** Among tasks wrong in
+  all three repeats, the target tasks give one repeated value in 38%, 14%,
+  35% and 38% of cases, the other tasks in 55%, 67%, 52% and 61%. By the
+  reading fixed in advance (a repeated value in at least half), a missing
+  fact does not mostly produce a repeatable wrong answer; it does so in a
+  minority of tasks, and those are the ones agreement between repeats
+  cannot see.
+- Limits: no task right in every repeat was flagged, in any of the four
+  analyses, so part of the enrichment is that target tasks are wrong more
+  often; flagging says where to look, and a person still has to read the
+  flagged tasks to find the fact. One benchmark's one convention, and one
+  set of model labels.
+- **Corrections after a code review (2026-11-23).** The plan says a task
+  right in every repeat cannot be flagged. That does not follow: the
+  scorers match within a tolerance, so three answers can each match the
+  gold while the two outermost do not match each other. It did not happen
+  here (0 such tasks in each of the four analyses). The review also asked
+  what the script does with incomplete rows and with a replay that fails
+  for a reason of its own. Checked on these rows: every task has one run in
+  every repeat (401 and 302 tasks); of 1,812 LiveSQLBench replays, 10 gave
+  no value, each a SQL error of the kind the grader itself grades wrong.
+  The script now stops at an incomplete roster, counts as "no value" only
+  the failures the grader counts, and prints a dash where a share has no
+  denominator. A run that ended at an error or the turn limit now has no
+  value whatever text its row carries, as the plan says (three Qwen DABStep
+  rows carried an error message). None of this changes a number.
+- **Empty results, a sensitivity reading (2026-11-23).** The benchmark's
+  matcher never accepts an empty table, so by the registered rule two runs
+  that both return no rows do not agree. On gpt-6-luna three open tasks
+  return an empty table in all three repeats and are flagged for that
+  reason alone; Qwen has no such task. Letting two empty tables agree
+  (`--empty-agrees`) gives gpt-6-luna: flagged 44%, recall 62%, precision
+  68%, p = 8.1e-09, and 41 of 108 target tasks with one repeated value;
+  Qwen is unchanged. The registered figures stay in the table.
+- **A replay that was not repeatable, corrected (2026-11-23).** Rerunning
+  the script moved the Qwen LiveSQLBench column by one task. The cause is
+  the replay, not the runs: where a result must come back in order and the
+  submitted query sorts with ties or does not sort, the database returns
+  the tied rows in a different order from one replay to the next when it
+  uses several threads, and the ordered comparison then passes or fails by
+  chance (18 Qwen runs in 10 tasks and 4 gpt-6-luna runs in 3 tasks varied
+  between replays; no query came near the time limit). The script now
+  replays on one thread, and two full runs print the same output. On one
+  thread the gpt-6-luna column and both DABStep columns are as first
+  recorded. The Qwen column first read: flagged 41%, precision 70%, p =
+  6.4e-09, other tasks 29 of 51; another multi-threaded replay gave 69%,
+  1.4e-08 and 28 of 51. Two or three settled tasks had been flagged only
+  because the same answer was replayed in two orders. (59Q) holds in every
+  version.
+
+### The chain in one sweep: predictions (60)-(72Q)
+
+Registered in this commit, before any row of the three sweeps exists. Design:
+`docs/superpowers/specs/2026-11-24-experiment-8-chain-in-one-sweep-design.md`.
+Analysis: `analysis/chain.py`, which prints nothing about a sweep unless its
+rows are the planned grid.
+
+**Why.** Two cold reviews of the paper (2026-11-24) gave the same first
+objection: the paper presents a decomposition of the contract's lead, and no
+repeated model completes the chain of steps. gpt-6-luna never ran the emptied
+contract and its manual rows come from an earlier run than its contract row;
+gpt-6-sol ran no wording or route arm and its emptied contract abstained;
+Qwen 3.8 ran every step with the tool-call cap binding on 26 to 34% of
+rule-matching runs in three arms without the contract. Both reviews also call
+the split of the hard tasks, and every claim built on it, exploratory.
+
+**What this can and cannot show.** It is a registered replication on fresh
+runs of the same 401 golded tasks, with the arms, the task labels and the
+hypotheses chosen from the earlier runs. A prediction that holds shows the
+earlier result was not a product of one run or of an analysis chosen
+afterwards. It does not validate the split on new questions, and a prediction
+that fails does not erase the earlier estimate. It shows that the notes
+suffice to close the lead, not that the two facts are what the lead consists
+of: no arm removes them from the contract (*The subtraction attempts*).
+
+**Sweeps.** Three repeats each; every arm of a sweep runs together in each
+repeat and is paired by task within it; repeats run one after another.
+
+| Sweep | Model | Arms | Tasks | Files |
+|---|---|---|---|---|
+| A | gpt-6-luna | `schema_only`, `contract_hollow`, `contract_hollow_norule`, `manual_prompt`, `manual_resolved`, `manual_sum_only`, `manual_neutral`, `manual_summed`, `contract`, `contract_text`, `contract_plain_text`, `contract_plain` | the 401 golded | `exp8-luna-r{1,2,3}.jsonl` |
+| B | gpt-6-sol | `schema_only`, `contract_hollow`, `contract_hollow_norule`, `contract_plain_text`, `contract_plain` | the 332 hard (`--level hard`) | `exp8-sol-r{1,2,3}.jsonl` |
+| C | qwen3.8-27b | `manual_prompt`, `manual_resolved`, `manual_summed`, `contract`, and the same four at the higher cap (`*_cap80`) | the 401 golded | `exp8-qwen-r{1,2,3}.jsonl` |
+
+New arms, each with tests that pin what it is:
+
+- `contract_hollow_norule`: `contract_hollow` without the one rule it keeps,
+  `use_declared_fee_definitions`. The parsed files differ by exactly that
+  rule; its name and text appear in nothing the agent can read.
+- `manual_sum_only`: the manual and the summing note alone, under the heading
+  `manual_summed` gives it.
+- `manual_neutral`: the manual and, under that same heading, three sentences
+  copied word for word from the manual's account of a rule's fee, 239
+  characters against the summing note's 238, restating no null rule. The
+  text, agreed on 2026-11-25:
+
+  > The fee then is provided by `fee = fixed_amount + rate * transaction_value / 10000`. Fixed amount and transaction values are given in the same currency, typically euros. Fixed amount of the fee in euros per transaction, for the given rule.
+
+- The cap arms: the base arm's prompt and tools, allowed 80 tool calls and
+  90 requests where every other arm is allowed 40 and 50. A run a limit
+  ends is asked once more, without tools, for its answer; a run the model's
+  window of 262,144 tokens ends gets the verdict `overflow`, is not asked
+  again and counts as wrong. Every row records the limits in force
+  (`tool_call_cap`, `request_limit`, `token_cap`).
+
+**The cap pilot (2026-11-26, `results/exp8-pilot-qwen.jsonl`).** Ten
+rule-matching tasks whose `manual_resolved` run was cut short in all three
+repeats of `exp5-qwen`, taken in turn from their question shapes (1711, 1717,
+1724, 1730, 1738, 1739, 1749, 1750, 1817, 2529), on the four cap arms at 80
+tool calls: 40 runs, read for token counts and endings only.
+
+| Arm | Runs | Forced answer | Overflow | Failed | Turns, median (max) | Input tokens, median (max) |
+|---|---|---|---|---|---|---|
+| `manual_prompt_cap80` | 10 | 2 | 0 | 0 | 36 (67) | 1.04M (3.14M) |
+| `manual_resolved_cap80` | 10 | 0 | 0 | 2 | 29 (53) | 0.82M (2.41M) |
+| `manual_summed_cap80` | 10 | 0 | 0 | 0 | 17 (24) | 0.24M (0.62M) |
+| `contract_cap80` | 10 | 0 | 0 | 0 | 11 (13) | 0.15M (0.27M) |
+
+No run overflowed the context window, so the higher cap is 80 (the rule
+fixed beforehand: 60 if more than 10% overflow). Eight first attempts ended
+in an error, seven request timeouts and one dropped connection; the machine
+the pilot ran on was suspended at least once during it. Six cleared on the
+retry pass. The two failures in the table are `manual_resolved_cap80` runs
+(tasks 1730 and 1749) that timed out on both attempts.
+
+**A third limit, changed before registration.** Those two failures are not
+noise. The harness gave a request 300 seconds. On the day of the pilot the
+endpoint generated a median of 47 output tokens a second on requests of
+2,000 tokens or more, with a tenth of them under 25 (64 and 48 in
+`exp5-qwen-r1`, October), so 300 seconds ended a turn of more than about
+7,500 to 14,000 output tokens, and the longest 1% of turns in these arms run
+to about 9,400. At 40 tool calls this hardly showed, because the cap cut the
+long runs first: at most 0.3% of an arm's hard-task runs ended in an error
+in the Qwen sweeps of experiments 5, 5d and 5e, against 16.5% of
+`manual_resolved` runs made to answer. At 80 calls some of those runs reach
+the timeout instead, and a run that times out gets no forced answer and
+counts as wrong. Left alone, this would fall on `manual_resolved_cap80`, the
+arm (71Q) compares against, and push that prediction the way it predicts.
+
+So the request timeout is 1,200 seconds on every route from commit
+2dffb9b on (`REQUEST_TIMEOUT_S`; three routes had written 300 themselves).
+It applies to every arm of the three sweeps, so the arms at 40 and at 80
+calls still differ only in the cap. For the GPT-6 models nothing should
+change: no row of their earlier sweeps we checked ended in an error. The
+gateway served one request of 480 seconds (30,000 output tokens) that day;
+nothing longer was tried, so a limit between 480 and 1,200 seconds on the
+gateway's side cannot be ruled out.
+
+Rerun at 1,200 seconds, both failed runs answered (21 and 43 turns; the two
+rows are the last in the pilot file). Their transcripts' timestamps qualify
+the account above. One run's longest request took 143 seconds. In the other,
+two requests took 660 and 663 seconds and returned under 2,000 output tokens
+each: stalls at the endpoint, not long turns. Of the pilot's 15 answered
+requests that took over 200 seconds, 8 returned too little output to explain
+the time (less than 20 tokens a second would give in half of it); in
+`exp5-qwen-r1` it was 25 of 87. So the clock guards against two things, and
+the longer one removes it only for a long turn and for a stall that clears.
+What the four timed-out requests of the two failed runs were, long turns or
+stalls, the transcripts cannot say: a request that never returned left no
+record. A run still ended by a
+timeout has the verdict `error`, counts as wrong, and is counted by arm
+under "failed".
+
+**Spend on gpt-6-sol.** The ceiling is $250 of actual spend. The estimate
+from earlier runs of the same or similar arms is about $190; the smoke's 30
+runs, scaled by what its six tasks cost against the average hard task in
+earlier runs, put it nearer $215. Each repeat is its own job. The second
+starts only if three times the first's spend is under $250; the third only
+if the spend so far plus the dearer repeat is. Each job runs one worker with
+a spend cap that stops it dispatching once the repeat has spent its
+allowance ($100 for the first repeat, what is left of $250 for the others).
+A repeat's spend total is not a result line and may be read.
+
+**How the predictions are read.** With the registered engine
+(`dce.inference`): the task-weighted mean difference, the two-sided
+shape-level sign-flip p, 90% and 95% intervals, the engine's seed and flip
+count as committed. The end-to-end strict view decides every verdict; the
+official view is printed beside every number, and where it would give the
+other verdict the paper says so next to the result. Shares are exact
+fractions of run counts. An interval end within the engine's resolution of a
+bound is not inside it. A run that errors, overflows or gives no answer is
+wrong and stays in the denominator. "Not Applicable" is
+`hard_split.abstained`. The parts are the 199 rule-matching tasks (25
+shapes), the 133 other hard tasks (13 shapes) and the 332 hard tasks.
+
+A directional prediction holds when the estimate has the predicted sign and
+its p, Holm-adjusted over the directional tests of its sweep, is below 0.05.
+The unadjusted p is printed beside. Criteria and bounds stand outside that
+family.
+
+gpt-6-luna, sweep A. Directional, one Holm family of five:
+
+- **(60)** the lead: `contract` beats `manual_prompt` on the hard tasks.
+- **(61)** the knowledge step: `contract` beats `contract_hollow` on the
+  hard tasks.
+- **(63)** the first note on its part: `manual_resolved` beats
+  `manual_prompt` on the other hard tasks.
+- **(64)** the second note on its part: `manual_summed` beats
+  `manual_resolved` on the rule-matching tasks.
+- **(66)** wording: `contract_plain_text` beats `contract_text` on the
+  rule-matching tasks.
+
+Criteria, in exact run counts on the hard tasks:
+
+- **(62)** given `contract` above `schema_only`: `contract_hollow` minus
+  `schema_only` is less than half of `contract` minus `schema_only`.
+- **(65)** given (60): `manual_summed` minus `manual_prompt` is more than
+  half of `contract` minus `manual_prompt`.
+
+Bounds, the upper end of the 90% interval below +5 points, the margin of the
+earlier route predictions:
+
+- **(67)** the route: `contract_plain` - `contract_plain_text` on the
+  rule-matching tasks.
+- **(68)** a note that states nothing new: `manual_neutral` -
+  `manual_prompt` on the hard tasks.
+
+gpt-6-sol, sweep B:
+
+- **(69S)** the route bound, as (67).
+- **(70S)** the kept rule and abstention: on the hard tasks the share of
+  runs answering "Not Applicable" is lower in `contract_hollow_norule` than
+  in `contract_hollow` (the engine on that indicator, p < 0.05), and at most
+  half of it.
+
+Qwen 3.8, sweep C. Directional, one Holm family of two, both at the higher
+cap:
+
+- **(71Q)** the second note: `manual_summed_cap80` beats
+  `manual_resolved_cap80` on the rule-matching tasks.
+- **(72Q)** the lead: `contract_cap80` beats `manual_prompt_cap80` on the
+  hard tasks.
+
+Estimates with intervals, no verdict:
+
+- sweep A, the two-by-two design on each part: the four simple effects of
+  the notes and the interaction (`manual_summed` - `manual_resolved`) -
+  (`manual_sum_only` - `manual_prompt`); each note against `manual_neutral`;
+- sweep A, "its own part": each note's lift on its part minus its lift on
+  the other part, with a bootstrap over shapes within each part;
+- (64) again without the question shapes of the 34 failures read before the
+  summing note was written;
+- every registered contrast per repeat and with each shape left out in turn;
+- `manual_summed` - `contract` on each part (A, and C at both caps);
+- `contract_hollow` - `schema_only` and `contract_hollow_norule` -
+  `schema_only` on the hard tasks (A and B); the full contract minus
+  `contract_hollow_norule`, where the full contract is `contract` in A and
+  `contract_plain` in B;
+- sweep B: of the runs `contract_hollow` abstains on, how many
+  `contract_hollow_norule` gets right and how many it gets wrong some other
+  way;
+- the route on the other hard tasks: both wordings in A, the reworded
+  contract in B;
+- sweep C: each arm at the higher cap minus the same arm at 40; the lead and
+  the second note's lift at the higher cap minus the same at 40; the first
+  note on the other hard tasks at each cap;
+- by arm: the shares of runs with `forced_answer`, `hit_limit`, `overflow`
+  and any other failure, and the share answering "Not Applicable".
+
+Known weak spot, stated before the run: (63) rests on 13 shapes, and the
+earlier lift of 27.1 points sat in seven of them (shape p = 0.17). It is
+likely to miss for that reason. It is registered because the paper makes the
+claim; the estimate and the shapes that move are reported either way.
+
+**How the outcomes read, fixed before the run.** Two statements are kept
+apart. "One model ran every step in one sweep" is true if sweep A finishes.
+"Every step's effect was supported" is said only if (60) to (68) all hold;
+otherwise the paper lists the steps that held and the steps that did not.
+
+- A directional prediction that fails is reported as its estimate and
+  interval, as "not detectable over shapes" if the estimate is not negative
+  and as "reversed" if it is. The exploratory label stays on that claim. A
+  failure is not written up as no effect.
+- (60) fails: (65) is not graded and the paper does not speak of a lead
+  closed on luna.
+- (62) or (65) fails: the share is reported and "the tools alone do not
+  reproduce the lead" or "most of the lead" is withdrawn for luna.
+- (67) or (69S) fails: the interval is reported, and the paper says whether
+  it is too wide to tell or lies above the margin. The earlier two-model
+  result is then cited as earlier, not as replicated.
+- (68) fails: the paper says a note that states nothing new also lifts the
+  manual, and each note's lift is read against `manual_neutral`.
+- (70S) holds: the paper says removing the rule reduces the abstentions,
+  with the size, and says separately whether accuracy came back. It fails:
+  the cause stays open. If `contract_hollow` abstains on under 20% of
+  hard-task runs here, the earlier figure was not reproduced; the paper says
+  that and reports the difference without a verdict.
+- (71Q) and (72Q) hold: the second note's lift and the lead do not depend on
+  the cap of 40. Only (71Q): the lift does not, the lead is not detectable at
+  the higher cap. Only (72Q): the reverse. Neither: both are reported as not
+  detectable at the higher cap.
+- "Largely the cap" is said of an effect only if it was positive at 40 calls
+  and its point estimate at the higher cap is under half of that, in this
+  sweep. If more than 10% of the rule-matching runs of a cap arm are still
+  ended by a limit or failed (a forced answer, no answer at a limit, an
+  overflow, or a failure such as a request timeout), the paper names what
+  ended them and reads the higher cap as a second budget, not as no budget.
+- Each sweep stands alone. A sweep that does not finish three repeats is
+  reported as unfinished, with what ran, and none of its predictions is
+  graded.
+
+Comparison with earlier runs is descriptive: for each contrast an earlier
+run also has, both estimates are printed side by side. No claim rests on a
+difference between a new cell and an old one, with one exception the paper
+marks: gpt-6-sol's emptied contracts against the original contract, which
+sweep B does not rerun. That gap was about 50 points in two earlier runs.
+
+**What makes a sweep's rows the planned grid** (`chain.roster_problems`,
+`provenance_problems`, `superseded`). Three repeats; every task once in each
+arm of each repeat; 199 rule-matching tasks in 25 shapes and 133 other hard
+tasks in 13; the sweep's model on every row and no arm outside the sweep;
+each arm at its own tool-call cap and request limit; one set of golds and
+one contract per arm; each repeat's transcripts filed under that repeat. The
+jobs run with `--retry-pass`, as experiment 5g's did: a run that ended in
+`error` gets one more attempt at the end of its sweep, two attempts in
+all, and the last row counts. A replaced row must have ended in `error` or `construction_error`;
+any other replaced row stops the analysis. The report prints how many rows
+were replaced, by arm.
+
+**Blinding and order.** No result line of a sweep is read before its three
+repeats are archived and checksummed; health is read from row counts and
+sizes only. No transcript of these sweeps is read before the analysis is
+recorded here. The smokes (`results/exp8-smoke-*.jsonl`, six tasks an arm)
+and the pilot enter no test.
+
+**Threats that remain.** The same 401 tasks, so the adaptive-reuse threat
+stands. Hosted models can change between sweeps and within one; pairing by
+task within a repeat does not remove a change during a repeat. The gateway
+reports no dated build for the GPT-6 models. The Qwen endpoint reports the
+serving build `vllm-0.33.0-tp2-d1d3e339` on 2026-11-26, where in September
+it reported `vllm-0.28.0-tp4-2a8529a2`, so the earlier Qwen runs and these
+may not have been served alike; each job logs what the endpoint reports when
+it starts. Within a task the arms run in a fixed order. The GPT-6 endpoints fix temperature at 1; Qwen
+runs at 0 with a seed and is still not deterministic. The route contrast
+still bundles the tools, the validator and the instruction; the emptied
+contracts have shorter prompts; a note makes a prompt longer.
+
+#### Sweep A, gpt-6-luna: the result (2026-11-30)
+
+Run at commit 241420c, 2026-11-27 to 2026-11-29, three repeats of 4,812
+runs, about $12.80 a repeat. The rows are the planned grid; one row was
+replaced by the retry pass (`manual_sum_only`, an errored run). The rows were
+read once, by `uv run python analysis/chain.py --sweep A`, after the three
+repeats were archived and checksummed, and before any transcript was opened.
+The official view gives the same number as the end-to-end view in every line
+of the report, so no verdict depends on the view.
+
+Accuracy, end-to-end, %:
+
+| Arm | Rule-matching | Other hard | Hard | All 401 |
+|---|---|---|---|---|
+| `schema_only` | 31.2 | 33.1 | 31.9 | 40.0 |
+| `contract_hollow` | 31.5 | 35.3 | 33.0 | 40.5 |
+| `contract_hollow_norule` | 30.3 | 37.6 | 33.2 | 40.8 |
+| `manual_prompt` | 42.5 | 27.3 | 36.4 | 45.3 |
+| `manual_neutral` | 42.9 | 26.3 | 36.2 | 45.1 |
+| `manual_resolved` | 50.9 | 55.4 | 52.7 | 58.8 |
+| `manual_sum_only` | 67.5 | 31.8 | 53.2 | 58.8 |
+| `manual_summed` | 82.6 | 59.4 | 73.3 | 76.2 |
+| `contract` | 82.2 | 69.9 | 77.3 | 79.5 |
+| `contract_text` | 81.2 | 67.7 | 75.8 | 78.1 |
+| `contract_plain_text` | 88.6 | 67.9 | 80.3 | 82.0 |
+| `contract_plain` | 88.3 | 71.7 | 81.6 | 82.8 |
+
+Eight of the nine predictions hold; (66) does not.
+
+| | Contrast, part | Estimate, pts | 90% interval | Shape p (Holm) | Verdict |
+|---|---|---|---|---|---|
+| (60) | `contract` - `manual_prompt`, hard | +40.9 | [+27.3, +53.3] | 1.0e-05 (5.0e-05) | holds |
+| (61) | `contract` - `contract_hollow`, hard | +44.3 | [+31.0, +57.1] | 1.0e-05 (5.0e-05) | holds |
+| (63) | `manual_resolved` - `manual_prompt`, other hard | +28.1 | [+1.6, +50.0] | 0.016 (0.031) | holds |
+| (64) | `manual_summed` - `manual_resolved`, rule-matching | +31.7 | [+17.6, +45.7] | 3.0e-05 (9.0e-05) | holds |
+| (66) | `contract_plain_text` - `contract_text`, rule-matching | +7.4 | [+0.7, +14.9] | 0.058 (0.058) | fails: not detectable over shapes |
+| (62) | hollow step / full step over `schema_only`, hard | 11 / 452 runs = 0.024 | | | holds |
+| (65) | `manual_summed` step / the lead, hard | 367 / 407 runs = 0.902 | | | holds |
+| (67) | `contract_plain` - `contract_plain_text`, rule-matching | -0.3 | [-3.3, +2.4] | 0.93 | holds |
+| (68) | `manual_neutral` - `manual_prompt`, hard | -0.2 | [-1.8, +1.6] | 0.93 | holds |
+
+So "one model ran every step in one sweep" is true for gpt-6-luna, and
+"every step's effect was supported" is not: the wording step (66) is
+positive in every repeat (+8.0, +7.5, +6.5) and in every leave-one-shape-out
+estimate (+3.5 to +8.4), but only 12 of the 25 shapes differ at all and its
+shape-level p is 0.058. The earlier run gave +8.5 with shape p 0.096. The claim keeps its
+exploratory label.
+
+(63), the weak spot named before the run, held: 7 of 13 shapes move, the
+leave-one-shape-out estimates run from +17.7 to +33.0, and the earlier run
+gave +27.1 with shape p 0.17. (64) holds outside the shapes of the 34
+failures read before the summing note was written, at a smaller size: +6.3
+points over 105 tasks, 90% [+2.2, +13.3], shape p 0.02.
+
+Estimates, no verdict:
+
+- The two notes on the rule-matching tasks: each note's lift is larger with
+  the other note present (wildcard note +8.4 alone, +15.1 with the summing
+  note; summing note +25.0 alone, +31.7 with the wildcard note), an
+  interaction of +6.7, 90% [-0.5, +14.8]. On the other hard tasks the
+  summing note adds +4.5 and +4.0, intervals across zero.
+- "Its own part": the summing note's lift on the rule-matching tasks minus
+  its lift on the other hard tasks is +27.6, 95% [+10.7, +44.6]; the
+  wildcard note's lift on the other hard tasks minus its lift on the
+  rule-matching tasks is +19.7, 95% [-5.3, +43.4].
+- Against `manual_neutral`, each note's lift is within a point of its lift
+  against `manual_prompt`.
+- The emptied contracts: `contract_hollow` - `schema_only` +1.1, 90%
+  [-2.7, +5.1]; `contract_hollow_norule` - `schema_only` +1.3, [-3.9, +6.4];
+  `contract` - `contract_hollow_norule` +44.1, [+31.1, +56.5].
+- `manual_summed` - `contract`: +0.3 on the rule-matching tasks, 90%
+  [-7.1, +8.5]; -10.5 on the other hard tasks, [-28.6, +11.8]; -4.0 on the
+  hard tasks, [-12.4, +5.0].
+- The route on other parts: `contract` - `contract_text` +1.0 on the
+  rule-matching tasks and +2.3 on the other hard tasks; `contract_plain` -
+  `contract_plain_text` +3.8 on the other hard tasks, 90% [-4.8, +9.6].
+- How runs ended on the hard tasks: no run hit a limit, overflowed or
+  failed. Forced answers: 7.5% of `contract_hollow` runs and 9.7% of
+  `contract_hollow_norule` runs, under 0.5% elsewhere. "Not Applicable":
+  9.6% of `contract_hollow` runs and 4.0% of `contract_hollow_norule` runs;
+  10.0% of `manual_prompt` and 8.5% of `manual_neutral`; 1.1% for
+  `contract`.
+
+#### Sweep B, gpt-6-sol: the result (2026-12-02)
+
+Run at commit 241420c, 2026-11-29 to 2026-12-01, three repeats of 1,660
+runs. Spend $67.14, $67.24 and $67.13, $201.51 in all, under the ceiling of
+$250; each later repeat was started under the rule above. The rows are the
+planned grid and no row was replaced. Read once, by `uv run python
+analysis/chain.py --sweep B`, after the three repeats were archived and
+checksummed, before any transcript was opened. The official view again gives
+the same number as the end-to-end view in every line.
+
+Accuracy, end-to-end, %:
+
+| Arm | Rule-matching | Other hard | Hard | "Not Applicable", hard |
+|---|---|---|---|---|
+| `schema_only` | 44.1 | 25.6 | 36.6 | 0.8 |
+| `contract_hollow` | 25.5 | 26.3 | 25.8 | 45.1 |
+| `contract_hollow_norule` | 32.5 | 26.6 | 30.1 | 32.1 |
+| `contract_plain_text` | 81.9 | 81.2 | 81.6 | 0.5 |
+| `contract_plain` | 79.9 | 81.2 | 80.4 | 0.5 |
+
+- **(69S) holds.** `contract_plain` - `contract_plain_text` on the
+  rule-matching tasks: -2.0 points, 90% [-5.1, +0.6], shape p 0.38; per
+  repeat -1.5, -2.0, -2.5. Only 4 of the 25 shapes differ at all. On the
+  other hard tasks the two routes tie (+0.0, 90% [-1.1, +1.0]). With (67),
+  the route bound now holds on two models in this sweep design.
+- **(70S) fails.** Its first half is met: on the hard tasks the share of
+  runs answering "Not Applicable" falls from 45.1% in `contract_hollow` to
+  32.1% in `contract_hollow_norule`, -13.0 points, 90% [-18.6, -6.8], shape p
+  3.3e-04, lower in every repeat (-15.1, -13.9, -9.9) and with every shape
+  left out (-13.9 to -11.2). Its second half is not: 32.1% is 0.71 of 45.1%,
+  not at most half. Under the reading fixed before the run the cause of the
+  abstentions stays open. What the run shows: removing the rule removes
+  about 29% of them, and most remain. Of the 449 runs `contract_hollow`
+  abstains on, the same task and repeat without the rule is right 52 times,
+  abstains again 285 times and is wrong some other way 112 times.
+  `contract_hollow` abstained on 45.1% of hard-task runs, against 42.3% in
+  the earlier ablation, so the earlier figure was reproduced.
+
+Estimates, no verdict:
+
+- The emptied contracts score below `schema_only`: `contract_hollow` -10.8
+  points on the hard tasks, 90% [-19.0, -3.9] (earlier ablation -8.5);
+  `contract_hollow_norule` -6.5, [-11.5, -2.5]. Accuracy did not come back
+  with the rule removed.
+- `contract_plain` - `contract_hollow_norule` on the hard tasks: +50.3,
+  90% [+33.1, +66.2]. The earlier ablation's `contract` - `contract_hollow`
+  was +50.0; that comparison crosses runs and is descriptive.
+- How runs ended on the hard tasks: no run hit a limit, overflowed or
+  failed; forced answers 0.5% and 0.7% in the emptied contracts, none
+  elsewhere.
+
+#### Sweep C, Qwen 3.8: the result (2026-12-07)
+
+Run at commit 241420c, 2026-11-27 to 2026-12-06, three repeats of 3,208
+runs. Gateway spend $5.63, $5.72 and $5.71. The rows are the planned grid;
+101 rows were replaced by the retry pass, all after an errored run (54, 43
+and 4 by repeat; most in the manual arms, 33 in `manual_resolved_cap80`).
+Read once, by `uv run python analysis/chain.py --sweep C`, after the three
+repeats were archived and checksummed, before any transcript was opened.
+
+Serving build, dated note: the job's probe on 2026-11-27 reported
+`vllm-0.33.0-tp4-c070c3d0`, not the `vllm-0.33.0-tp2-d1d3e339` the local
+probe saw on 2026-11-26 and the registration names. Both builds answer to
+the same alias. The job logs the build once, at its start, so a change
+during the sweep would not show.
+
+Unlike the GPT-6 sweeps, the two scoring views differ here, so both are
+given where it matters.
+
+Accuracy, %, end-to-end (official in brackets):
+
+| Arm | Rule-matching | Other hard | Hard | All 401 |
+|---|---|---|---|---|
+| `manual_prompt` | 42.5 (21.6) | 33.8 (25.8) | 39.1 (23.3) | 47.5 (33.3) |
+| `manual_resolved` | 41.0 (21.9) | 59.6 (47.4) | 48.5 (32.1) | 55.6 (40.6) |
+| `manual_summed` | 86.9 (46.1) | 71.4 (57.1) | 80.7 (50.5) | 82.5 (55.9) |
+| `contract` | 78.4 (50.1) | 38.8 (35.1) | 62.6 (44.1) | 67.2 (51.0) |
+| `manual_prompt_cap80` | 46.2 (23.8) | 32.1 (26.3) | 40.6 (24.8) | 48.6 (34.4) |
+| `manual_resolved_cap80` | 42.0 (21.6) | 58.4 (46.1) | 48.6 (31.4) | 55.4 (40.0) |
+| `manual_summed_cap80` | 85.1 (46.9) | 68.9 (52.6) | 78.6 (49.2) | 80.3 (54.7) |
+| `contract_cap80` | 78.9 (49.6) | 37.1 (32.6) | 62.1 (42.8) | 66.7 (49.2) |
+
+Both predictions hold, in both views.
+
+| | Contrast, part | Estimate, pts | 90% interval | Shape p (Holm) | Official view | Verdict |
+|---|---|---|---|---|---|---|
+| (71Q) | `manual_summed_cap80` - `manual_resolved_cap80`, rule-matching | +43.0 | [+24.9, +61.0] | 1.0e-05 (2.0e-05) | +25.3, Holm p 1.4e-04 | holds |
+| (72Q) | `contract_cap80` - `manual_prompt_cap80`, hard | +21.6 | [+8.3, +35.1] | 0.0038 (0.0038) | +18.0, Holm p 0.0011 | holds |
+
+Per repeat, (71Q) +41.7, +42.2, +45.2 and (72Q) +21.7, +19.3, +23.8; with
+one shape left out, +37.6 to +48.0 and +17.4 to +24.6. Under the reading
+fixed before the run, the second note's lift and the lead do not depend on
+the cap of 40. Neither is largely the cap: the lead is +23.5 at 40 calls and
++21.6 at 80 (official +20.8 and +18.0); the second note's lift +45.9 and
++43.0 (official +24.1 and +25.3). The earlier Qwen runs at 40 calls gave
++23.2 and +21.9 for the lead and +42.7 for the second note (descriptive).
+
+No arm at 80 calls had more than 10% of its rule-matching runs ended by a
+limit or a failure, so the higher cap is read as no budget: 7.2%
+(`manual_prompt`), 8.5% (`manual_resolved`), 1.7% (`manual_summed`) and
+1.0% (`contract`), against 29.6%, 29.1%, 4.5% and 2.8% at 40 calls
+(`chain.endings` over the rule-matching tasks, replaced rows dropped). On the hard
+tasks, 80 calls cut forced answers from 17.6% to 3.6% of `manual_prompt`
+runs and from 17.2% to 4.3% of `manual_resolved` runs. Accuracy barely
+moved.
+
+Estimates, no verdict:
+
+- Each arm at 80 calls minus the same arm at 40, hard tasks, end-to-end:
+  `manual_prompt` +1.5, 90% [-1.3, +4.4]; `manual_resolved` +0.1,
+  [-1.1, +1.4]; `manual_summed` -2.1, [-4.5, -0.0]; `contract` -0.4,
+  [-2.8, +2.1]. The only shape p under 0.05 among the cap contrasts is
+  `manual_summed` on the other hard tasks in the official view, -4.5,
+  [-8.3, -1.2], shape p 0.043, one of 28 unadjusted contrasts.
+- `manual_summed` - `contract`: on Qwen the noted manual leads in the
+  end-to-end view, +8.5 on the rule-matching tasks, 90% [-0.8, +19.6], +32.6
+  on the other hard tasks, [+6.5, +49.2], and +18.2 on the hard tasks,
+  [+6.9, +28.5]. In the official view the rule-matching tasks give -4.0,
+  [-17.6, +11.1], and the hard tasks +6.4, [-6.6, +19.2]. At 80 calls the
+  same: +16.5 end-to-end and +6.4 official on the hard tasks. On luna (sweep A) the
+  same hard-task contrast was -4.0, [-12.4, +5.0].
+- The first note on the other hard tasks: `manual_resolved` -
+  `manual_prompt` +25.8, 90% [-0.6, +48.0], shape p 0.25, at 40 calls; +26.3,
+  [+0.0, +48.6], shape p 0.12, at 80. Only 4 and 6 of the 13 shapes differ.
+- How runs ended on the hard tasks, at 40 calls: forced answers 17.6%
+  (`manual_prompt`), 17.2% (`manual_resolved`), 2.9% (`manual_summed`),
+  2.6% (`contract`); failed runs at most 0.3%. At 80: forced answers 0.9% to
+  4.3%, a limit hit in at most 0.3% of runs, failures at most 0.7% (seven
+  runs of `manual_resolved_cap80` that errored twice). One run overflowed
+  the window (`manual_resolved`, at 40).
+  "Not Applicable": 1.6% and 2.5% in the two un-noted manual arms at 40,
+  at most 0.4% elsewhere.
+
+With sweeps A, B and C, every registered sweep of experiment 8 finished its
+three repeats. Of the 13 predictions, 11 hold; (66) fails as not detectable
+over shapes and (70S) fails its halving criterion.
+
+### Experiment 5e arm by arm, under both scoring views (2026-11-23)
+
+The registered analysis printed each arm's accuracy end-to-end only.
+`analysis/facts_placed.py` now prints it under every view, so `manual_summed`
+can be set beside the contract within one run. Descriptive; no new test.
+Accuracy (%), k=3, the six arms run together.
+
+| arm | luna RM | luna rest | luna all | Qwen e2e RM | rest | all | Qwen official RM | rest | all |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `manual_summed` | 82.4 | 68.5 | 75.4 | 84.8 | 74.8 | 79.7 | 46.4 | 64.7 | 55.6 |
+| `contract_text` | 80.4 | 71.9 | 76.1 | 72.0 | 62.2 | 67.1 | 40.4 | 54.5 | 47.5 |
+| `contract_plain_text` | 88.9 | 73.6 | 81.2 | 89.6 | 69.8 | 79.6 | 51.4 | 62.5 | 57.0 |
+| `contract` | 81.9 | 77.9 | 79.9 | 79.1 | 55.1 | 67.0 | 47.6 | 51.0 | 49.3 |
+| `contract_plain` | 86.4 | 77.7 | 82.0 | 83.8 | 61.7 | 72.7 | 59.0 | 56.9 | 57.9 |
+| `contract_noted` | 85.3 | 77.4 | 81.3 | 87.4 | 76.6 | 82.0 | 57.3 | 64.9 | 61.1 |
+
+- gpt-6-luna's two views are identical. `manual_summed` is level with the
+  governed `contract` on the 199 rule-matching tasks and 9.4 points behind
+  on the other 202, so over all 401 the contract leads by 4.5.
+- On Qwen 3.8 `manual_summed` is ahead of `contract` on every subset
+  end-to-end. On the official view it is 1.2 points behind on the
+  rule-matching tasks and ahead on the rest and over all tasks.
+- This is the co-run comparison the paper's cross-run cells stood in for.
+
+Hard tasks (332), added 2026-11-23 so the paper can state the notes' effect
+on the task set its lead is measured on. Descriptive; no new test. Same rows
+and views (`exact_match.scores_from` over the three repeats, `level` hard),
+accuracy (%), k=3:
+
+| arm | luna | Qwen e2e | Qwen official | gpt-6-sol (5g) |
+|---|---:|---:|---:|---:|
+| `manual_summed` | 72.5 | 77.6 | 50.5 | 88.0 |
+| `contract` | 77.8 | 62.4 | 42.6 | 79.1 |
+
+- On gpt-6-luna the contract leads the noted manual by 5.3 hard-task points,
+  where it led the manual alone by 42.9 in the one-fact run (79.6% against
+  36.7%, another run).
+- On Qwen 3.8 the noted manual is ahead by 15.2 end-to-end and 7.9 on the
+  official view; on gpt-6-sol by 8.8 (its two views agree).
+
+The same subset for the note ladder's blocks, the ones behind the paper's
+table of the manual, the two notes and the contract (same method; each row
+is one co-run block except the cells marked +, from the separate run named):
+
+| model, view | `manual_prompt` | `manual_resolved` | `manual_summed` | `contract` | block |
+|---|---:|---:|---:|---:|---|
+| gpt-6-luna | 36.7 | 53.0 | 72.1+ | 79.6 | `luna-resolved`; + `exp5b-luna` |
+| Qwen 3.8, end-to-end | 39.8+ | 49.9 | 78.1 | 63.3 | `exp5-qwen`; + `qwen38-resolved` |
+| Qwen 3.8, official | 25.1+ | 33.2 | 49.1 | 44.2 | the same |
+| gpt-6-sol | 59.3 | 74.3 | 88.0 | 79.1 | `exp5g-sol` |
+
+The all-task accuracies of these blocks reproduce the paper's table (luna
+45.3, 58.8, 74.8+, 81.1; Qwen end-to-end 48.2+, 56.7, 80.0, 67.7; sol 65.0,
+77.6, 88.8, 81.0), which checks the block assignment.
+In the `exp5-qwen` block the noted manual leads the contract on the hard
+tasks by 14.9 end-to-end and 4.9 on the official view.
 
 ### Exact-match sensitivity of the form and route effects
 
@@ -4455,6 +5556,26 @@ inconclusive, and the ordering of shares across models is not established.
   (p = 4e-4).
 - Qwen: +14.1 [+9.8, +18.4]; by database [+9.1, +19.0]; 19 to 2 (p = 2e-4).
 
+**Delivery, as a bound (2026-11-25, exploratory).** The main runs report
+delivery as ties from task-level sign tests. Read with the registered engine
+(`dce.inference`: shape-level sign flips with the 22 databases as shapes, the
+90% interval by inversion, a 5-point bound), `clustered.py --section
+livesqlbench` gives, on the 302 primary tasks, k=3:
+
+| contrast | gpt-6-luna | qwen3.8-27b |
+|---|---|---|
+| `contract` - `manual_compiled` (looked up against pasted) | -0.9, 90% [-3.2, +1.4] | +0.0, 90% [-2.2, +2.1] |
+| `contract` - `manual_prompt` (the compiled contract against the KB) | +0.3, 90% [-2.3, +2.9] | +0.4, 90% [-2.8, +3.6] |
+| `manual_compiled` - `manual_prompt` (compiled SQL added to the KB) | +1.2, 90% [-0.8, +3.1] | +0.4, 90% [-1.9, +2.7] |
+
+Every interval lies inside the 5-point bound, on both models, so each pair
+reads equivalent: a contract compiled from the KB alone leads the KB by less
+than 5 points however it is delivered, where the KB leads the bare schema by
+14 to 16. No bound was registered for these contrasts. Prediction (3) had the
+looked-up contract ahead of the paste and failed, and the bound was chosen
+after the estimates were known, so this is a description of the rows and not
+a test. Qwen's two rows that ended in an error count as wrong.
+
 **Determinacy (M3).** This is the confound check's gain: the three
 knowledge arms on both models (18 runs a task) minus `schema_only` (6).
 Intervals are by database.
@@ -4585,6 +5706,24 @@ against 50 of 21,790 unstated (`analysis/corruption.py`). The TEXT arms are
 now 9,624 runs (4,812 per model); Qwen's 0 of 4,812 against its 44 of 8,421
 gives p = 3e-9.
 
+**Update (2026-11-24), with every run since.** Over the paper's seven
+models the script now prints 0 corrupted copies of 49,807 runs whose
+prompt stated the rules against 51 of 27,805 whose prompt did not. Qwen
+has 45 of its 9,624 unstated runs and none of its 18,045 stated ones;
+7,218 of the stated are pasted-YAML runs over the plain tools, and 0 of
+7,218 against 45 of 9,624 gives p = 1.2e-11 (Fisher exact, exploratory).
+The other six models have 0 to 3 events each.
+
+**Update (2026-12-08), with experiment 8.** With the chain sweep's rows the
+script prints 0 corrupted copies of 63,425 stated runs against 98 of 43,267
+unstated ones. Qwen has 92 of its 16,872 unstated runs and none of its
+20,461 stated ones; the pasted-YAML count is unchanged, and 0 of 7,218
+against 92 of 16,872 gives p = 1.1e-14 (Fisher exact, exploratory). Of the
+47 new events, 26 are in the arms at 80 tool calls (`manual_prompt_cap80`
+14, `manual_resolved_cap80` 12). The other six models still have 0 to 3
+events each.
+
+
 ### Operating numbers, the k=3 runs
 
 `analysis/cost_decomposition.py --operating` gives the mean run over every
@@ -4638,6 +5777,59 @@ Does not survive, or only on one clustering:
 
 The LiveSQLBench nulls are now bounds. A better author gains at most about
 7 points, and a gold-derived correction transfers at most about 10.
+
+### Numbers the paper cites, logged (2026-11-09)
+
+Exploratory. A review of the paper found figures it cites that this log
+did not record; they come from committed scripts and are logged here.
+
+`analysis/reread.py` re-reads the earlier DABStep contrasts with 5e's
+engine (`dce.inference`: sign-flip over shapes, intervals by inversion),
+end-to-end, k=3, on the 199 rule-matching tasks in 25 shapes; 34 tasks
+inspected, 165 unseen, 105 in the 14 shapes with no inspected task:
+
+| | contrast | n | effect | 90% | 95% | shape p | tasks | reading |
+|---|---|---:|---:|---|---|---:|---|---|
+| (21) | luna route (5) | 199 | -0.7 | [-4.5, +2.7] | [-5.2, +3.2] | 0.77 | 15/18 | equivalent |
+| (27) | Qwen route (5) | 199 | +10.1 | [+3.5, +15.8] | [+2.1, +17.1] | 0.02 | 64/16 | shape p < 0.05 |
+| (29) | luna text vs prose (5b) | 199 | +0.8 | [-3.8, +5.6] | [-4.8, +6.5] | 0.81 | 26/19 | inconclusive |
+| (29Q) | Qwen text vs prose (5b) | 199 | -16.6 | [-29.3, -5.6] | [-32.1, -4.3] | 0.003 | 14/69 | different |
+| (30) | luna form (5c) | 199 | +3.7 | [+0.7, +7.3] | [+0.3, +8.3] | 0.051 | 32/13 | inconclusive |
+| (30Q) | Qwen form (5c) | 199 | +5.5 | [+0.0, +9.9] | [-1.4, +10.8] | 0.11 | 35/10 | inconclusive |
+| (41) | luna route, notes both (5d) | 199 | -1.8 | [-9.1, +5.6] | [-10.6, +6.7] | 0.82 | 16/23 | inconclusive |
+| (41Q) | Qwen route, notes both (5d) | 199 | -2.2 | [-6.3, +1.7] | [-7.2, +2.2] | 0.46 | 10/21 | inconclusive |
+| (42) | luna notes lift (5d) | 199 | +4.0 | [+0.5, +7.7] | [+0.0, +8.6] | 0.062 | 22/6 | inconclusive |
+| (42Q) | Qwen notes lift (5d) | 199 | +7.0 | [+1.9, +12.5] | [+1.1, +13.8] | 0.019 | 36/9 | shape p < 0.05 |
+| | luna second note, unseen tasks | 165 | +19.2 | [+9.3, +31.5] | [+7.4, +34.5] | 1e-5 | 64/4 | |
+| | luna second note, unseen shapes | 105 | +4.1 | [+0.5, +11.5] | [-0.0, +13.9] | 0.086 | 14/4 | |
+| | Qwen second note, unseen tasks | 165 | +33.9 | [+18.4, +52.7] | [+15.6, +57.6] | 3e-5 | 78/4 | |
+| | Qwen second note, unseen shapes | 105 | +10.8 | [+4.5, +22.2] | [+3.6, +26.7] | 0.0039 | 23/3 | |
+
+A tie reads *equivalent* when its 90% interval lies inside +/-5 points,
+*different* when it excludes zero, *inconclusive* otherwise. The
+unweighted shape sign test above ("The k=3 panels") gives (27) 14/7,
+p = 0.19; the sign-flip engine weights shapes by their tasks and gives
+p = 0.02. The two shape-level procedures disagree on (27).
+
+From `analysis/facts_placed.py --views all`, Qwen's 5e form contrast F
+(`contract_plain_text` - `manual_summed`, rule-matching) under exact
+matching of the final paragraph: +2.2, 90% [-0.9, +5.1], shape p = 0.26,
+tasks 33/24 (end-to-end +4.9, as above).
+
+The one-fact table's rule-matching cells (k=3; end-to-end, which on luna
+and sol equals official), recomputed from the rows:
+- luna, one-fact run (`luna-resolved-r*`): `manual_prompt` 43.6%,
+  `manual_resolved` 52.6%, `contract` 82.2% (all 401: 45.3, 58.8, 81.1);
+  `manual_summed` from 5b (`exp5b-luna-r*`) 82.4% (74.8).
+- Qwen 3.8, experiment 5 (`exp5-qwen-r*`): `manual_resolved` 43.4%,
+  `manual_summed` 86.1%, `contract` 79.6% (56.7, 80.0, 67.7); official
+  45.6% and 51.6% for `manual_summed` and `contract` (54.4, 51.0);
+  `manual_prompt` from the one-fact run (`qwen38-resolved-r*`) 45.1%
+  (48.2).
+- gpt-6-sol, panel (`gpt6-panel-r*`): `manual_prompt` 68.5%, `contract`
+  79.4% (65.1, 81.0); `manual_resolved` from `gpt6-resolved-r*` 69.3%
+  (77.3). Its share of the rule-matching gap: (414 - 409) / (474 - 409)
+  correct runs = 7.7%.
 
 ## Cross-family blind ratings (2026-10-23)
 
@@ -4712,7 +5904,139 @@ Results that were not significant in the paper get no claim either way:
 
 **What this does and does not show.**
 - The paper's subsets, and the results computed on them, do not depend on the rater coming from the Claude family.
-- It is still model agreement. A human check of a sample (the packet in `~/data/dce-held-results/human-rating/`) remains the stronger test.
+- It is still model agreement. A human check of a sample follows.
+
+### A human check of the determinacy labels (2026-11-23, unregistered)
+
+One person who is not an author, blind to every label, rated 20 of the 302 tasks from the raters' packets, without the raters' access to the data: 8 the Opus raters both call settled, 8 they both call open and 4 they split on, drawn at random within each group (40 were prepared; the rater finished the first 20). The comparison uses the labels' own rule, settled or not, and no plan was committed first. `analysis/human_check.py` prints it from the released labels (`ratings/lsb-determinacy/human-rater.jsonl`).
+
+| Compared with | Agree on settled or not | kappa |
+|---|---|---|
+| the Opus pair, on the 16 tasks where it agrees | 14 of 16 | 0.75 |
+| Opus first rater, all 20 | 17 | 0.69 |
+| Opus second rater, all 20 | 15 | 0.52 |
+| GPT, all 20 | 15 | 0.43 |
+| Gemini, all 20 | 15 | 0.52 |
+| the Opus raters with each other, all 20 (by construction) | 16 | 0.60 |
+
+- The human matched all 8 tasks the pair calls settled and 6 of the 8 it calls open, and called the 4 split tasks settled. The exact 95% interval on 14 of 16 is 62% to 98%.
+- Against the Opus raters and Gemini every disagreement runs one way: the human settles 14 of the 20, the Opus raters 11 and 9 and Gemini 9, and each of their disagreements is a task the human settles. Against GPT, which settles 13, the five disagreements run three one way and two the other. (Corrected 2026-11-23: this line first said every disagreement ran one way.)
+- This supports the split into settled and open at about the level of agreement between models. It does not pin the count of 132 open tasks: 6 of 8 is a wide interval, and the human's leaning suggests a somewhat lower count.
+- No human has rated the procedural-load labels.
+
+## The hard tasks in two parts, the tool-call cap and abstentions (2026-11-24, exploratory)
+
+Four internal reviews of the paper asked for three things no table showed. `analysis/hard_split.py` computes them from existing rows. Nothing here was registered and no run was made for it. Accuracies are end-to-end and strict unless marked; contrasts use the shape-level engine (`dce.inference`), and "tasks a / b" counts tasks each arm leads.
+
+Every rule-matching task is hard, so the 332 hard tasks are the 199 rule-matching ones and 133 others.
+
+### Each note acts on its own part
+
+Accuracy (%), arms of one block run together:
+
+| Block | Arm | 199 rule-matching | other 133 hard | 332 hard |
+|---|---|---|---|---|
+| gpt-6-sol, both notes | manual | 68.3 | 45.9 | 59.3 |
+| | + wildcard note | 69.0 | 82.2 | 74.3 |
+| | + both notes | 89.3 | 86.0 | 88.0 |
+| | contract | 78.9 | 79.4 | 79.1 |
+| gpt-6-luna, first note | manual | 43.6 | 26.6 | 36.7 |
+| | + wildcard note | 52.6 | 53.6 | 53.0 |
+| | contract | 82.2 | 75.7 | 79.6 |
+| gpt-6-luna, reworded contract | + both notes | 82.4 | 57.6 | 72.5 |
+| | contract | 81.9 | 71.7 | 77.8 |
+| qwen3.8, first note | manual | 45.1 | 31.8 | 39.8 |
+| | + wildcard note | 42.4 | 57.9 | 48.6 |
+| | contract | 77.7 | 37.6 | 61.6 |
+| qwen3.8, second note | + wildcard note | 43.4 | 59.6 | 49.9 |
+| | + both notes | 86.1 | 66.2 | 78.1 |
+| | contract | 79.6 | 38.8 | 63.3 |
+| qwen3.8, second note, official | + wildcard note | 24.6 | 46.1 | 33.2 |
+| | + both notes | 45.6 | 54.4 | 49.1 |
+| | contract | 51.6 | 33.1 | 44.2 |
+
+Contrasts, in points, with the 95% interval over shapes, shape p and task counts:
+
+| Contrast | Model | 199 rule-matching | other 133 hard |
+|---|---|---|---|
+| first note | gpt-6-sol | +0.7 [-3.5, +5.1], p = 0.83, 29 / 24 | +36.3 [+1.6, +67.4], p = 0.031, 65 / 6 |
+| | gpt-6-luna | +9.0 [+3.2, +15.4], p = 0.0021, 55 / 17 | +27.1 [-0.9, +56.5], p = 0.17, 52 / 7 |
+| | qwen3.8 | -2.7 [-5.6, -0.3], p = 0.05, 13 / 24 | +26.1 [-1.0, +53.8], p = 0.25, 48 / 3 |
+| | qwen3.8, official | -1.0 [-4.4, +2.1], p = 0.6, 32 / 39 | +16.8 [-3.5, +32.0], p = 0.23, 47 / 9 |
+| second note | gpt-6-sol | +20.3 [+9.7, +31.5], p = 6.1e-05, 75 / 1 | +3.8 [-14.0, +23.0], p = 1, 21 / 14 |
+| | qwen3.8 | +42.7 [+21.3, +65.2], p = 3.0e-05, 112 / 4 | +6.5 [-5.9, +23.1], p = 0.7, 25 / 12 |
+| | qwen3.8, official | +20.9 [+9.2, +34.1], p = 3.3e-04, 98 / 22 | +8.3 [-1.9, +21.1], p = 0.25, 42 / 20 |
+| noted manual minus contract | gpt-6-sol | +10.4 [+0.6, +22.0], p = 0.031, 33 / 2 | +6.5 [-7.3, +25.8], p = 0.62, 25 / 15 |
+| | gpt-6-luna | +0.5 [-7.6, +9.8], p = 0.95, 24 / 33 | -14.0 [-35.9, +11.6], p = 0.34, 15 / 48 |
+| | qwen3.8 (reworded run) | +5.7 [-2.9, +16.4], p = 0.34, 41 / 24 | +29.3 [+1.0, +46.2], p = 0.039, 70 / 6 |
+| | qwen3.8, official | -1.2 [-15.8, +14.4], p = 0.86, 55 / 66 | +21.6 [-2.3, +39.9], p = 0.12, 61 / 16 |
+| route, reworded (lookup minus paste) | gpt-6-luna | -2.5 [-9.6, +3.6], p = 0.61, 13 / 18 | +8.3 [-3.0, +17.9], p = 0.24, 34 / 10 |
+| | qwen3.8 | -5.9 [-14.3, -0.0], p = 0.077, 5 / 30 | -13.5 [-38.7, +18.3], p = 0.28, 25 / 51 |
+| | qwen3.8, official | +7.5 [-3.7, +17.6], p = 0.19, 78 / 42 | -10.5 [-35.8, +19.8], p = 0.44, 29 / 48 |
+| route, original | gpt-6-luna | -0.7 [-5.2, +3.2], p = 0.77, 15 / 18 | +8.8 [-2.6, +18.5], p = 0.23, 34 / 8 |
+| | qwen3.8 | +10.1 [+2.1, +17.1], p = 0.02, 64 / 16 | -11.0 [-37.7, +20.8], p = 0.4, 23 / 45 |
+
+What it says:
+
+- The wildcard note acts almost wholly on the other 133 hard tasks (+26 to +36 points) and hardly on the 199 (-3 to +9). The summing note acts on the 199 (+20 to +43) and hardly on the 133 (+4 to +8). "Rule-matching" names the tasks the second fact governs; the first fact's effect is outside them.
+- On the 133 the estimates are large and the shape-level intervals wide: those tasks sit in few shapes, and only gpt-6-sol's first-note lift there is significant over shapes. The task counts are lopsided on every model.
+- gpt-6-luna's remaining contract lead is on the 133: run together, the contract leads the noted manual there by 14.0 points (tasks 48 to 15; not significant over shapes) and the two are level on the 199.
+- On Qwen the contract is weak on the 133: 37.6 to 38.8% end-to-end, below the manual with the wildcard note alone (57.9 to 59.6%), though the contract holds the wildcard. This is the "present and not used" pattern of the pasted YAML, on the looked-up contract.
+- Lookup against paste differs on the 133 in opposite directions: gpt-6-luna +8.3 to +8.8 in three contrasts (task counts 34 to 10, 34 to 8, 29 to 12), Qwen -9.8 to -13.5 end-to-end. None is significant over shapes.
+
+### The cap on tool calls
+
+Every run may make 40 tool calls (`dce.agent.MAX_TOOL_CALLS`) and 50 model requests (`REQUEST_LIMIT`); a run that exceeds a cap is asked once more, without tools, for its answer, and the row records `forced_answer`. The cap that binds is the tool calls: of the 1,478 forced runs in the blocks this script reads, 1,467 had made 40 or more tool calls and fewer than 50 requests, 6 reached 50 requests, and 5 (DeepSeek) hit a token cap. (Corrected 2026-11-24: this section first named the 50-request limit; the counts are unchanged.) Share of runs capped, on the 199 rule-matching tasks:
+
+| Model | schema | emptied contract | manual | contract |
+|---|---|---|---|---|
+| gpt-6-sol (k=3) | 0.0 | 0.7 | 0.0 | 0.0 |
+| gpt-5.6-sol | 0.0 | 4.0 | 0.0 | 0.0 |
+| qwen3.8 (k=3) | 26.3 | 33.8 | 30.7 | 0.5 |
+| sonnet 5 | 21.6 | 13.6 | 16.1 | 0.0 |
+| glm | 20.6 | 0.0 | 9.0 | 0.0 |
+| deepseek | 27.6 | 7.5 | 21.1 | 0.0 |
+
+gpt-6-luna never reaches the cap in any arm of any block (at most 0.2%). On the other 133 hard tasks no arm of any model exceeds 2%.
+
+On Qwen the cap falls where the contract's lead is. Splitting the 199 by whether either arm had a forced run on the task:
+
+| Contrast (qwen3.8, end-to-end) | neither arm ran out | an arm ran out |
+|---|---|---|
+| contract against manual, ablation | 110 tasks: 73.9 against 66.1, +7.9 | 89 tasks: 83.1 against 13.1, +70.0 |
+| contract against manual, first-note run | 113 tasks: 74.6 against 72.6, +2.1 | 86 tasks: 81.8 against 8.9, +72.9 |
+| second note (both notes against wildcard note) | 116 tasks: 90.8 against 70.1, +20.7 | 83 tasks: 79.5 against 6.0, +73.5 |
+
+With the second note Qwen's manual arm reaches the cap on 3.7% of rule-matching runs, down from 27.1%.
+
+This split locates the effects; it does not separate two causes. Running out of tool calls is partly a symptom of not knowing the procedure, and the tasks where no arm ran out are the ones the baseline found easier. It does not show that a larger cap would close the gap. It does show that on Qwen the contract's lead on these tasks, and most of the second note's lift, are on tasks where the baseline did not finish. On gpt-6-sol and gpt-6-luna no arm ran out, and the second note lifts gpt-6-sol by 20.3 points.
+
+### The emptied contract makes gpt-6-sol abstain
+
+The emptied contract keeps the original's rules. One of them, `use_declared_fee_definitions`, says that fee, volume and fraud-rate computations must follow the metric definitions in the semantic source and not an ad-hoc formula. In the emptied contract every such definition is blank, and it keeps all 14 metric names. DABStep's guidelines allow the answer "Not Applicable"; it is the gold of three easy tasks and of no hard one.
+
+Share of runs answering "Not Applicable":
+
+| Model | Arm | 199 rule-matching | other 133 hard |
+|---|---|---|---|
+| gpt-6-sol (k=3) | schema | 0.7 | 0.5 |
+| | emptied contract | 54.6 | 23.8 |
+| | manual | 4.4 | 0.3 |
+| | contract | 0.5 | 0.8 |
+| qwen3.8 (k=3) | emptied contract | 3.2 | 0.0 |
+| gpt-5.6-sol | emptied contract | 0.5 | 0.0 |
+| sonnet 5 | emptied contract | 8.5 | 0.0 |
+| glm | emptied contract | 0.0 | 1.5 |
+| deepseek | emptied contract | 5.5 | 0.0 |
+
+- On gpt-6-sol the step from the schema to the emptied contract is -16.9 points on the 199 (95% [-28.9, -7.7]; tasks 2 to 56) and +4.0 on the other 133 ([-4.4, +10.3]; 21 to 10). Of the 107 rule-matching runs the schema got right and the emptied contract did not, 90 are "Not Applicable".
+- So gpt-6-sol's deficit with the emptied contract is a refusal that the kept rule invites, and its 50.0-point knowledge step on the hard tasks starts from an abstaining baseline. The contract against the bare schema does not pass through that arm: +34.5 on the 199 ([+11.7, +55.4]) and +51.9 on the 133 ([-9.5, +84.1]; tasks 80 to 11), 41.5 on the hard tasks.
+- The kept metric names are a second way the arm is not neutral, in the other direction: they outline the procedure. That is a candidate for the gains on sonnet 5 and gpt-5.6-sol and was not tested.
+- gpt-6-luna's manual arm answers "Not Applicable" on 11.9% of rule-matching runs (4.2% with the wildcard note, 0.2% with the contract).
+
+### The pasted contract carries its comments
+
+`contract_text_prompt` pastes `contract.yml` and `semantic.yml` verbatim, comments included: 17,248 of 60,181 bytes in the original contract and the same 17,248 in the reworded one. Lookups return parsed fields and never the comments. The comments include the header of `contract.yml`, which names DABStep, calls the file the artifact under test, and says every fact was taken from the two documents plus the schema. So a route contrast changes the text the agent reads as well as the tools, and the header's "plus the schema" disagrees with the paper's account that the wildcard encoding was taken from the data.
 
 ## What these runs do not show
 

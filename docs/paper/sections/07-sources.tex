@@ -1,0 +1,163 @@
+% The fourth result section, shared by both builds; Appendix Q
+% (Q-authoring.tex) reports the compile experiments, the 55-task
+% LiveSQLBench runs and the constructed procedures.
+\section{Beyond DABStep: No Lead, and No Second Pair of Facts}
+\label{sec:authoring}
+
+DABStep's first fact can be read off the data; its second is settled by
+neither the manual nor the data. This section asks what an author who can
+query the data recovers, whether lookup leads the paste on constructed
+questions and on a second benchmark, how often that benchmark's
+documentation leaves a choice open, and whether the tasks a missing fact
+affects can be found without reference answers.
+
+
+
+\subsection{An author with the data recovered what the data settled}
+\label{sec:gaps}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.7pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \textsc{gapped} & \textsc{full} & \textsc{authored} & \shortstack{\textsc{gapped}\\\textsc{+notes}} & \shortstack{\textsc{authored}\\\textsc{yaml}} \\
+\midrule
+data-informed (41) & 47.7 & 97.6 & 74.5 & 75.3 & 74.0 \\
+\quad settled (20) & 59.4 & 98.3 & 99.4 & 100.0 & 98.9 \\
+\quad split (21) & 36.5 & 96.8 & 50.8 & 51.9 & 50.3 \\
+convention-only (9) & 0.0 & 97.5 & 0.0 & 0.0 & 0.0 \\
+\bottomrule
+\end{tabular}
+\caption{The gaps experiment: accuracy (\%) pooled over \mLuna{},
+\mQwen{} and \mSol{}, $k{=}3$, on the 50 constructed questions a gap
+touches, by what the data reveals about the gap. \textsc{gapped}: the KB
+with gaps opened; \textsc{full}: the complete KB;
+\textsc{authored}: the contract an author wrote from the gapped KB with
+the data open, looked up; \textsc{gapped+notes}: the gapped KB plus that
+author's resolutions as notes; \textsc{authored yaml}: the authored
+contract pasted.}
+\label{tab:gaps}
+\end{table}
+
+The constructed questions' KBs are complete by
+construction (Section~\ref{sec:benchmarks}). We opened six gaps in them:
+three wildcard encodings, two encodings of a
+quantity, and one convention, the precedence among matching rules. Blind
+model
+raters labelled each gap by what the data reveals about it: two
+\emph{settled} (the data shows the answer), three \emph{split} (the
+raters disagreed), together \emph{data-informed}, and one
+\emph{convention-only}.
+An \emph{author} is one model session that reads a database's
+gapped KB, explores the data read-only and writes a whole contract,
+seeing no task, question, gold or result. Authors wrote three contracts per
+database (three \emph{draws}), and one more without
+the data as a control; as fixed in advance, the agents ran on the first
+draw.
+
+\textbf{Recovery followed what the data shows.} It was scored before any
+agent ran. With the data, the authors recovered the two settled gaps in
+6 of 6 draws, the three split gaps in 6 of 9, and the convention gap in
+0 of 3. That is 12 of 15 data-informed draws, above the two thirds we had
+predicted; three of the 12 are wildcard draws that never rank rules by
+specificity, which the rubric, fixed in advance, counts, and without them
+the total is 9 of 15, below it.
+The control without data recovered none of the five.\ifextended{} For the precedence
+gap every session chose the lowest rule id, where the gold uses the most
+specific rule.\fi
+
+\textbf{The agents' scores follow the author's recovery, by either route}
+(Table~\ref{tab:gaps}). The authored contract beats the gapped KB by 26.8
+points on the 41 data-informed questions, as predicted
+(28 questions to 1). Over the five gaps those questions come
+from, the gain is not detectable: four favour it and one ties (one-sided
+$p{=}0.06$). By
+model the gain is
+$+50$ on \mLuna{}, $+26$ on
+\mSol{} and $+4$ on \mQwen{} (not detectable). The author's resolutions as
+prose notes reproduce the gain\ifextended{} at a ratio of 1.03 (95\% interval [0.98,
+1.35], over five gaps)\fi, and the authored contract pasted scores within one
+point of its looked-up accuracy. What the first draw missed, one split encoding and the precedence
+convention, scores 0 in every arm built from it, against 97 to 98\% for
+the complete KB.
+
+\label{sec:compiled}\label{sec:better-compile}%
+One check on DABStep points the same way. An automated \emph{compile} (a
+model session that turns documentation into a contract; here Opus~5.5 with
+the manual and read access to the data, without the golds)
+also recorded that the
+data stores ``all'' as an empty list, and noted that several fee rules
+can match one payment while leaving open how their fees combine\ifextended{} (\appref{app:authoring})\else~\cite{extended}\fi.
+
+\subsection{On LiveSQLBench the contract adds nothing to its KB}
+\label{sec:lsb-knowledge}
+
+Each of LiveSQLBench's databases ships a KB, and the KB helps: in the prompt
+it beats the bare schema on the 302 tasks on \mLuna{} and \mQwen{}, by 15.6
+points on \mLuna{} (35.5\% against 20.0\%; 95\% interval over databases
+[$+10.6$, $+20.6$]) and 14.1 on \mQwen{} (37.3\% against 23.2\%;
+[$+9.1$, $+19.0$]). Turning the KB into a contract did not add to it: a
+contract compiled from it and looked up scores 35.9\% on \mLuna{} against
+36.8\% for its paste (the KB with the contract's SQL), where we had predicted
+lookup ahead, and 37.7\% against 37.7\% on \mQwen{}. With the 22 databases as clusters, the 90\% intervals of that difference ([$-3.2$, $+1.4$] and [$-2.2$, $+2.1$]) and of the
+contract's lead over the KB alone ([$-2.3$, $+2.9$] and [$-2.8$, $+3.6$])
+lie within 4 points; no bound was fixed in advance.
+
+Accuracy stays low, and on many tasks the KB does not settle the answer. Two
+Opus~5.5 raters, blind to every run and contract,
+judged whether a task's question and KB settle every choice that changes the
+result, from the question, the gold SQL and its result, and the KB
+entries the gold uses. They agree on 89\% of tasks
+($\kappa{=}0.79$), and both find a choice left open on 132 of the 302 and
+none on 138, splitting on 32. On those 270 tasks, the three arms given the
+KB solve about 60\% of the tasks with no open choice and 14\% of the open ones. The bare schema
+differs too (39\% and 6\%): open tasks are harder, and the KB helps them as much in log-odds\ifextended{} ($+0.84$ and $+0.89$ over the schema)\fi. The raters read the gold, so ``open'' partly means that a
+reader of the KB would not be led to this gold. The count shows that open
+choices are common in a second benchmark's documentation, not that they are
+like DABStep's summing convention: corrections written from the golds of 27
+tasks lifted those tasks by about 21 points and did not detectably carry to 28
+others (on \mLuna{}\ifextended; \appref{app:authoring}\else~\cite{extended}\fi), so most seem specific to one task.
+
+\subsection{Repeats disagree more on the affected tasks}
+\label{sec:disagreement}
+
+The summing convention was found by reading failures chosen with
+reference answers, which a team in production does not have. A signal that
+needs none is the agent disagreeing with
+itself~\cite{self-consistency,semantic-uncertainty}. A task is
+\emph{flagged} when its three repeats do
+not all submit the same value, as judged by the benchmark's own scorer; a
+run with no answer agrees with none. The analysis uses existing runs, under
+a plan committed before the relationship was computed. On DABStep the target
+is the tasks the summing note fixes, those \armMws{} gets right in at least
+two more repeats than \armMw{}, and flagged tasks are enriched in it, as
+predicted. With \armMw{}, flagging marks 39\% of DABStep's tasks on \mLuna{}
+and 37\% on \mQwen{} and catches 77\% and 88\% of those the note fixes, at a
+precision of 32\% and 62\% against base rates of 16\% and 26\%\ifextended; choosing
+failures with the golds gives a precision of 41\% and 62\%\fi. \ifextended On \mSol{}, which the plan added without a prediction, it marks 22\% and catches 71\%, at a precision of
+39\% (base rate 12\%; 56\% with the golds). \fi
+On LiveSQLBench the arm is the KB in the prompt and the
+target is the 132 open tasks among those 270. Flagged tasks are enriched in
+it, again as predicted: 69\% and 71\% of them are open, against a base rate
+of 49\%\ifextended,
+and failures chosen with the golds are open as often (69\% and 67\%)\fi. The
+bar we fixed in advance for a usable locator, half the target caught at
+twice the base rate's precision, is met by \mQwen{}'s DABStep runs and
+missed by \mLuna{}'s at 1.98 times; at LiveSQLBench's base rate it cannot
+be met short of a precision of 98\%. \mQwen{}'s runs with
+\armMw{} often reach the tool-call cap (Section~\ref{sec:second-fact}),
+which can produce both the disagreement and the note's fix; we did not split
+the signal by it.
+\ifextended
+
+\textbf{Wrong answers scatter more on the affected tasks.} Among tasks
+wrong in
+all three repeats, those in the target give one repeated value in 14 to 38\%
+of cases across the two benchmarks and models (\mSol{}: 42\%), and the
+others in 52 to 67\% (estimates, with no test).
+
+\fi
+Flagging says where to read and cannot flag a task whose repeats agree on a
+wrong value (\appref{app:disagreement}).

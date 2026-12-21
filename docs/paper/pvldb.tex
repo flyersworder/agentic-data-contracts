@@ -2,8 +2,10 @@
 % acmart.cls (v2.19), pvldb.sty and ACM-Reference-Format.bst are vendored
 % unmodified from github.com/vldbproceedings/VLDB-Template at 39c95f5; the
 % guidelines make deviating from them grounds for desk rejection. Shares
-% every section file with main.tex; only the class, the top matter and the
-% appendix switch differ. Build with `make pvldb.pdf`.
+% every body section file with main.tex, the extended version, which adds
+% appendices A to T; `\ifextended` marks the few passages that differ. The
+% class, the top matter and the appendix switch differ too. Build with
+% `make pvldb.pdf`.
 \PassOptionsToPackage{hyphens}{url}
 \documentclass[sigconf,nonacm]{acmart}
 
@@ -27,8 +29,7 @@
 \input{preamble}
 
 % The category tag is required at review and dropped at camera-ready.
-\title[Which Part of the Context Layer Does the Work?]{Which Part of the Context Layer Does the Work? [Experiment, Analysis \& Benchmark]}
-\subtitle{Separating Data Semantics from Delivery on Two Text-to-SQL Benchmarks}
+\title[Two Missing Facts]{Two Missing Facts: Knowledge-Equal Evaluation of a Context Layer on Two Benchmarks [Experiment, Analysis \& Benchmark]}
 \author{Qing Ye}
 \affiliation{\institution{Independent Researcher}\country{}}
 \email{qing.leafnode@gmail.com}
@@ -46,15 +47,15 @@
 \vldbtopmatter
 %%% VLDB block end %%%
 
-\input{sections/01-intro}
+\input{sections/01-introduction}
 \input{sections/02-background}
-\input{sections/03-system}
-\input{sections/04-design}
-\input{sections/05-knowledge}
-\input{sections/06-delivery}
-\input{sections/07-authoring}
-\input{sections/08-buys}
-\input{sections/09-threats}
+\input{sections/03-setup}
+\input{sections/04-tools}
+\input{sections/05-facts}
+\input{sections/06-route}
+\input{sections/07-sources}
+\input{sections/08-lookup}
+\input{sections/09-validity}
 \input{sections/10-conclusion}
 
 \label{end:content}

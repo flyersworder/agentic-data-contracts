@@ -23,7 +23,8 @@ so few clusters cannot reach p < 0.05 two-sided below six clusters.
 
 Sections: the k=3 panels; the two facts (experiments 5, 5b, 5c) and the
 one-fact gap-recovery shares; LiveSQLBench (knowledge gain, determinacy on
-two scales, experiments 2 and 3's nulls); experiment 4b; experiment 6's
+two scales, the delivery contrasts as bounds, experiments 2 and 3's nulls);
+experiment 4b; experiment 6's
 equivalence as an exact bound; the A/A drift between reruns of one arm.
 
 Prints aggregates only. Reads the private ratings and LiveSQLBench files at
@@ -47,6 +48,8 @@ from scipy.stats import beta, binomtest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from dce import inference as inf  # noqa: E402
 
 RESAMPLES = 10_000
 SEED = 2026
@@ -225,6 +228,38 @@ def contrast(
             "sign": cluster_sign(d, cluster_of),
         }
     return out
+
+
+#: LiveSQLBench's delivery pairs, a minus b: the compiled contract looked up
+#: against the same compiled SQL pasted, against the KB alone, and the paste
+#: against the KB alone.
+DELIVERY_PAIRS = (
+    ("contract", "manual_compiled"),
+    ("contract", "manual_prompt"),
+    ("manual_compiled", "manual_prompt"),
+)
+
+
+def delivery_bounds(
+    score: Mapping[str, Mapping[str, int]],
+    tasks: Iterable[str],
+    db_of: Clusters,
+    *,
+    runs: int = 3,
+) -> list[tuple[str, inf.Contrast]]:
+    """Each delivery pair read with the registered engine (`dce.inference`),
+    databases as the clusters: the reading DABStep's route contrasts get, so
+    a tie here can be stated as a bound and not only as a failed test."""
+    tasks = list(tasks)
+    return [
+        (
+            f"{a} minus {b}",
+            inf.contrast(
+                inf.task_differences(score[a], score[b], tasks, runs=runs), db_of
+            ),
+        )
+        for a, b in DELIVERY_PAIRS
+    ]
 
 
 def knowledge_piece(task_id: str) -> str:
@@ -610,6 +645,14 @@ def livesqlbench() -> None:
                 s["manual_prompt"], s["schema_only"], tasks, runs=3, clusterings=by_db
             ),
         )
+
+    print(
+        "-- delivery as a bound (exploratory, 2026-11-25): the engine of "
+        "dce.inference over databases; the bound is 5 points on the 90% interval"
+    )
+    for model in kb.MAIN_RUNS:
+        for label, c in delivery_bounds(score[model], tasks, db_of):
+            print("   " + inf.line(f"{model} {label}", c) + f"; {inf.reading(c)}")
 
     first, second = kb.all_ratings()
     print(

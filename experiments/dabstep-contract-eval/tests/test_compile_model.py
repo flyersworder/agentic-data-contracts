@@ -96,7 +96,7 @@ def test_the_anthropic_route_takes_a_request_timeout(monkeypatch):
     long = agent_module._default_agent_factory(
         model="claudeopus5.5", system_prompt="s", tools=[], retries=1, timeout=900
     )
-    assert default.model_settings["timeout"] == 300
+    assert default.model_settings["timeout"] == agent_module.REQUEST_TIMEOUT_S
     assert long.model_settings["timeout"] == 900
 
 

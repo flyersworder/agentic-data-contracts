@@ -1,0 +1,244 @@
+% The introduction, shared by the submission and the extended version.
+\section{Introduction}
+\label{sec:intro}
+
+An analytics agent pointed at a warehouse it does not understand fails in
+a characteristic way. It reads the schema, writes plausible SQL that
+runs, and returns a number that is wrong for a reason no column name
+records: a code whose values mean something specific to the business, a
+join whose cardinality depends on a convention, a \texttt{NULL} that
+means \emph{applies to everything} rather than \emph{unknown}.
+
+The industry's answer is the \emph{context layer}: curated documentation
+stored alongside the data and fetched by the agent at query time. The
+reported gains are large. MotherDuck's Guides raise DABStep accuracy by
+72 percentage points while cutting cost by roughly
+55\%~\cite{motherduck-guides}. Such results compare a system with the layer
+against one without it. A deployed layer bundles \emph{knowledge} (what the
+columns mean, how the metrics are defined and which conventions hold) with
+\emph{delivery} (the tools that fetch it, the instruction to
+fetch it before writing SQL, and a narrowed table surface), and the
+comparison credits the bundle with whatever either part adds. Knowledge is
+written once per domain and often exists already, in a vendor manual or a
+data dictionary; delivery is engineering. A practitioner deciding where
+to spend needs to know which of the two bought the gain.
+
+This paper evaluates one such layer with the knowledge held equal: before
+any comparison, the layer and its baseline are made to state the same facts
+in the same words. In the four settings we tested, two public benchmarks
+and two experiments on constructed questions, delivering that knowledge
+through the layer's lookup tools then shows no detectable end-to-end
+accuracy lead (Section~\ref{sec:grading}) over pasting it into the prompt.
+Where we had fixed a bound in advance, a lead of 5 points is ruled out; in
+the other three settings the routes score within 4 points of each other. Plain wording is part of the condition: with our contract's
+original wording, lookup led its paste by 10 points on one model. What
+lookup buys is lower cost and more capacity as the knowledge grows, and a
+log of what was fetched. Where
+the knowledge was not equal, the confound was large. On
+DABStep~\cite{dabstep} our layer leads the benchmark's own documentation by
+20 to 41 points on the hard tasks, and two notes added to that
+documentation, six sentences stating two facts it omits, close 90\% of the
+lead on one model and all of it on two others. That case is one fee
+procedure, and its pattern did not recur on the second benchmark, where the
+missing knowledge is specific to each task. Prior work has measured the
+value of documentation~\cite{bird,kaggledbqa,sequeda-kg} and compared long
+context with retrieval for the same
+material~\cite{chung-long-context,death-schema-linking,rag-or-long-context}
+(Section~\ref{sec:prior}). None empties a layer of its knowledge while
+keeping its tools, and none checks that a layer and its baseline say the
+same things.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllrrr@{}}
+\toprule
+\tabhead{Rule} & \texttt{account\_type} & \texttt{is\_credit} & \texttt{fixed} & \texttt{rate} & fee \\
+\midrule
+A & \texttt{[]} & null & 0.10 & 20 & 0.30 \\
+B & \texttt{[R, D]} & true & 0.05 & 50 & 0.55 \\
+\bottomrule
+\end{tabular}
+\caption{Two fee rules and a credit payment of 100 euros by a merchant
+of account type R: an invented example in DABStep's format. The manual gives
+a rule's fee as \texttt{fixed + rate * value / 10000}. Whether rule A
+applies, and what the payment costs if both do, are the two facts the manual
+does not state. Under the benchmark's conventions the payment costs 0.85.}
+\label{tab:example}
+\end{table}
+
+\textbf{An example.} DABStep~\cite{dabstep} asks about the fees a
+payment processor charges its merchants. A table of 1{,}000 fee rules
+says which payments each rule applies to and what it charges.
+Table~\ref{tab:example} shows two invented rules and one payment. Does rule A
+apply? The benchmark's manual says that a \emph{null} field applies to
+all values, as rule A's \texttt{is\_credit} does. Rule A's
+\texttt{account\_type} is not null but an empty list, of which the manual
+says nothing; in the data, an empty list is how ``all'', a wildcard, is
+stored for such fields. And if both rules apply, what does the payment cost?
+The manual gives the fee of one rule and never says what happens when
+two match; the benchmark's reference answers add them up. An agent that
+follows the manual with care can drop rule A, or keep one rule of the two,
+and answer 0.55 or 0.30 where the benchmark's conventions give 0.85. The
+contract we wrote for DABStep holds both facts; the manual states neither.
+
+\subsection*{What we did, and what we found}
+
+Our instrument is a \emph{data contract}: a
+declarative artifact, two YAML files, that keeps a domain's semantics apart
+from the tools that serve and enforce them, so that it can be emptied of
+its knowledge, given extra facts in fixed words, and delivered in the prompt
+or behind lookup tools (Section~\ref{sec:arms}). On DABStep we ran seven
+models, three of them with three repeats; a last sweep reran every step on
+one of the three and several steps on the other two. On
+LiveSQLBench~\cite{livesqlbench} and on constructed questions we compare
+the same knowledge pasted and looked up, ask how often documentation leaves
+an answer open, and study authoring and scale. We made 98 predictions, fixing each with its test in a commit before its
+run or analysis, with one exception (Section~\ref{sec:prereg}); 56 held, 30 failed and 12 had other
+outcomes. Below, ``as predicted'' always refers to one of them
+(Table~\ref{tab:predicted}), and ``exploratory'' marks a comparison chosen
+after the data were seen. The account has six steps: 1 to 3 work through the DABStep lead, and 4 to
+6 compare routes with the knowledge equal and ask what holds beyond
+DABStep.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=rm,
+  width=0.6\columnwidth, height=3.9cm,
+  title={199 rule-matching tasks},
+  title style={font=\scriptsize, yshift=-1.2ex},
+  ymin=20, ymax=95, ytick={40,60,80},
+  xmin=0.6, xmax=4.4, xtick={1,2,3,4},
+  xticklabels={manual, + note 1, + note 2, contract},
+  xticklabel style={font=\tiny, rotate=25, anchor=north east},
+  yticklabel style={font=\scriptsize}, ylabel style={font=\scriptsize},
+  ylabel={accuracy (\%)}, ymajorgrids, grid style={gray!25},
+  legend style={font=\scriptsize, at={(1.06,1.2)}, anchor=south,
+    draw=none, fill=none, legend columns=3, /tikz/every even column/.append
+style={column sep=6pt}},
+  every axis plot/.append style={thick}]
+\addplot[mark=*, black] coordinates {(1,42.5) (2,50.9) (3,82.6)};
+\addplot[mark=square*, black, dashed] coordinates {(1,45.1) (2,43.4) (3,86.1)};
+\addplot[mark=triangle*, gray] coordinates {(1,68.3) (2,69.0) (3,89.3)};
+\addplot[only marks, mark=o, black] coordinates {(3.88,82.2)};
+\addplot[only marks, mark=square, black] coordinates {(4,79.6)};
+\addplot[only marks, mark=triangle, gray] coordinates {(4.12,78.9)};
+\legend{\mLuna{}, \mQwen{}, \mSol{}}
+\end{axis}
+\begin{axis}[
+  at={(rm.east)}, anchor=west, xshift=0.2cm,
+  width=0.6\columnwidth, height=3.9cm,
+  title={133 other hard tasks},
+  title style={font=\scriptsize, yshift=-1.2ex},
+  ymin=20, ymax=95, ytick={40,60,80}, yticklabels={},
+  xmin=0.6, xmax=4.4, xtick={1,2,3,4},
+  xticklabels={manual, + note 1, + note 2, contract},
+  xticklabel style={font=\tiny, rotate=25, anchor=north east},
+  ymajorgrids, grid style={gray!25},
+  every axis plot/.append style={thick}]
+\addplot[mark=*, black] coordinates {(1,27.3) (2,55.4) (3,59.4)};
+\addplot[mark=square*, black, dashed] coordinates {(1,31.8) (2,59.6) (3,66.2)};
+\addplot[mark=triangle*, gray] coordinates {(1,45.9) (2,82.2) (3,86.0)};
+\addplot[only marks, mark=o, black] coordinates {(3.88,69.9)};
+\addplot[only marks, mark=square, black] coordinates {(4,38.8)};
+\addplot[only marks, mark=triangle, gray] coordinates {(4.12,79.4)};
+\end{axis}
+\end{tikzpicture}
+\caption{Accuracy on the two parts of DABStep's hard tasks as two notes are
+added to the benchmark's manual (filled marks), against the contract (open
+marks); three repeats per model, \mQwen{} scored end-to-end (Section~\ref{sec:grading}). Note 1 states
+the empty-list wildcard and note 2 the summing convention. Each note lifts mainly its own part (exploratory); Section~\ref{sec:catches} discusses the open
+marks. Table~\ref{tab:facts} gives the values and says which come from
+an earlier run.}
+\label{fig:reveal}
+\end{figure}
+
+\textbf{1. The puzzle.} Our contract leads DABStep's manual pasted into the
+prompt by 20 to 41 points on the benchmark's hard tasks, on the three models
+run three times (Section~\ref{sec:decomposition}). Both describe the same
+domain, so the lead looks like delivery.
+
+\textbf{2. The emptied contract does not reproduce it}
+(Section~\ref{sec:decomposition}). With its descriptions and SQL
+definitions emptied and its tools, instruction and rules kept, the contract
+scores 26 to 50 hard-task points below the full one on seven models. The
+emptied contract is not the tools alone: it keeps the metric names and a
+rule, and under it GPT-6 sol often answers ``Not Applicable'', even with
+the rule dropped. Measured from the bare schema instead, the full contract leads by
+29 to 45 points.
+
+\textbf{3. Two notes that state facts the manual omits suffice to close
+most of it} (Section~\ref{sec:knowledge}; Figure~\ref{fig:reveal}). Each
+note lifts mainly its own part of the hard tasks (a split that is itself
+exploratory). The wildcard note lifts the 133 outside the
+\emph{rule-matching} subset (Section~\ref{sec:benchmarks}) by 26 to 36
+points; the summing note, written after we read 34 failures, lifts the 199
+inside it by 20 to 46, as predicted. Together they close 90\% of GPT-6 luna's lead, where we had
+predicted over half, leaving the noted manual 4 points below the
+contract where the manual had been 41 below. On GPT-6 sol and Qwen~3.8 the
+noted manual ends above the contract (exploratory; not detectably under DABStep's official scorer on Qwen). Further predictions held. A note of
+the same length that states nothing new moves luna by 0.2 points. On 120
+new total-fee questions the summing note lifts luna by 58 and 68 points. And
+when Qwen's cap of 40 tool calls, which it often reached without the note,
+is doubled, the note's lift moves from 46 to 43. Two cautions remain. The notes
+show what suffices, not what the lead consists of: no arm removes the facts
+from the contract. And on DABStep's own tasks most of the summing note's
+lift is in the question templates of the failures we read.
+
+\textbf{4. Wording counts; once it is matched, lookup shows no 5-point lead
+on the rule-matching tasks} (Sections~\ref{sec:plain}
+and~\ref{sec:delivery}). The
+contract holds both facts, yet on Qwen its YAML pasted into the prompt
+scores 16.6 rule-matching points below the noted manual, and appending the
+two notes to it gains 18.9, as predicted. With the contract reworded to
+state the two facts in the notes' words, the bounds we had predicted hold:
+an end-to-end lookup lead of 5 points or more over pasting is ruled out on
+the rule-matching tasks, on three models, and a loss is not. The result depends on wording and scorer. On Qwen lookup led by 10 points with the
+original wording, as predicted, and with the reworded one DABStep's
+official scorer, which also grades answer format, still puts it ahead in
+estimate. On the other hard tasks the routes differ by up to 14 points, in
+opposite directions on luna and Qwen and not detectably.
+
+\textbf{5. Beyond DABStep: no lead where the knowledge was equal, and no
+second pair of facts} (Section~\ref{sec:authoring}). On LiveSQLBench the
+baseline already holds the knowledge: each database ships a knowledge base,
+which lifts two models by 14 to 16 points over the bare schema. A contract
+a model compiled from it adds nothing: looked up, it scores within 4 points of the
+knowledge base pasted (a bound not fixed in advance). The DABStep
+pattern, a few facts shared by many tasks, did not recur. Two model raters
+who saw the reference answers find the answer left open by LiveSQLBench's
+documentation on 132 of 302 tasks, but corrections written from 27 tasks did
+not detectably carry to 28 others. In constructed tests an author model
+with the data open recovered most hidden encodings, like DABStep's first
+fact, and never the one hidden convention. Without reference answers,
+disagreement between repeated runs is enriched in the affected tasks.
+
+\textbf{6. What lookup still buys} (Section~\ref{sec:buys}). On constructed
+questions over 1 to 22 databases accuracy does not separate the routes. With
+one database's contract the pasted YAML is as cheap or cheaper on the GPT-6
+models; with four it costs 1.7 to 2.4 times as much as lookup; beyond four
+it no longer fits Qwen's window, though the same knowledge as prose does;
+and lookups leave a log of which definitions each run fetched.
+
+The study evaluates one contract, ours, in one harness, and its large
+confound is one fee procedure. It does not
+rank a contract against retrieval over the original documentation, which no
+arm runs, and it does not test pre-computed views
+(Section~\ref{sec:threats}). For a practitioner it suggests holding
+knowledge equal before crediting a layer's delivery, stating facts and
+conventions plainly where they are used, and choosing a route for cost,
+capacity and the log where accuracy does not separate them.
+
+\textbf{Contributions.} (1)~Knowledge-equal comparisons of one context
+layer in four settings: no detectable end-to-end
+accuracy lead for lookup over the same text pasted, bounded at 5 points where we had fixed a bound. (2)~A worked case of the confound: a lead of 20 to 41
+points on DABStep that two stated facts suffice to close. (3)~The protocol:
+a hollow control
+(the layer emptied, its tools kept), facts as notes in fixed words beside a
+note that states nothing new, and the same words pasted or looked up, and where each control fell short. (4)~What DABStep's manual
+and LiveSQLBench's knowledge bases leave open. (5)~The harness,
+contracts, result rows, predictions and transcripts (all but LiveSQLBench's
+own tasks and 208 runs whose transcripts were lost in a restart).

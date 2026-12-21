@@ -1077,6 +1077,7 @@ def _construction_error_row(
         "enforcement_blocks": 0,
         "retry_prompts": 0,
         "request_limit": 0,
+        "tool_call_cap": 0,
         "token_cap": 0,
         "contract_digest": _or_default(
             lambda: benchmark.arm_digest(arm, task), "unavailable"

@@ -571,3 +571,52 @@ written into the contract, looked up or pasted, with `manual_summed` and
   outside the question; the paper says what was not isolated.
 - Human calibration of the raters: the user's, pending; two reviewers ask
   for it, so it should land before submission.
+
+## Review round 4 (2026-11-06): decisions
+
+Five reviews of the PVLDB build at 1828eac: gpt-6.1-sol and gemini-4-argon
+(Copilot, sandboxed, paper and FINDINGS only), a methods referee, a cold
+reader, a number check. All five: major revision. Reports in
+`~/.cache/rating-sandbox/review4/` and the session scratchpad.
+
+**Decided by the user:**
+- **New run:** a registered test of the frozen second note on fresh
+  instances of the question shapes read to find it, graded by the compiled
+  views (own design spec).
+- **Retrieval arm:** stays declined; the introduction states the scope so it
+  does not promise to rank documentation retrieval.
+- **Human calibration:** the user rates the existing packet before
+  submission; the paper reports human-model agreement.
+- **Provenance:** the pre-squash history is offered to reviewers on request,
+  not published.
+
+**Accepted, text and existing rows:**
+1. Abstract: the two-fact attribution is luna's and Qwen's only; the held-out
+   lift gives the by-shape figures beside the by-task ones; "no better"
+   becomes "no lookup advantage of 5 points or more", with Qwen's paste ahead
+   end-to-end in 5d and 5e and the official view's point estimate marked as
+   such; the form result marked exploratory, Qwen inconclusive.
+2. Experiment 7 is not cited as route support: (45)-(48) are not read, and
+   (47) fails on Qwen without the lenient passes.
+3. Section 6: one table of contrasts (A - B, run, change per model, verdict)
+   in place of the accuracy table; arm names that cannot be confused (notes
+   in the prompt versus facts written into the contract); (41Q)'s registered
+   reading stated.
+4. Number check: Bonferroni scope "through 5d" (experiment 7's 13 were fixed
+   before 5e); "the eight DABStep ties"; the eight imprecise items; the
+   one-fact table cells checked.
+5. The prediction index states each prediction's test class; (32) worded as
+   the index grades it.
+6. "Lookup's cost stays flat" becomes "grows slowly"; the 31 base-correct
+   answers that fail on mutated data (sensitivity) in Section 5.6; the oracle
+   corrections' lift on their own tasks; "fetched, not used" promoted with
+   counts; the practitioner bullets separate encodings (check against the
+   data) from conventions (decide and state).
+7. Appendix J's superseded delivery narrative is edited to the paper's
+   account.
+8. Cuts to pay for it: repetition in 2.3, the conclusion's first paragraph,
+   the 5c paragraph, repeated tellings of the second fact's origin.
+
+**Declined:** an executable-views arm and frontier-model fill-ins (cost and
+scope, as in round 3); a redesigned non-ceiling scale test; renumbering the
+predictions.

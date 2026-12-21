@@ -146,3 +146,39 @@ def test_a_fee_task_names_fees():
     assert cl.names_fees("What is the average fee for account type R?")
     assert cl.names_fees("Which Fee IDs apply?")
     assert not cl.names_fees("What is the most expensive MCC for 10 euros?")
+
+
+def test_delivery_bounds_read_each_pair_with_the_engine_over_databases():
+    # Two databases of four tasks; the looked-up contract and the paste
+    # score alike, and the manual beats the schema on every task.
+    tasks = [f"{db}_{i}" for db in ("a", "b") for i in range(4)]
+    db_of = {t: t[0] for t in tasks}
+    score = {
+        "contract": dict.fromkeys(tasks, 2),
+        "manual_compiled": dict.fromkeys(tasks, 2),
+        "manual_prompt": dict.fromkeys(tasks, 2),
+        "schema_only": dict.fromkeys(tasks, 0),
+    }
+    out = cl.delivery_bounds(score, tasks, db_of)
+    assert [label for label, _ in out] == [
+        "contract minus manual_compiled",
+        "contract minus manual_prompt",
+        "manual_compiled minus manual_prompt",
+    ]
+    tie = out[0][1]
+    assert tie.estimate == 0.0
+    assert tie.shapes == 2
+    assert tie.ci90 == pytest.approx((0.0, 0.0), abs=1e-6)
+
+
+def test_a_delivery_bound_counts_a_missing_task_as_zero_correct():
+    tasks = ["a_1", "a_2", "b_1"]
+    db_of = {"a_1": "a", "a_2": "a", "b_1": "b"}
+    score = {
+        "contract": {"a_1": 3},
+        "manual_compiled": {"a_1": 3, "b_1": 3},
+        "manual_prompt": {},
+    }
+    by_label = dict(cl.delivery_bounds(score, tasks, db_of))
+    assert by_label["contract minus manual_compiled"].estimate == pytest.approx(-1 / 3)
+    assert by_label["contract minus manual_prompt"].estimate == pytest.approx(1 / 3)

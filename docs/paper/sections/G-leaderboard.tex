@@ -1,9 +1,9 @@
 \section{Reading a Leaderboard Number}
 \label{app:leaderboard}
 
-Section~\ref{sec:prior} quoted the two coupling costs the sources document
-themselves: a tuned artifact is coupled to the serving model, and a Guide
-tuned against a benchmark has to be measured on questions it has not seen.
+Section~\ref{sec:prior} noted that the system atop the leaderboard checks
+its functions against the benchmark's golds and that a tuned layer
+transfers poorly.
 The two systems atop DABStep's validated leaderboard make the point
 concrete. The first reports 89.95\% hard with a lightweight inference
 model driving a helper library distilled offline by a heavyweight one, built
@@ -27,7 +27,7 @@ times achieve 54.2\%. That gradient is equally consistent with genuine
 iterative improvement. But on a small-template benchmark with a public
 leaderboard, a single accuracy carries little information about
 generalisation unless the submission count and the artifact's provenance
-are stated alongside it. Ours are: one sweep per model, no tuning against
+are stated alongside it. Ours are: one sweep per single-run model, no tuning against
 the task set, a digest-pinned artifact frozen about 35 commits before the first
 run, and two leaderboard submissions, one per arm of the main contrast on
 one of the four models, both made after the runs were complete and neither
@@ -36,14 +36,13 @@ official grading and to audit our own golds (\appref{app:golds}), not
 to place.
 
 The comparable artifacts are unpublished: MotherDuck's and NVIDIA's are
-fused to the test set and coupled to the model they were tuned against, and
+tuned against the benchmark's labelled tasks and the model they were built for, and
 OceanBase's is described only in a post we could not retrieve. Ours is in
 the repository with a digest because a contract written from a vendor
-manual has neither coupling. That
-is the sense in which a data contract is a different object from a semantic
-layer, and it costs us the accuracy gap rather than excusing it.
+manual and the data, under a rule against consulting the tasks, has
+neither coupling.
 
 Two claims that might look distinctive here belong to others. Paired testing
 across several models is not distinctive~\cite{semantic-paired,dbt-benchmark},
 and paired McNemar is standard practice for comparing learners on one
-run~\cite{dietterich}. The contribution is the decomposition.
+run~\cite{dietterich}. What is distinctive here is the worked case and its controls.

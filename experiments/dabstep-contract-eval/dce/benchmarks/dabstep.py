@@ -26,9 +26,11 @@ from dce.frozen import (
     compiled_digest,
     digest,
     hollow_digest,
+    hollow_norule_digest,
     load_compiled_contract,
     load_contract,
     load_hollow_contract,
+    load_hollow_norule_contract,
     load_uninterpreted_contract,
     uninterpreted_digest,
 )
@@ -95,11 +97,54 @@ ARMS: tuple[str, ...] = (
 #: governed arm reaches them only by lookup, the text arm reads them in the
 #: pasted files. With `contract` and `contract_text` they make a 2x2 of
 #: route by wording.
+#:
+#: `contract_hollow_norule` is `contract_hollow` without the one rule it
+#: keeps, `use_declared_fee_definitions` (experiment 8). That rule tells the
+#: agent to follow metric definitions the hollow contract has emptied, and
+#: gpt-6-sol abstains under it; the arm tests whether the rule is why.
+#:
+#: `manual_sum_only` is `manual_prompt` plus `SUM_NOTE` alone, under the
+#: heading `manual_summed` gives it and with no data note (experiment 8).
+#: With `manual_prompt`, `manual_resolved` and `manual_summed` it makes the
+#: two notes a two-by-two design.
+#:
+#: `manual_neutral` is `manual_prompt` plus `NEUTRAL_NOTE` under that same
+#: heading (experiment 8): a note of the summing note's length, in its
+#: place, that states nothing the manual does not.
+#:
+#: The `CAP_ARMS` (`manual_prompt_cap80` and its like) are four earlier arms
+#: allowed `HIGH_CAP` tool calls and `HIGH_REQUEST_LIMIT` requests where every
+#: other arm is allowed 40 and 50 (experiment 8, Qwen 3.8 only): the same
+#: prompt and tools, so a cap arm against its base arm in one sweep measures
+#: the cap.
 COMPILED_ARMS: tuple[str, ...] = (
     "contract_compiled",
     "contract_compiled_opus",
     "contract_compiled_opus_joins",
 )
+#: The higher tool-call cap of experiment 8's cap arms and the request
+#: limit that goes with it, ten above the cap as 50 is above 40.
+HIGH_CAP = 80
+HIGH_REQUEST_LIMIT = HIGH_CAP + 10
+#: Qwen 3.8's context window in tokens. A cap arm's runaway guard is the
+#: request limit times this, so that the window (verdict `overflow`), never
+#: the guard, is what ends a conversation that has grown too long.
+QWEN_WINDOW = 262_144
+CAP_BASES: tuple[str, ...] = (
+    "manual_prompt",
+    "manual_resolved",
+    "manual_summed",
+    "contract",
+)
+CAP_SUFFIX = f"_cap{HIGH_CAP}"
+CAP_ARMS: tuple[str, ...] = tuple(f"{base}{CAP_SUFFIX}" for base in CAP_BASES)
+
+
+def cap_base(arm: str) -> str:
+    """The arm a cap arm is run as; any other arm is its own base."""
+    return arm.removesuffix(CAP_SUFFIX) if arm in CAP_ARMS else arm
+
+
 EXTRA_ARMS: tuple[str, ...] = (
     "contract_uninterpreted",
     "manual_resolved",
@@ -110,6 +155,10 @@ EXTRA_ARMS: tuple[str, ...] = (
     "contract_noted",
     "contract_plain",
     "contract_plain_text",
+    "contract_hollow_norule",
+    "manual_sum_only",
+    "manual_neutral",
+    *CAP_ARMS,
 )
 ALL_ARMS: tuple[str, ...] = ARMS + EXTRA_ARMS
 
@@ -144,6 +193,19 @@ SUM_NOTE = (
     "matches adds nothing."
 )
 
+#: A note that states nothing new, for `manual_neutral`: three sentences
+#: copied word for word from the manual's own account of a rule's fee, 239
+#: characters against `SUM_NOTE`'s 238. It does not restate the manual's rule
+#: about null fields: September's runs showed that repeating that rule
+#: changes behaviour. Agreed on 2026-11-25, before the arm's first run; never
+#: reworded after.
+NEUTRAL_NOTE = (
+    "The fee then is provided by `fee = fixed_amount + rate * transaction_value "
+    "/ 10000`. Fixed amount and transaction values are given in the same "
+    "currency, typically euros. Fixed amount of the fee in euros per "
+    "transaction, for the given rule."
+)
+
 #: The two notes as the noted arms append them, under their headings.
 NOTES_TAIL = f"\n\n## Data note\n\n{DATA_NOTE}\n\n## Fee note\n\n{SUM_NOTE}"
 
@@ -161,11 +223,22 @@ GOVERNED_ARMS: frozenset[str] = frozenset(
     {
         "contract",
         "contract_hollow",
+        "contract_hollow_norule",
         "contract_uninterpreted",
         "contract_noted",
         "contract_plain",
         *COMPILED_ARMS,
+        f"contract{CAP_SUFFIX}",
     }
+)
+
+#: Every arm that pastes the manual, over the plain tools.
+MANUAL_ARMS: tuple[str, ...] = (
+    "manual_prompt",
+    "manual_resolved",
+    "manual_summed",
+    "manual_sum_only",
+    "manual_neutral",
 )
 
 BASE_PROMPT = (
@@ -187,18 +260,28 @@ def contract_text_prompt(directory: Path) -> str:
 
 
 def build_arm(arm: str, db_path: Path, docs: dict[str, str]) -> ArmSetup:
+    if arm in CAP_ARMS:
+        return dataclasses.replace(
+            build_arm(cap_base(arm), db_path, docs),
+            max_tool_calls=HIGH_CAP,
+            request_limit=HIGH_REQUEST_LIMIT,
+            token_budget=HIGH_REQUEST_LIMIT * QWEN_WINDOW,
+        )
+
     if arm == "schema_only":
         return ArmSetup(BASE_PROMPT, _ungoverned_tools(db_path), None)
 
-    if arm in ("manual_prompt", "manual_resolved", "manual_summed"):
+    if arm in MANUAL_ARMS:
         prompt = (
             f"{BASE_PROMPT}\n\n## Domain manual\n\n{docs['manual']}\n\n"
             f"## Payments table reference\n\n{docs['payments_readme']}"
         )
         if arm in ("manual_resolved", "manual_summed"):
             prompt += f"\n\n## Data note\n\n{DATA_NOTE}"
-        if arm == "manual_summed":
+        if arm in ("manual_summed", "manual_sum_only"):
             prompt += f"\n\n## Fee note\n\n{SUM_NOTE}"
+        if arm == "manual_neutral":
+            prompt += f"\n\n## Fee note\n\n{NEUTRAL_NOTE}"
         return ArmSetup(prompt, _ungoverned_tools(db_path), None)
 
     if arm in ("contract_text", "contract_text_noted", "contract_plain_text"):
@@ -226,6 +309,7 @@ def build_arm(arm: str, db_path: Path, docs: dict[str, str]) -> ArmSetup:
             contract = {
                 "contract": load_contract,
                 "contract_hollow": load_hollow_contract,
+                "contract_hollow_norule": load_hollow_norule_contract,
                 "contract_uninterpreted": load_uninterpreted_contract,
                 "contract_plain": load_plain_contract,
             }[arm]()
@@ -247,8 +331,11 @@ def arm_digest(arm: str) -> str:
     one) and keep the real digest as a record of which frozen experiment they
     belong to.
     """
+    arm = cap_base(arm)
     if arm == "contract_hollow":
         return hollow_digest()
+    if arm == "contract_hollow_norule":
+        return hollow_norule_digest()
     if arm == "contract_uninterpreted":
         return uninterpreted_digest()
     if arm in COMPILED_ARMS:
@@ -257,6 +344,9 @@ def arm_digest(arm: str) -> str:
         return plain_digest()
     return digest()
 
+
+#: DABStep's task levels, as its records name them.
+LEVELS: tuple[str, ...] = ("easy", "hard")
 
 #: How `select_tasks` treats a task with no reconstructed gold.
 #: `"skip"` is every scoring sweep: unscoreable tasks are not run.
@@ -471,13 +561,14 @@ class DABStep:
         tasks_path: Path,
         context_dir: Path = CONTEXT_DIR,
         ungolded: str = "skip",
+        level: str | None = None,
     ) -> DABStep:
         golds, golds_hash = _load_golds(golds_path)
-        records = select_tasks(
-            json.loads(tasks_path.read_text(encoding="utf-8")),
-            golds,
-            ungolded=ungolded,
-        )
+        records = json.loads(tasks_path.read_text(encoding="utf-8"))
+        if level is not None:
+            # Experiment 8's sweep on gpt-6-sol runs the hard tasks only.
+            records = [r for r in records if r.get("level") == level]
+        records = select_tasks(records, golds, ungolded=ungolded)
         return cls(
             db=db,
             golds=golds,
@@ -508,6 +599,13 @@ class DABStep:
             ),
         )
 
+        parser.add_argument(
+            "--level",
+            choices=LEVELS,
+            default=None,
+            help="(dabstep) run only the tasks of this level (default: every level)",
+        )
+
     @classmethod
     def from_args(cls, args: argparse.Namespace) -> DABStep:
         return cls.from_files(
@@ -515,6 +613,7 @@ class DABStep:
             golds_path=args.golds,
             tasks_path=args.tasks,
             ungolded=args.ungolded,
+            level=args.level,
         )
 
     @staticmethod

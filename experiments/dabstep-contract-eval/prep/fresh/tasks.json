@@ -1,0 +1,1701 @@
+{
+ "experiment": "5f",
+ "dabstep_revision": "a1a3187c3f52e0846886a62814ed5adfcbbcc48e",
+ "seed": 5,
+ "precondition": {
+  "reproduced": 45,
+  "covered": 45
+ },
+ "tasks": [
+  {
+   "task_id": "fresh-A-001",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in January 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "January"
+   },
+   "gold": "666.71",
+   "single_rule": "425.19",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-002",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in February 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "February"
+   },
+   "gold": "352.48",
+   "single_rule": "236.06",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-003",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in March 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "March"
+   },
+   "gold": "692.65",
+   "single_rule": "408.89",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-004",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in April 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "April"
+   },
+   "gold": "546.50",
+   "single_rule": "329.57",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-005",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in May 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "May"
+   },
+   "gold": "691.09",
+   "single_rule": "399.25",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-006",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "June"
+   },
+   "gold": "697.26",
+   "single_rule": "420.36",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-007",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in October 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "October"
+   },
+   "gold": "356.69",
+   "single_rule": "228.28",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-008",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in November 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "November"
+   },
+   "gold": "574.46",
+   "single_rule": "356.66",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-009",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in February 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "February"
+   },
+   "gold": "3369.78",
+   "single_rule": "2187.47",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-010",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in March 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "March"
+   },
+   "gold": "3701.58",
+   "single_rule": "2398.68",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-011",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in May 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "May"
+   },
+   "gold": "3778.99",
+   "single_rule": "2457.75",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-012",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "June"
+   },
+   "gold": "3608.10",
+   "single_rule": "2340.20",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-013",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in August 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "August"
+   },
+   "gold": "3675.50",
+   "single_rule": "2389.75",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-014",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in September 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "September"
+   },
+   "gold": "3551.01",
+   "single_rule": "2388.82",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-015",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in October 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "October"
+   },
+   "gold": "3727.86",
+   "single_rule": "2449.36",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-016",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in November 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "November"
+   },
+   "gold": "3595.65",
+   "single_rule": "2356.16",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-017",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in February 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "February"
+   },
+   "gold": "1135.29",
+   "single_rule": "693.79",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-018",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in April 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "April"
+   },
+   "gold": "1208.88",
+   "single_rule": "732.36",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-019",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in May 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "May"
+   },
+   "gold": "1324.28",
+   "single_rule": "786.14",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-020",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in August 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "August"
+   },
+   "gold": "1335.66",
+   "single_rule": "816.62",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-021",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in September 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "September"
+   },
+   "gold": "1174.80",
+   "single_rule": "713.45",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-022",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in October 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "October"
+   },
+   "gold": "1189.01",
+   "single_rule": "715.93",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-023",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in November 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "November"
+   },
+   "gold": "1195.95",
+   "single_rule": "748.66",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-024",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in January 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "January"
+   },
+   "gold": "1117.84",
+   "single_rule": "466.39",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-025",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in February 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "February"
+   },
+   "gold": "701.20",
+   "single_rule": "298.42",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-026",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in March 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "March"
+   },
+   "gold": "1144.88",
+   "single_rule": "479.78",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-027",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in April 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "April"
+   },
+   "gold": "1012.57",
+   "single_rule": "441.65",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-028",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "June"
+   },
+   "gold": "1102.15",
+   "single_rule": "434.39",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-029",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in August 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "August"
+   },
+   "gold": "1203.82",
+   "single_rule": "493.12",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-030",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in September 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "September"
+   },
+   "gold": "1107.33",
+   "single_rule": "461.27",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-031",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in October 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "October"
+   },
+   "gold": "759.43",
+   "single_rule": "338.13",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-032",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in December 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "December"
+   },
+   "gold": "776.27",
+   "single_rule": "338.54",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-033",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in January 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "January"
+   },
+   "gold": "1436.46",
+   "single_rule": "1079.79",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-034",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in February 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "February"
+   },
+   "gold": "1293.31",
+   "single_rule": "1006.14",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-035",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in May 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "May"
+   },
+   "gold": "1453.88",
+   "single_rule": "1102.48",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-036",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "June"
+   },
+   "gold": "1449.46",
+   "single_rule": "1106.56",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-037",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in July 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "July"
+   },
+   "gold": "1460.12",
+   "single_rule": "1104.55",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-038",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in September 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "September"
+   },
+   "gold": "1429.43",
+   "single_rule": "1092.14",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-039",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in November 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "November"
+   },
+   "gold": "1414.54",
+   "single_rule": "1056.53",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-040",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in December 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "December"
+   },
+   "gold": "1568.78",
+   "single_rule": "1209.59",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-041",
+   "question": "For the 17th of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 17
+   },
+   "gold": "13.52",
+   "single_rule": "7.89",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-042",
+   "question": "For the 134th of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 134
+   },
+   "gold": "12.97",
+   "single_rule": "7.58",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-043",
+   "question": "For the 187th of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 187
+   },
+   "gold": "28.05",
+   "single_rule": "14.17",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-044",
+   "question": "For the 243rd of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 243
+   },
+   "gold": "14.07",
+   "single_rule": "10.17",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-045",
+   "question": "For the 276th of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 276
+   },
+   "gold": "10.05",
+   "single_rule": "7.47",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-046",
+   "question": "For the 324th of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 324
+   },
+   "gold": "20.50",
+   "single_rule": "13.31",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-047",
+   "question": "For the 339th of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 339
+   },
+   "gold": "13.09",
+   "single_rule": "9.27",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-048",
+   "question": "For the 359th of the year 2023, what is the total fees (in euros) that Belles_cookbook_store should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "day": 359
+   },
+   "gold": "42.07",
+   "single_rule": "19.09",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-049",
+   "question": "For the 29th of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 29
+   },
+   "gold": "123.42",
+   "single_rule": "77.04",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-050",
+   "question": "For the 60th of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 60
+   },
+   "gold": "133.02",
+   "single_rule": "76.41",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-051",
+   "question": "For the 83rd of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 83
+   },
+   "gold": "92.28",
+   "single_rule": "55.70",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-052",
+   "question": "For the 130th of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 130
+   },
+   "gold": "133.70",
+   "single_rule": "94.00",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-053",
+   "question": "For the 131st of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 131
+   },
+   "gold": "138.62",
+   "single_rule": "92.45",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-054",
+   "question": "For the 194th of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 194
+   },
+   "gold": "131.86",
+   "single_rule": "89.19",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-055",
+   "question": "For the 245th of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 245
+   },
+   "gold": "112.97",
+   "single_rule": "78.37",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-056",
+   "question": "For the 338th of the year 2023, what is the total fees (in euros) that Crossfit_Hanna should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "day": 338
+   },
+   "gold": "115.48",
+   "single_rule": "76.66",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-057",
+   "question": "For the 7th of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 7
+   },
+   "gold": "55.61",
+   "single_rule": "32.78",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-058",
+   "question": "For the 55th of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 55
+   },
+   "gold": "54.48",
+   "single_rule": "31.24",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-059",
+   "question": "For the 113th of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 113
+   },
+   "gold": "44.48",
+   "single_rule": "27.57",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-060",
+   "question": "For the 130th of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 130
+   },
+   "gold": "28.37",
+   "single_rule": "15.78",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-061",
+   "question": "For the 197th of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 197
+   },
+   "gold": "31.73",
+   "single_rule": "19.07",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-062",
+   "question": "For the 212th of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 212
+   },
+   "gold": "38.25",
+   "single_rule": "22.11",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-063",
+   "question": "For the 282nd of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 282
+   },
+   "gold": "40.24",
+   "single_rule": "30.38",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-064",
+   "question": "For the 297th of the year 2023, what is the total fees (in euros) that Golfclub_Baron_Friso should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "day": 297
+   },
+   "gold": "56.42",
+   "single_rule": "32.95",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-065",
+   "question": "For the 39th of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 39
+   },
+   "gold": "19.55",
+   "single_rule": "8.67",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-066",
+   "question": "For the 74th of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 74
+   },
+   "gold": "31.87",
+   "single_rule": "13.74",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-067",
+   "question": "For the 84th of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 84
+   },
+   "gold": "52.30",
+   "single_rule": "19.88",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-068",
+   "question": "For the 96th of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 96
+   },
+   "gold": "35.50",
+   "single_rule": "13.89",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-069",
+   "question": "For the 147th of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 147
+   },
+   "gold": "54.35",
+   "single_rule": "23.37",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-070",
+   "question": "For the 204th of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 204
+   },
+   "gold": "52.07",
+   "single_rule": "18.78",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-071",
+   "question": "For the 232nd of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 232
+   },
+   "gold": "48.98",
+   "single_rule": "19.45",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-072",
+   "question": "For the 321st of the year 2023, what is the total fees (in euros) that Martinis_Fine_Steakhouse should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "day": 321
+   },
+   "gold": "33.62",
+   "single_rule": "15.22",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-073",
+   "question": "For the 1st of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 1
+   },
+   "gold": "56.33",
+   "single_rule": "40.86",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-074",
+   "question": "For the 3rd of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 3
+   },
+   "gold": "58.02",
+   "single_rule": "50.28",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-075",
+   "question": "For the 67th of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 67
+   },
+   "gold": "62.35",
+   "single_rule": "49.12",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-076",
+   "question": "For the 70th of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 70
+   },
+   "gold": "59.80",
+   "single_rule": "45.25",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-077",
+   "question": "For the 87th of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 87
+   },
+   "gold": "44.16",
+   "single_rule": "30.94",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-078",
+   "question": "For the 88th of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 88
+   },
+   "gold": "47.98",
+   "single_rule": "42.28",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-079",
+   "question": "For the 110th of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 110
+   },
+   "gold": "44.81",
+   "single_rule": "34.36",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-A-080",
+   "question": "For the 113th of the year 2023, what is the total fees (in euros) that Rafa_AI should pay?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "A",
+   "shape": "total_fees_day",
+   "params": {
+    "merchant": "Rafa_AI",
+    "day": 113
+   },
+   "gold": "50.37",
+   "single_rule": "39.27",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-001",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in the 3rd quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "quarter": 3
+   },
+   "gold": "1545.07",
+   "single_rule": "960.37",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-002",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid in the 2nd quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "quarter": 2
+   },
+   "gold": "1934.85",
+   "single_rule": "1149.17",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-003",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in the 2nd quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "quarter": 2
+   },
+   "gold": "10897.12",
+   "single_rule": "7111.81",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-004",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid in the 4th quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "quarter": 4
+   },
+   "gold": "11091.42",
+   "single_rule": "7221.00",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-005",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in the 3rd quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "quarter": 3
+   },
+   "gold": "3884.57",
+   "single_rule": "2350.37",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-006",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid in the 1st quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "quarter": 1
+   },
+   "gold": "3810.99",
+   "single_rule": "2276.35",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-007",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in the 3rd quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "quarter": 3
+   },
+   "gold": "3431.93",
+   "single_rule": "1426.37",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-008",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid in the 4th quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "quarter": 4
+   },
+   "gold": "2641.14",
+   "single_rule": "1127.76",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-009",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in the 2nd quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Rafa_AI",
+    "quarter": 2
+   },
+   "gold": "4363.81",
+   "single_rule": "3305.03",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-010",
+   "question": "What are the total fees (in euros) that Rafa_AI paid in the 3rd quarter of 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "quarter",
+   "params": {
+    "merchant": "Rafa_AI",
+    "quarter": 3
+   },
+   "gold": "4251.29",
+   "single_rule": "3228.83",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-011",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid on GlobalCard transactions in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "scheme": "GlobalCard",
+    "month": "June"
+   },
+   "gold": "153.93",
+   "single_rule": "60.37",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-012",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid on SwiftCharge transactions in October 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "scheme": "SwiftCharge",
+    "month": "October"
+   },
+   "gold": "49.54",
+   "single_rule": "35.27",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-013",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid on GlobalCard transactions in October 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "scheme": "GlobalCard",
+    "month": "October"
+   },
+   "gold": "1600.88",
+   "single_rule": "1159.55",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-014",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid on SwiftCharge transactions in February 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "scheme": "SwiftCharge",
+    "month": "February"
+   },
+   "gold": "185.61",
+   "single_rule": "151.27",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-015",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid on SwiftCharge transactions in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "scheme": "SwiftCharge",
+    "month": "June"
+   },
+   "gold": "93.56",
+   "single_rule": "71.93",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-016",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid on SwiftCharge transactions in August 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "scheme": "SwiftCharge",
+    "month": "August"
+   },
+   "gold": "90.61",
+   "single_rule": "71.20",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-017",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid on SwiftCharge transactions in March 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "scheme": "SwiftCharge",
+    "month": "March"
+   },
+   "gold": "120.34",
+   "single_rule": "57.22",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-018",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid on TransactPlus transactions in August 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "scheme": "TransactPlus",
+    "month": "August"
+   },
+   "gold": "666.34",
+   "single_rule": "278.93",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-019",
+   "question": "What are the total fees (in euros) that Rafa_AI paid on NexPay transactions in January 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "scheme": "NexPay",
+    "month": "January"
+   },
+   "gold": "322.14",
+   "single_rule": "299.27",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-020",
+   "question": "What are the total fees (in euros) that Rafa_AI paid on SwiftCharge transactions in January 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "scheme_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "scheme": "SwiftCharge",
+    "month": "January"
+   },
+   "gold": "111.89",
+   "single_rule": "103.33",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-021",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid on credit card transactions in December 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "December"
+   },
+   "gold": "398.60",
+   "single_rule": "272.90",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-022",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid on credit card transactions in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "month": "June"
+   },
+   "gold": "375.53",
+   "single_rule": "275.49",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-023",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid on credit card transactions in July 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "July"
+   },
+   "gold": "2325.22",
+   "single_rule": "1921.00",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-024",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid on credit card transactions in January 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "month": "January"
+   },
+   "gold": "2375.07",
+   "single_rule": "1947.34",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-025",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid on credit card transactions in September 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "September"
+   },
+   "gold": "703.92",
+   "single_rule": "525.90",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-026",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid on credit card transactions in July 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "month": "July"
+   },
+   "gold": "756.43",
+   "single_rule": "561.72",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-027",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid on credit card transactions in June 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "June"
+   },
+   "gold": "504.25",
+   "single_rule": "216.70",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-028",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid on credit card transactions in July 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "month": "July"
+   },
+   "gold": "623.00",
+   "single_rule": "272.20",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-029",
+   "question": "What are the total fees (in euros) that Rafa_AI paid on credit card transactions in October 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "October"
+   },
+   "gold": "971.32",
+   "single_rule": "831.18",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-030",
+   "question": "What are the total fees (in euros) that Rafa_AI paid on credit card transactions in January 2023?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "credit_month",
+   "params": {
+    "merchant": "Rafa_AI",
+    "month": "January"
+   },
+   "gold": "892.28",
+   "single_rule": "773.26",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-031",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid between the 232nd and the 238th day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "start": 232
+   },
+   "gold": "129.38",
+   "single_rule": "77.73",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-032",
+   "question": "What are the total fees (in euros) that Belles_cookbook_store paid between the 24th and the 30th day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Belles_cookbook_store",
+    "start": 24
+   },
+   "gold": "135.75",
+   "single_rule": "86.90",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-033",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid between the 93rd and the 99th day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "start": 93
+   },
+   "gold": "848.02",
+   "single_rule": "540.81",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-034",
+   "question": "What are the total fees (in euros) that Crossfit_Hanna paid between the 320th and the 326th day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Crossfit_Hanna",
+    "start": 320
+   },
+   "gold": "834.61",
+   "single_rule": "536.53",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-035",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid between the 101st and the 107th day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "start": 101
+   },
+   "gold": "277.28",
+   "single_rule": "163.73",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-036",
+   "question": "What are the total fees (in euros) that Golfclub_Baron_Friso paid between the 61st and the 67th day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Golfclub_Baron_Friso",
+    "start": 61
+   },
+   "gold": "294.04",
+   "single_rule": "170.94",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-037",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid between the 126th and the 132nd day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "start": 126
+   },
+   "gold": "239.11",
+   "single_rule": "100.03",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-038",
+   "question": "What are the total fees (in euros) that Martinis_Fine_Steakhouse paid between the 237th and the 243rd day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Martinis_Fine_Steakhouse",
+    "start": 237
+   },
+   "gold": "234.45",
+   "single_rule": "101.70",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-039",
+   "question": "What are the total fees (in euros) that Rafa_AI paid between the 177th and the 183rd day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Rafa_AI",
+    "start": 177
+   },
+   "gold": "339.31",
+   "single_rule": "261.01",
+   "convention_matters": true
+  },
+  {
+   "task_id": "fresh-B-040",
+   "question": "What are the total fees (in euros) that Rafa_AI paid between the 263rd and the 269th day of the year 2023, both included?",
+   "guidelines": "Answer must be just a number rounded to 2 decimals. If a question does not have a relevant or applicable answer for the task, please respond with 'Not Applicable'",
+   "part": "B",
+   "shape": "window",
+   "params": {
+    "merchant": "Rafa_AI",
+    "start": 263
+   },
+   "gold": "388.41",
+   "single_rule": "275.51",
+   "convention_matters": true
+  }
+ ]
+}

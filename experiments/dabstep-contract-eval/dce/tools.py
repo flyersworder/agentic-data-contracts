@@ -215,6 +215,11 @@ class ArmSetup:
     # input tokens a request must report, below which the route truncated it.
     token_budget: int | None = None
     min_input_tokens: int | None = None
+    # Experiment 8: an arm run at its own tool-call cap and request limit
+    # carries them (else `dce.agent.MAX_TOOL_CALLS` and `REQUEST_LIMIT`).
+    # Every row records the limits in force.
+    max_tool_calls: int | None = None
+    request_limit: int | None = None
     # Experiment 7: an arm whose knowledge travels in the user message (DAB
     # appends its hints to the database description) carries that message;
     # else the task's prompt is sent.

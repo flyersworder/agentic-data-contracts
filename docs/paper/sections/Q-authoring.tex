@@ -1,0 +1,78 @@
+\section{Authoring in More Detail}
+\label{app:authoring}
+
+Section~\ref{sec:authoring} reports the gaps experiment and the open-choice labels. This appendix reports the experiments around them: the compiler and what it produced on both benchmarks, two attempts to improve on it on 55 LiveSQLBench tasks, and the constructed procedures.
+
+\paragraph{The compiler.} The compiler turns a manual or a knowledge base (KB)
+into a contract entry by entry. For each entry a model writes a definition,
+checks its SQL against the database read-only, and either emits it or
+refuses it with a reason; refused entries keep their text. It translates
+the documentation rather than rewriting it: on LiveSQLBench every one of
+the 1{,}369 KB definitions appears verbatim in the compiled contracts. Its
+checks against the data can add what the data shows, and a strong compiler
+records it (below). We use Sonnet~5 and
+Opus~5.5 as compiler models, with and without declared joins.
+
+\paragraph{The DABStep compile.} On DABStep a first compile (Sonnet~5)
+scores 47.3\% on \mLuna{} over all tasks (45.6\% in the separate run
+that \appref{app:predictions} grades), against the original contract's
+80.0\% in the same run. With Opus~5.5 as the compiler and a contract
+format that can declare a multi-table metric, the fee formula compiles,
+and the compiled contract reaches 76.6\% (172 tasks to 15 over the first
+compile): $(76.6-47.3)/(80.0-47.3)=90\%$ of the way, for the compiler and
+the joins together. Opus in a format that cannot declare the join scores 47.4\%. The stronger
+compile's checks against the data found the empty-list wildcard of
+Section~\ref{sec:one-fact}: its notes record that the data stores ``all''
+as an empty list.
+
+The same compile noted that several fee rules can match one payment but
+left open how their fees combine, so we do not credit the original
+contract's summing to data inspection.
+
+\paragraph{Compiled knowledge on LiveSQLBench.} Two arms use the compiled contracts (Table~\ref{tab:arms}): \armComp{} looks the compiled contract up, and \armMsql{} pastes the KB with every compiled metric's SQL. Compiled knowledge does what the KB does: \mLuna{} scores 36.8\% with \armMsql{} and 35.9\% with \armComp{}, and \mQwen{} 37.7\% and 37.7\%. The agent reads what it is given, looking a metric up in 86 to 93\% of compiled-contract runs.
+Read with the analysis of Section~\ref{sec:prereg}, the 22 databases as shapes, the looked-up contract
+minus the paste is $-0.9$ points on \mLuna{} (90\% interval [$-3.2$, $+1.4$]) and $0.0$ on \mQwen{}
+([$-2.2$, $+2.1$]); the looked-up contract minus the KB alone is $+0.3$ ([$-2.3$, $+2.9$]) and $+0.4$
+([$-2.8$, $+3.6$]); and the paste minus the KB alone is $+1.2$ ([$-0.8$, $+3.1$]) and $+0.4$
+([$-1.9$, $+2.7$]). Every interval lies within 4 points. No bound was fixed in advance for these contrasts.
+Of the three predictions about them, the paste within 3 points of the KB held (P5), lookup ahead of the paste on \mLuna{} failed (P6) and \mQwen{}'s held in part (P7; \appref{app:predictions}), so the
+intervals describe the rows and test nothing. \mQwen{}'s two runs that ended in an error count as wrong.
+
+\paragraph{Better authors, and corrections written from golds.} On 55 tasks of three
+databases, on \mLuna{}, neither a stronger compile with declared joins nor
+an author session that read the whole KB and explored the data showed a
+detectable gain over the first compile: $+1.8$ points [$-3.0$, $+7.3$]
+and $-1.8$ [$-9.1$, $+5.5$].
+Each database's tasks among the 55 were split in half before anything was
+written. From the golds of the 27 training tasks only, 35 corrections were
+written as general facts about KB entries (a scale, a threshold, how a
+missing value counts, a grain), never a question's filter or output form,
+and applied both to the manual and to the Opus contract. They lift the
+training tasks by about 21 points, 7 tasks to 0, in each delivery. On the 28 held-out tasks
+they lift the manual by 2 tasks to 0 ($+3.6$ points, interval [0,
+$+9.5$]) and the contract not at all (0 tasks to 2), although half of those
+tasks use an entry a correction names; two training golds already used one
+entry differently. The rows of the arms that carry these corrections are not released.
+
+\subsection{Complete prose carries a procedure}
+\label{sec:procedures}
+\label{sec:account}
+
+By two blind model raters' scores of procedural load, the contract's
+gain over \armMw{} on DABStep, pooled over three models, sits on the high-load tasks (119 tasks to 20,
+none on the rest; P19), also outside the fee families (P20), and such
+tasks are commoner there than on LiveSQLBench (P22); on the LiveSQLBench tasks the KB settles,
+the 39 high-load ones gain nothing (8 to 5; P21 fails). DABStep's high-load tasks are mostly one
+procedure, fee matching, so the constructed questions state new knowledge
+completely: a rule-matching procedure and a composite of dependent
+formulas per database, plainly and in a business manual's style at about twice
+the length. Where the knowledge is complete, prose suffices: every
+knowledge arm, prose or contract, in either style, scores 95.6 to 100\% on
+\mLuna{}, \mSol{} and \mQwen{}. That ceiling means these questions cannot
+rank representations or procedure types.
+
+\paragraph{Cost per correct answer.} On the DABStep panels, per answer the official scorer accepts, the contract cost
+\mSol{} more than the manual (59 against 47 thousandths of a dollar) and
+\mQwen{} less (1.7 against 5.4, on a deployment that bills output
+tokens only, so not a full cost); the median question took 28 seconds
+against 23 on \mSol{} and 37 against 45 on \mQwen{}.

@@ -1,7 +1,7 @@
 \section{Raters from Other Model Families}
 \label{app:cross-family}
 
-Every determinacy and procedural-load rating in the paper came from Opus~5.5 sessions. To test whether the subsets depend on that one model, one rater each from two other families re-rated every item: GPT-6.1~sol and Gemini~4~Argon, through Copilot CLI at high reasoning effort. Each rater had the Opus raters' packets, rubrics and prompts, with only file locations changed, and the same read-only access to the data.
+Every determinacy and procedural-load rating in the paper came from Opus~5.5 sessions (determinacy is whether the documentation settles a task's reference answer, the body's settled and open tasks; the procedural-load labels define the rule-matching subset). To test whether the subsets depend on that one model, one rater each from two other families re-rated every item: GPT-6.1~sol and Gemini~4~Argon, through Copilot CLI at high reasoning effort. Each rater had the Opus raters' packets, rubrics and prompts, with only file locations changed, and the same read-only access to the data.
 
 Each session ran in its own user, mount and PID namespace. Its home directory held only the CLI, a fresh state folder and its own packet, so it could not see the repository, the results, the other ratings or any other session.
 
@@ -18,7 +18,9 @@ The alternative subsets apply the paper's rules to the new labels, with one rate
 \end{itemize}
 On LiveSQLBench they give 176, 156 and 142 determined tasks, against the paper's 138.
 
-The test is the plan's: a result significant in the paper must keep its sign and stay significant, by question shape on DABStep and by database on LiveSQLBench. Of the 11 such results, 11 hold on GPT's subsets and on the pair's, and 10 on Gemini's (Table~\ref{tab:cross-robust}). The exception is \mQwen{}'s lookup step on rule-matching tasks, which keeps its sign while its interval reaches zero. This is still model agreement; no human has checked a sample yet.
+The test is the plan's: a result significant in the paper must keep its sign and stay significant, by question shape on DABStep and by database on LiveSQLBench. Of the 11 such results from the experiments before the chain sweep, 11 hold on GPT's subsets and on the pair's, and 10 on Gemini's (Table~\ref{tab:cross-robust}). The exception is \mQwen{}'s lookup step on rule-matching tasks, which keeps its sign while its interval reaches zero.
+
+\paragraph{A human check.} All of the above is agreement between models. One human rater, not an author and blind to every label, rated 20 of the 302 determinacy tasks from the model raters' packets, without their access to the data: 8 the Opus raters both call settled, 8 they both call open and 4 they split on, drawn at random within each group. The comparison uses the labels' own rule (settled means clear, or nothing open changes the result) and was not fixed in advance. On the 16 tasks where the Opus raters agree, the human matched them on 14 ($\kappa{=}0.75$; exact 95\% interval on agreement 62\% to 98\%): all 8 settled tasks and 6 of the 8 open ones. The human called the 4 split tasks settled. Against single raters over all 20, the human agrees with the two Opus raters on 17 and 15 ($\kappa$ 0.69 and 0.52), and with GPT and Gemini on 15 each (0.43 and 0.52); the Opus raters agree with each other on 16 of these 20 by construction (0.60). Every disagreement with the Opus pair runs one way: the human finds a task settled where the models find a choice open, and settles 14 of the 20 against the Opus raters' 11 and 9. A sample of 20 from one rater bounds little, and no human has rated the procedural-load labels.
 
 \begin{table}[h]
 \centering
@@ -42,7 +44,7 @@ LiveSQLBench settled (302) & 0.79 & 0.64--0.67 & 0.75 & 0.68 \\
 \centering
 \scriptsize
 \setlength{\tabcolsep}{4pt}
-\caption{Results that were significant in the paper, recomputed on each family's subsets. DABStep rows are hard-task points with 95\% intervals over question shapes; LiveSQLBench rows give intervals over databases where the paper reports one.}
+\caption{Results that were significant in the paper, recomputed on each family's subsets. DABStep rows are points on each family's rule-matching tasks, or on those of them never read, with 95\% intervals over question shapes; LiveSQLBench rows give intervals over databases where the paper reports one.}
 \label{tab:cross-robust}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llllll@{}}
@@ -60,7 +62,7 @@ LiveSQLBench settled (302) & 0.79 & 0.64--0.67 & 0.75 & 0.68 \\
 \midrule
 LiveSQLBench & accuracy, determined $-$ undetermined & $+46.1$, $p{<}10^{-10}$ & $+39.1$, $p{<}10^{-10}$ & $+52.7$, $p{<}10^{-10}$ & $+54.2$, $p{<}10^{-10}$ \\
 LiveSQLBench & gain over \armS{}, determined $-$ undetermined & $+13.2$ [$+4.8$, $+22.4$] & $+11.6$ [$+3.3$, $+19.8$] & $+20.2$ [$+11.7$, $+28.2$] & $+18.7$ [$+9.4$, $+27.6$] \\
-Experiment 2 (55) & accuracy, determined $-$ undetermined & $+46.6$, $p{=}0.0002$ & $+47.8$, $p{=}2{\times}10^{-5}$ & $+50.4$, $p{=}9{\times}10^{-6}$ & $+56.8$, $p{=}3{\times}10^{-6}$ \\
+LSB 2 (55 tasks) & accuracy, determined $-$ undetermined & $+46.6$, $p{=}0.0002$ & $+47.8$, $p{=}2{\times}10^{-5}$ & $+50.4$, $p{=}9{\times}10^{-6}$ & $+56.8$, $p{=}3{\times}10^{-6}$ \\
 \bottomrule
 \end{tabular}}
 \end{table*}

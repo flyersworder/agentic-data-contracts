@@ -28,8 +28,8 @@ After excluding five tasks whose consensus answer manual verification showed
 to be wrong, this yields golds for 401 of 450 tasks (332 hard, 69 easy).
 Consensus inherits the leaderboard's errors, and we found some.
 
-\paragraph{Independent verification.} Consensus is an argument, not a
-measurement, so we checked it against the database. The largest template
+\paragraph{Independent verification.} Consensus can be wrong, so we checked it
+against the database. The largest template
 families, the three fee-average question shapes, were recomputed directly
 from DuckDB using the matching rule documented in \texttt{manual.md}. All 59
 reconstructed golds reproduce exactly.
@@ -70,7 +70,7 @@ all  & 450 & 54.9\% & 27.8\% & $+27.1$~pp \\
 
 \noindent Paired McNemar on the hard split gives 137 tasks \armC{} alone
 answers correctly against 12 for \armM{}, exact two-sided
-$p{=}4.9\times10^{-28}$. The easy-split reversal, the effect living entirely
+$p{<}10^{-10}$. The easy-split reversal, the effect living entirely
 in the hard tasks, is confirmed externally too. \armM{}'s 18.8\% sits just
 below the cluster of named manual-in-prompt baselines, 1.0~pp under its
 lowest member, Claude~4 Sonnet at 19.8\%, and is the same reimplementation
@@ -109,7 +109,7 @@ golds were reconstructed at 10:34 the same day, into a git-ignored file in
 the same working tree. The contract was first frozen at 11:37; the freeze
 commit records that no question, gold or score was read. Three re-freezes
 followed before any score existed, each justified from the two documents.
-Both facts that Section~\ref{sec:delivery} turns on are in the first
+Both facts that Section~\ref{sec:knowledge} turns on are in the first
 freeze, unchanged since: the empty-list wildcard, marked as an
 interpretation taken from the data, and the summing over every matching
 rule, written unmarked as the join-and-sum idiom. The commits show the

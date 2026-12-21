@@ -48,7 +48,7 @@ FILES = {
 }
 ARMS = ("schema_only", "contract_hollow", "manual_prompt", "contract")
 
-# As printed in the paper (Table 9 and the prose of Section 6.2). Dollar
+# As printed in v1 (Table 9 and the prose of Section 6.2). Dollar
 # figures are rounded to cents, token figures as the text rounds them.
 EXPECTED = {
     ("gpt-5.6", "manual_prompt"): {

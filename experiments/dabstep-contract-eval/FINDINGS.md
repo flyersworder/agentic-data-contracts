@@ -963,8 +963,8 @@ nine tenths of the gap the Sonnet compile left (29.3 of 32.7 points:
 stronger model as such -- without joins it gains nothing -- but the stronger
 model together with a contract format that can hold a multi-table procedure.
 
-The Opus compile with joins also found both facts the hand-authored contract
-adds over the manual, short of the second one's convention. Its compiler note
+The Opus compile with joins also found the first of the two facts the
+hand-authored contract adds over the manual, and half of the second. Its compiler note
 (`contracts-opus-joins/dabstep/contract.yml`, entry
 `5_understanding_payment_processing_fees`) records that
 "applies to all values" is stored as an empty list for `account_type`, `aci`

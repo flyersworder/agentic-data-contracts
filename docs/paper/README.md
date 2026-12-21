@@ -7,18 +7,18 @@ from [`../../experiments/dabstep-contract-eval/FINDINGS.md`](../../experiments/d
 
 ```bash
 make            # main.pdf (extended, arXiv)
-make pvldb.pdf  # the PVLDB submission: acmart sigconf, no appendix
+make pvldb.pdf  # the PVLDB build (not submitted): acmart sigconf, no appendix
 make check      # both builds: no overfull boxes, no unresolved refs,
-                # and the submission's content pages <= 12
+                # and the PVLDB build's content pages <= 12
 ```
 
 Two builds share the section files and `preamble.tex` (macros, listings
 style, the `\appref` switch). `main.tex` is the extended version
-(stock `article`, appendices A to G, compiles on a basic TeX Live). `pvldb.tex` is the submission (acmart `sigconf`,
+(stock `article`, appendices A to G, compiles on a basic TeX Live). `pvldb.tex` is the PVLDB build, kept compiling but not submitted (acmart `sigconf`,
 no appendix, since PVLDB counts appendices toward its 12 content pages);
 it is 12 content pages plus references. Appendix cross-references go
 through `\appref`, which resolves to `Appendix X` in the extended build
-and to a citation of the extended version in the submission.
+and to a citation of the extended version in the PVLDB build.
 
 ## Conventions
 
@@ -45,10 +45,10 @@ The rewrite of 2026-09-06 fixed these; keep them.
   few numbers a reader must carry; the repeat runs planned for PVLDB
   will change table cells, not sentences.
 - **Main text vs appendix.** `main.tex` builds the extended (arXiv)
-  version by default; `make pvldb.pdf` builds the submission without the
+  version by default; `make pvldb.pdf` builds the PVLDB version without the
   appendix, and `make check` fails if its content pages exceed 12. PVLDB
   counts appendices toward the limit, so the appendix is arXiv-only and
-  the submission cites the arXiv version for it.
+  the PVLDB build cites the arXiv version for it.
 - **Appendix vs experiment record.** The appendix holds only what a claim
   in the body rests on and FINDINGS.md does not hold (the gold
   reconstruction, the prediction index, DataAgentBench, the arms and experiments, the

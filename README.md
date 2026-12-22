@@ -20,7 +20,7 @@ You teach agents your business domains, metrics, and governance rules upfront �
 - **Per-caller row/column security** — allow/deny tables and filter values by principal, for multi-user bots.
 - **Framework-agnostic** — plain-function tools for the Claude Agent SDK, LangChain/deepagents, Pydantic AI, or no framework at all.
 - **Bring your own semantics** — read metrics from dbt, Cube, Apache Ossie, or inline YAML.
-- **Measured, not asserted** — a four-arm ablation on [DABStep](https://huggingface.co/datasets/adyen/DABstep) separates what the contract *knows* from how it is *delivered*, across four model families, with the contract arm externally scored on the public leaderboard. [Results below.](#measured-not-asserted)
+- **Measured, not asserted** — seven models on [DABStep](https://huggingface.co/datasets/adyen/DABstep) and two on [LiveSQLBench](https://github.com/bird-bench/livesqlbench), with controls that separate what the contract *knows* from how it is *delivered*, including where the contract does not help. [Results below.](#measured-not-asserted)
 
 ### Without a contract vs. with one
 
@@ -33,25 +33,29 @@ You teach agents your business domains, metrics, and governance rules upfront �
 
 ### Measured, not asserted
 
-That table is the claim; [`experiments/dabstep-contract-eval/`](experiments/dabstep-contract-eval/) is the test of it. A four-arm ablation on [DABStep](https://huggingface.co/datasets/adyen/DABstep): 401 tasks × 4 arms × 4 model families = **6,416 graded runs**, scored by DABStep's own scorer. Accuracy on the hard split; every contrast is a paired McNemar on the same tasks.
+We tested what a contract adds to an agent's accuracy, and why. The short answer: **the knowledge written in it, more than the tools that deliver it.** The paper is [*Two Missing Facts: Knowledge-Equal Evaluation of a Context Layer on Two Benchmarks*](https://arxiv.org/abs/2609.22259) (arXiv 2609.22259, version 2).
 
-| arm | agent sees | glm-5.3-flash | deepseek-v4-flash | gpt-5.6-sol | Claude Sonnet 5 |
-|---|---|---:|---:|---:|---:|
-| **contract** | this library's tools + the contract | **55.1%** | **56.6%** | **77.4%** | **68.4%** |
-| `contract_hollow` | the same tools, domain content stripped | 19.3% | 22.6% | 51.2% | 38.0% |
-| `manual_prompt` | the vendor manual verbatim in the prompt | 22.9% | 42.9% | 50.3% | 23.8% |
-| `schema_only` | table and column names only | 13.9% | 22.6% | 37.0% | 22.9% |
+Accuracy on the 332 hard [DABStep](https://huggingface.co/datasets/adyen/DABstep) tasks we can score, three runs per task:
 
-- **The gain is the content, not the scaffolding.** `contract_hollow` runs identical tooling with the domain knowledge stripped out. That is the only difference between the two arms, and on every model tested it explains more of the contract's lead than the tooling does. Repeated three times on two more models, emptying the contract costs 26-50 hard-task points; the tools alone are worth -9 to +15.
-- **Most of the lead over the manual was knowledge the manual lacks.** Follow-up experiments found two facts the vendor manual never states (an empty list means "all", and the fees of overlapping rules add up). Stated as two notes in the prompt, they recover most of the contract's lead; with the facts stated alike, the contract's format adds about 4-6 points on the fee tasks. Write the conventions down; that is where the accuracy is.
-- **Delivery buys cost and an audit trail, not much accuracy.** For one database the contract in a cached prompt is as cheap or cheaper than looking it up. From about twice that size, lookup is cheaper (1.7-2.4x at four databases' worth, 6.4x at 22) and keeps working past the context window, and the lookup log names the definition behind each answer.
-- **Stated rules deterred writes.** Across the ungoverned arms of the single runs the models submitted 166 mutating SQL statements on 26 tasks; the governed arms submitted none. Across every later DABStep run, no run whose prompt stated the forbidden operations corrupted its database copy, whether the rules came through the tools or the contract's text. Serve the agent through a read-only role regardless.
-- **Frozen before scoring.** The contract was written in one interactive session, a model drafting under the author's direction, from the vendor's manual, the dataset README and the data, and frozen, digest-pinned, before any benchmark score existed; the paper gives the full timeline and what it cannot prove.
-- **Externally scored.** The contract arm answered all 450 tasks and was submitted to the [DABStep leaderboard](https://huggingface.co/spaces/adyen/DABstep), where Adyen graded it against the official golds: **51.9% on the hard split** for `glm-5.3-flash`, against a published band of ~20–26% hard for manual-in-prompt baselines running stronger models.
+| What the agent gets | GPT-6 sol | GPT-6 luna | Qwen 3.8 |
+|---|---:|---:|---:|
+| table and column names only | 38.0% | 31.9% | 18.4% |
+| this library's tools, contract emptied of its knowledge | 29.4% | 33.0% | 18.6% |
+| the benchmark's own manual in the prompt | 59.3% | 36.4% | 39.8% |
+| **this library's tools + the contract** | **79.1%** | **77.3%** | **63.3%** |
+| the manual + two notes (six sentences) | 88.0% | 73.3% | 78.1% |
 
-Scope, stated plainly. The effect concentrates in the domain-specific task bucket; the non-fee bucket shows no contract advantage on any model. The table's golds are reconstructed for 401 of 450 tasks, and the leaderboard check shows that scoring runs ~6 points optimistic on hard tasks, one-sidedly; correcting for it moves the arm gaps by under 3 points, in both directions. Only the contract arm was submitted, so the gap above is not graded the same way on both sides. And this is one benchmark at k=1, where a replicate finds 23% of task verdicts flip at temperature 0. Full results, every caveat, and all 6,416 transcripts: **[`FINDINGS.md`](experiments/dabstep-contract-eval/FINDINGS.md)**.
+- **The contract beats the manual by 20 to 41 points.** On all seven models tested, it also beats its emptied copy by 26 to 50 points, so the tools alone do not explain the lead.
+- **Two missing facts explain most of that lead.** The manual never says that an empty list in a fee rule means "all", or that the fees of all matching rules add up. The contract states both. Adding them to the manual as notes closes 90% of the gap on GPT-6 luna and all of it on the other two models.
+- **With the same facts stated equally plainly, we detect no accuracy advantage for looking them up over pasting them into the prompt**, on either benchmark or on two sets of questions we built. On LiveSQLBench, whose databases ship their own documentation, a contract compiled from it scored about the same as the documentation itself (35.9% against 35.5%, and 37.7% against 37.3%).
+- **Lookup buys cost, capacity and an audit trail.** On the GPT-6 models, pasting one database's contract costs no more than looking it up. At four databases, pasting costs 1.7 to 2.4 times as much; at 22 it costs 6.4 times as much on GPT-6 luna and no longer fits Qwen 3.8's context window. Lookups also log which definitions each run fetched.
+- **No governed run corrupted its database**: 0 of 22,946 DABStep runs, against 50 of 29,866 without the governed tools. Pasting the contract's rules into the prompt also led to none. Serve the agent through a read-only role regardless.
 
-Archived on Zenodo for the paper: the code at release `dabstep-eval-2026-12`, [10.5281/zenodo.25505266](https://doi.org/10.5281/zenodo.25505266), and the transcripts of releases `dabstep-eval-2026-10`, `dabstep-eval-2026-11` and `dabstep-eval-2026-12`, [10.5281/zenodo.25518936](https://doi.org/10.5281/zenodo.25518936). Two earlier drafts, which some release titles call paper v2 and v3 and which were not posted to arXiv, used the `dabstep-eval-2026-10` versions (code [10.5281/zenodo.23598672](https://doi.org/10.5281/zenodo.23598672), transcripts [10.5281/zenodo.23598750](https://doi.org/10.5281/zenodo.23598750)) and the `dabstep-eval-2026-11` versions (code [10.5281/zenodo.24015265](https://doi.org/10.5281/zenodo.24015265), transcripts [10.5281/zenodo.24015263](https://doi.org/10.5281/zenodo.24015263)).
+**What to take from this:** write down the conventions your documentation leaves out, and state them plainly. A contract gives them one versioned, enforced home. To judge any context layer, compare it with a baseline that holds the same knowledge.
+
+**Limits.** This is one contract, ours, in one harness, and the large gap comes from one fee procedure. DABStep withholds its answers, so we score against reconstructed ones for 401 of its 450 tasks. As a check, we submitted two GLM-5.3-flash runs to the [leaderboard](https://huggingface.co/spaces/adyen/DABstep): it scored the contract 51.9% and the manual 18.8% on the hard tasks. Qwen 3.8's column also accepts a correct answer in the last paragraph of its message; DABStep's own scorer gives it lower scores but the same order for the last three rows. On GPT-6 sol and Qwen 3.8, not all rows come from the same run. Every experiment, failed predictions included, is in [`FINDINGS.md`](experiments/dabstep-contract-eval/FINDINGS.md).
+
+Archived on Zenodo: the [code](https://doi.org/10.5281/zenodo.25505266) and the [transcripts](https://doi.org/10.5281/zenodo.25518936) (release `dabstep-eval-2026-12`). Some older releases are labelled paper v2 and v3; those were drafts, [explained here](experiments/dabstep-contract-eval/traces/README.md).
 
 **Works with:** any Python agent framework — first-class helpers for the [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python), [LangChain](https://github.com/langchain-ai/langchain) / [deepagents](https://github.com/langchain-ai/deepagents), and [Pydantic AI](https://github.com/pydantic/pydantic-ai), plus a framework-free path (the tools are plain async functions). Optionally integrates with [ai-agent-contracts](https://pypi.org/project/ai-agent-contracts/) for formal resource governance.
 

@@ -631,7 +631,8 @@ reconstructed golds, and they found a real one-sided bias in them. See
   SHA-256 digests (`dce.trace.read_trace` reads them). 208 rows of the
   `dabstep-eval-2026-10` runs have none (a pod restart lost them;
   `traces/README.md`); every row of the `dabstep-eval-2026-11` runs
-  (experiments 5d, 5e and 7) has one. The DataAgentBench transcripts
+  (experiments 5d, 5e and 7) and the `dabstep-eval-2026-12` runs (experiments
+  5f, 5g and 8) has one. The DataAgentBench transcripts
   (`traces-exp7-*`) are derived material outside the Zenodo record's
   CC BY 4.0; see `contracts-dataagentbench/NOTICE.md`. LiveSQLBench
   transcripts are withheld: a transcript graded correct is a working solution

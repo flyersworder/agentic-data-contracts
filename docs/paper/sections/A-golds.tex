@@ -10,7 +10,8 @@ it in full.
 Every submission to the DABStep leaderboard publishes a file
 giving, for each task, the submitted answer and whether the official
 grader marked it correct. At the time of reconstruction the corpus held
-2{,}199 such submissions. Reconstruction proceeds by plurality over
+2{,}205 such submissions, of which we read 2{,}199; six were lost to
+file names that differ only in case. Reconstruction proceeds by plurality over
 \emph{officially-graded-correct} answers only:
 
 \begin{enumerate}
@@ -31,17 +32,18 @@ Consensus inherits the leaderboard's errors, and we found some.
 \paragraph{Independent verification.} Consensus can be wrong, so we checked it
 against the database. We recomputed the largest template
 families, the three fee-average question shapes, directly
-from DuckDB using the matching rule documented in \texttt{manual.md}. All 59
-reconstructed golds reproduce exactly.
+from DuckDB using the contract's matching rule: the manual's null rule plus the
+empty-list wildcard. All 59 reconstructed golds reproduce exactly; with the
+null rule alone, 19 do.
 
-\paragraph{What the compiled ceiling shares with this check.} Of the 176
-tasks the compiled contract answers (Section~\ref{sec:ceiling}), the 97 in
+\paragraph{What the pre-computed views share with this check.} Of the 176
+tasks the views answer (Section~\ref{sec:ceiling}), the 97 in
 the seven payments families exercise the full
 \texttt{payments}-to-\texttt{fees} join the views encode; the other 79
 resolve off \texttt{fees} and \texttt{merchant\_category\_codes} alone, with
 the same wildcard predicates but not the join. And 59 of those 79 are
 exactly the tasks verified above using the matching rule the contract
-declares, so on that subset the ceiling and the gold check share a premise;
+declares, so on that subset the views and the gold check share a premise;
 the other 117, graded against consensus golds we did not recompute, carry
 the claim.
 
@@ -70,8 +72,8 @@ all  & 450 & 54.9\% & 27.8\% & $+27.1$~pp \\
 
 \noindent Paired McNemar on the hard split gives 137 tasks \armC{} alone
 answers correctly against 12 for \armM{}, exact two-sided
-$p{<}10^{-10}$. The easy-split reversal, the effect living entirely
-in the hard tasks, is confirmed externally too. \armM{}'s 18.8\% sits just
+$p{<}10^{-10}$. On the easy tasks the manual is ahead by 4.2 points: the
+contract's lead is entirely in the hard tasks. \armM{}'s 18.8\% sits just
 below the cluster of named manual-in-prompt baselines, 1.0~pp under its
 lowest member, Claude~4 Sonnet at 19.8\%, and is the same reimplementation
 graded the way those entries were rather than by us. The second submission

@@ -102,8 +102,8 @@ records which definitions the agent fetched before it wrote a query: what
 was read, not provenance in the database
 sense~\cite{buneman-provenance}. In the scale experiment the final SQL contains
 a looked-up metric's expression verbatim in 87 to 98\% of the three
-models' lookup runs\ifextended{} (91\% of \mLuna{}'s, 98\% of \mSol{}'s
-and 87\% of \mQwen{}'s; 174 to 180 of each cell's 180 runs kept a
+models' runs that looked a metric up\ifextended{} (91\% of \mLuna{}'s, 98\% of \mSol{}'s
+and 87\% of \mQwen{}'s 485; another 385 \mQwen{} runs looked up none, and all were right; 174 to 180 of each cell's 180 runs kept a
 trace). A departure does
 not mark a wrong answer: there, every run that departed from its looked-up
 formula was right\fi. The log can point to where an error may come

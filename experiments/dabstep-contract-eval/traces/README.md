@@ -30,6 +30,8 @@ with SHA-256 digests in the release notes. Unpack them here to reproduce the
 post-hoc analyses. Run D's `provider_url` field reads `litellm-gateway`; it
 originally named the enterprise gateway host and nothing else was altered.
 
+The two leaderboard sweeps (`glm-all450`, and `glm-manual-all450` with its `-dbfix` rerun) and the smoke and pilot runs have rows in `results/` but no released transcripts.
+
 The later runs are attached to the release tagged `dabstep-eval-2026-10`, one archive per run, with the same digests. These are the panels repeated three times, the arms added to them, the compiled contracts and the constructed-question experiments. The release notes cover the details. Zenodo archives the same files as [10.5281/zenodo.23598750](https://doi.org/10.5281/zenodo.23598750), and the code at that tag as [10.5281/zenodo.23598672](https://doi.org/10.5281/zenodo.23598672).
 
 - **Coverage:** 57,626 of those runs' 57,834 rows have a transcript.

@@ -46,7 +46,7 @@ that it was kept. The automated compile of
 Section~\ref{sec:better-compile}, made without the golds, found the
 wildcard encoding and the overlap of rules in the data, a partial
 check. The development history that records the timeline is available
-to reviewers on request.
+on request.
 
 \paragraph{Scoring views and graders.}\label{sec:threats-golds} Three of \mQwen{}'s comparisons
 change sign between the official and end-to-end views: the step from \armS{} to \armH{}
@@ -91,7 +91,7 @@ retrieval is needed and the delivery result may not
 transfer~\cite{death-schema-linking,spider2}. No arm retrieves from the
 original documentation. Every arm writes SQL, so an executable semantic layer's
 pre-computed metrics are untested. \ifextended Temperature is 0 for \mGLM{}, \mDS{} and
-\mQwen{}; the other models' endpoints reject the setting. \fi{}The experiment record reports three harness defects, one of which handicapped \mGLM{}'s lookup arms~\cite[``Two harness defects found by a post-hoc code review''; ``A library defect the transcripts exposed'']{record}, and how often runs wrote to their database copy~\cite[``Governance: the ungoverned arms write to the warehouse'']{record}.
+\mQwen{}; the other models' endpoints reject the setting. \fi{}The experiment record reports three defects, two in the harness and one in the library, which handicapped \mGLM{}'s lookup arms~\cite[``Two harness defects found by a post-hoc code review''; ``A library defect the transcripts exposed'']{record}, and how often runs wrote to their database copy~\cite[``Governance: the ungoverned arms write to the warehouse'']{record}.
 
 \paragraph{Our interest.} We wrote the library we evaluate, and report
 where it does not help: the noted manual outscores it on the hard

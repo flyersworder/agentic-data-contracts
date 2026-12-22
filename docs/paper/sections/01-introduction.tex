@@ -24,7 +24,7 @@ data dictionary; delivery is engineering. A practitioner deciding where
 to spend needs to know which of the two bought the gain.
 
 This paper evaluates one such layer with the knowledge held equal: before
-any comparison, we make the layer and its baseline state the same facts
+comparing routes, we make the layer and its baseline state the same facts
 in the same words. In the four settings we tested (two public benchmarks
 and two experiments on constructed questions), delivering that knowledge
 through the layer's lookup tools then shows no detectable end-to-end
@@ -90,8 +90,8 @@ declarative artifact, two YAML files, that keeps a domain's semantics apart
 from the tools that serve and enforce them, so that it can be emptied of
 its knowledge, given extra facts in fixed words, and delivered in the prompt
 or behind lookup tools (Section~\ref{sec:arms}). On DABStep we ran seven
-models, three of them with three repeats; a last sweep reran every step on
-one of the three and several steps on the other two. On
+models, three of them with three repeats; a last sweep reran the ablation, both notes and
+both route contrasts on one of the three and several of these on the other two. On
 LiveSQLBench~\cite{livesqlbench} and on constructed questions we compare
 the same knowledge pasted and looked up, ask how often documentation leaves
 an answer open, and study authoring and scale. We made 98 predictions, fixing each with its test in a commit before its
@@ -176,12 +176,12 @@ note lifts mainly its own part of the hard tasks (a split that is itself
 exploratory). The wildcard note lifts the 133 outside the
 \emph{rule-matching} subset (Section~\ref{sec:benchmarks}) by 26 to 36
 points; the summing note, written after we read 34 failures, lifts the 199
-inside it by 20 to 46, as predicted. Together they close 90\% of \mLuna{}'s lead, where we had
+inside it by 20 to 43, as predicted. Together they close 90\% of \mLuna{}'s lead, where we had
 predicted over half, leaving the noted manual 4 points below the
 contract where the manual had been 41 below. On \mSol{} and \mQwen{} the
 noted manual ends above the contract (exploratory; not detectably under DABStep's official scorer on \mQwen{}). Further predictions held. A note of
 the same length that states nothing new moves \mLuna{} by 0.2 points. On 120
-new total-fee questions the summing note lifts \mLuna{} by 58 and 68 points. And
+new total-fee questions the summing note lifts \mLuna{} by 58 points on the templates we had read and 68 on new ones. And
 doubling \mQwen{}'s cap of 40 tool calls, which it often reached without the note,
 moves the note's lift from 46 to 43. Two cautions remain. The notes
 show what suffices, not what the lead consists of: no arm removes the facts
@@ -198,8 +198,8 @@ state the two facts in the notes' words, the bounds we had predicted hold:
 an end-to-end lookup lead of 5 points or more over pasting is ruled out on
 the rule-matching tasks, on three models, and a loss is not. The result depends on wording and scorer. On \mQwen{} lookup led by 10 points with the
 original wording, as predicted, and with the reworded one DABStep's
-official scorer, which also grades answer format, still puts it ahead in
-estimate. On the other hard tasks the routes differ by up to 14 points, in
+official scorer, which also grades answer format, still puts it ahead over
+tasks, not detectably over question shapes. On the other hard tasks the routes differ by up to 14 points, in
 opposite directions on \mLuna{} and \mQwen{} and not detectably.
 
 \textbf{5. Beyond DABStep: no lead where the knowledge was equal, and no
@@ -241,4 +241,4 @@ a hollow control
 note that states nothing new, and the same words pasted or looked up, and where each control fell short. (4)~What DABStep's manual
 and LiveSQLBench's knowledge bases leave open. (5)~The harness,
 contracts, result rows, predictions and transcripts (all but LiveSQLBench's
-own tasks and correction-arm rows, and 208 runs whose transcripts were lost in a restart).
+own tasks and correction-arm rows, the pilots and leaderboard sweeps, and 208 runs whose transcripts were lost in a restart).

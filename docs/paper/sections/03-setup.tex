@@ -67,7 +67,7 @@ header says\fi; these two facts are where it fails.
   lab/.style={font=\scriptsize, align=center, inner sep=1pt}]
 \def\r{0.62}
 \node[font=\scriptsize\bfseries] at (2.0,0.55) {in the prompt};
-\node[font=\scriptsize\bfseries] at (4.6,0.55) {looked up};
+\node[font=\scriptsize\bfseries] at (5.5,0.55) {looked up};
 \node[font=\scriptsize, anchor=east] at (0.5,0) {no documentation};
 \node[font=\scriptsize, anchor=east] at (0.5,-\r) {documentation};
 \node[font=\scriptsize, anchor=east] at (0.5,-2*\r) {+ first fact};
@@ -75,21 +75,21 @@ header says\fi; these two facts are where it fails.
 \node[font=\scriptsize, anchor=east] at (0.5,-4*\r) {contract};
 \node[font=\scriptsize, anchor=east] at (0.5,-5*\r) {contract, reworded};
 \node[arm] (S) at (2.0,0) {\armS};
-\node[arm] (H) at (4.6,0) {\armH};
+\node[arm] (H) at (5.5,0) {\armH};
 \node[arm] (M) at (2.0,-\r) {\armM};
 \node[arm] (MW) at (2.0,-2*\r) {\armMw};
 \node[arm] (MN) at (2.0,-3*\r) {\armMws};
 \node[arm] (T) at (2.0,-4*\r) {\armT};
-\node[arm] (C) at (4.6,-4*\r) {\armC};
+\node[arm] (C) at (5.5,-4*\r) {\armC};
 \node[alt] (TP) at (2.0,-5*\r) {pasted};
-\node[alt] (CP) at (4.6,-5*\r) {looked up};
+\node[alt] (CP) at (5.5,-5*\r) {looked up};
 \draw[move] (S) -- node[lab, above]{tools and rules, \S\ref{sec:decomposition}} (H);
 \draw[move] (H) -- node[lab, right]{knowledge,\\\S\ref{sec:decomposition}} (C);
-\draw[move] (M) -- node[lab, right]{the wildcard, \S\ref{sec:one-fact}} (MW);
-\draw[move] (MW) -- node[lab, right]{the summing, \S\ref{sec:second-fact}} (MN);
+\draw[move] (M) -- node[lab, right=2pt]{the wildcard, \S\ref{sec:one-fact}} (MW);
+\draw[move] (MW) -- node[lab, right=2pt]{the summing, \S\ref{sec:second-fact}} (MN);
 \draw[move] (T) -- node[lab, above]{route, \S\ref{sec:tools-add}} (C);
 \draw[move] (TP) -- node[lab, above]{route, \S\ref{sec:tools-add}} (CP);
-\draw[move] (T) -- node[lab, left]{wording, \S\ref{sec:tools-add}} (TP);
+\draw[move] (T) -- node[lab, left=2pt]{wording, \S\ref{sec:tools-add}} (TP);
 \end{tikzpicture}}
 \caption{The DABStep arms by what the agent is told, and in which words
 (rows), and how it reaches the agent (columns). Each arrow is one contrast
@@ -194,17 +194,17 @@ deployment; and \mQwen{}, an open-weight model we serve ourselves
 (\texttt{gpt-6-sol} and \texttt{gpt-6-luna} at reasoning effort
 \texttt{medium}; \texttt{qwen3.8-27b} at FP8, temperature~0, seed~0).
 Between
-any two repeats 8 to 14\% of a model's task-arm verdicts change, so the
+any two repeats of an early run of each, 8 to 14\% of the task-arm verdicts change (official view), so the
 repeats measure variance on every model. Four more models ran the ablation
 once each: \mGLM{} (\texttt{glm-5.3-flash}), \mDS{}
-(\texttt{deepseek-v4-flash}), \mSON{} and \mGPT{} (\texttt{gpt-5.6-sol});
+(\texttt{deepseek-v4-flash-0731}), \mSON{} and \mGPT{} (\texttt{gpt-5.6-sol});
 \mDS{} lost 29\%
 of its rows to rate limiting~\cite[``Two harness defects found by a post-hoc code review'']{record} and is reported on its 279 complete tasks.
 Within a run everything but the arm is fixed, and arms ran together within
 each repeat except where a table or the text marks a result as coming from a
 separate run (\appref{app:system}). Table~\ref{tab:coverage} shows which
 model ran which experiment. A final sweep, the \emph{chain sweep}, reran
-the introduction's chain of steps together on each repeated model: every arm on \mLuna{}, the
+the introduction's chain of steps together on each repeated model: twelve arms on \mLuna{}, the
 schema, both emptied and both reworded-contract arms on \mSol{}'s 332 hard tasks, and four
 \mQwen{} arms at caps of 40 and 80 tool calls.
 
@@ -303,7 +303,7 @@ by family, failures included, and \appref{app:predictions}\else The extended ver
 \ref{sec:gaps} & An author (a model session) with the data open recovers two thirds of the facts we removed from a KB that the data can reveal, most often those it shows outright; an author without the data recovers at most one in five & authors & held \\
  & The contract that author writes beats the KB with the facts removed & pooled & held \\
 \ref{sec:lsb-knowledge} & On LiveSQLBench the KB in the prompt beats the bare schema & luna, Qwen & held \\
- & A contract compiled from that KB and looked up beats the same contract pasted & luna & failed \\
+ & A contract compiled from that KB and looked up beats the KB pasted with that contract's SQL & luna & failed \\
  & Corrections written from some tasks' reference answers raise accuracy on tasks they were not written from & luna & failed \\
 \ref{sec:disagreement} & Tasks whose three repeats give different answers are more often tasks a missing fact affects, on both benchmarks & luna, Qwen & held \\
 \midrule

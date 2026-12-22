@@ -4243,7 +4243,9 @@ reasoning effort, provider pin and quantization across all four arms.
 Reconstruction admits an answer into the vote only if DABStep's own grader
 marked that submission correct on that task, then requires a ≥75% plurality
 (median share 0.981). As a direct check, the fee-average template was
-recomputed from the database using the documented matching rule:
+recomputed from the database using the contract's matching rule (null or an
+empty list matches everything; with the manual's null rule alone, 19 of 59
+match):
 **59/59 reconstructed golds reproduce exactly.**
 
 ### The mechanism, on one task (run A)

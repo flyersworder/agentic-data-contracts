@@ -159,17 +159,17 @@ scale experiments add arms of their own, defined where they are used.}
 \toprule
 \tabhead{Model} & \tabhead{Pinned id} & \tabhead{Route} & $k$ \\
 \midrule
-\mSol{} & \texttt{gpt-6-sol} & gateway & 3 \\
-\mLuna{} & \texttt{gpt-6-luna} & gateway & 3 \\
+\mSol{} & \texttt{gpt-6-sol} & LiteLLM proxy & 3 \\
+\mLuna{} & \texttt{gpt-6-luna} & LiteLLM proxy & 3 \\
 \mQwen{} & \texttt{qwen3.8-27b} & self-hosted, FP8 & 3 \\
 \midrule
 \mGLM{} & \texttt{glm-5.3-flash} & OpenRouter, FP8 & 1 \\
 \mDS{} & \texttt{deepseek-v4-flash-0731} & OpenRouter, FP8 & 1 \\
-\mSON{} & Claude Sonnet~5 & gateway & 1 \\
+\mSON{} & Claude Sonnet~5 & LiteLLM proxy & 1 \\
 \mGPT{} & \texttt{gpt-5.6-sol} & OpenRouter & 1 \\
 \bottomrule
 \end{tabular}
-\caption{The seven models. The gateway is an enterprise LiteLLM proxy.
+\caption{The seven models. The self-hosted \mQwen{} was reached through the same proxy.
 \mGLM{} and \mDS{} are the two flash-tier models; \mGPT{} is the
 generation before \mSol{}.}
 \label{tab:models}

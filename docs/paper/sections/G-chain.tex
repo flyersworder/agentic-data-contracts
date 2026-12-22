@@ -2,12 +2,14 @@
 \label{app:chain}
 
 The chain sweep (experiment~8, predictions P86 to P98 in
-\appref{app:predictions}) reran every step of the account on \mLuna{} and some of the steps on the other two repeated models, one sweep per model, three repeats each, with the arms of a sweep run together: twelve arms on \mLuna{} over the 401 tasks, five on \mSol{} over
+\appref{app:predictions}) reran the ablation, both notes and both route
+contrasts on \mLuna{} and some of these on the other two repeated models.
+Each model had one sweep of three repeats, with its arms run together: twelve arms on \mLuna{} over the 401 tasks, five on \mSol{} over
 the 332 hard tasks, and four on \mQwen{} at caps of 40 and 80 tool calls
-over the 401 tasks. The body reports the predicted contrasts
+over the 401 tasks. Intervals in this appendix are 90\%. The body reports the predicted contrasts
 (Sections~\ref{sec:decomposition} to~\ref{sec:delivery}).
-Tables~\ref{tab:chain-gpt} and~\ref{tab:chain-qwen} give every arm, and
-the paragraphs below the estimates fixed in advance without a verdict; they are not predictions. On the two GPT-6 models the
+Tables~\ref{tab:chain-gpt} and~\ref{tab:chain-qwen} give every arm, and the
+paragraphs below give estimates that were fixed in advance without a verdict and are not predictions. On the two GPT-6 models the
 official view gives the same number as the end-to-end view in every line.
 
 \begin{table}[t]
@@ -78,15 +80,15 @@ calls (50 and 90 requests).}
 note lifts more with the other present: the wildcard note by 8.4 points
 alone and 15.1 beside the summing note, the summing note by 25.0 alone and
 31.7 beside the wildcard note, an interaction of 6.7 (90\% interval
-[$-0.5$, $+14.8$]). On the other hard tasks the summing note adds 4.5 and
-4.0, with intervals across zero. The neutral note repeats three sentences of
+[$-0.5$, $+14.8$]). On the other hard tasks the summing note adds 4.5 alone and
+4.0 beside the wildcard note, with intervals across zero. The neutral note repeats three sentences of
 the manual at the summing note's length and place (239 characters against
 238). Measured against it, each note's lift is within a point of its lift
 against \armM{}.
 
 \paragraph{The emptied contract without its rule.} The emptied contract
 keeps one rule, which tells the agent to use the contract's declared fee
-definitions; this arm drops it as well. It removes a rule from the
+definitions; this arm drops it as well. That removes a rule from the
 control, not a fact from the contract, so the evidence still runs one way
 (\appref{app:notes}). On \mLuna{} both emptied contracts sit beside the
 bare schema ($+1.1$, [$-2.7$, $+5.1$], and $+1.3$, [$-3.9$, $+6.4$], on the

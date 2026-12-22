@@ -37,7 +37,7 @@ and the contract: accuracy (\%) on the two parts of the hard tasks and on
 all of them, $k{=}3$, end-to-end unless marked. Within a model the arms
 ran together, except the rows marked $\dagger$, which come from an earlier
 run of \mQwen{}, where the contract scored 77.7, 37.6 and 61.6; \mLuna{}'s
-rows are from the chain sweep. Lifts quoted in the text
+rows are from the chain sweep, \mSol{}'s from a later run than Table~\ref{tab:decomposition}'s. Lifts quoted in the text
 are between arms run together and can differ from differences across a
 $\dagger$ row.}
 \label{tab:facts}
@@ -46,9 +46,9 @@ $\dagger$ row.}
 Section~\ref{sec:decomposition} left two candidates for the lead. This
 section takes the first: it finds what the contract holds that the manual
 does not state, and adds it to the manual one note at a time
-(Table~\ref{tab:facts}). Each note lifts mainly its own part of the
-hard tasks, the first (the wildcard note) the other hard tasks and the
-second (the summing note) the rule-matching ones.
+(Table~\ref{tab:facts}). Each note lifts mainly its own part of the hard
+tasks: the wildcard note the other hard tasks, the
+summing note the rule-matching ones.
 
 
 
@@ -70,22 +70,21 @@ all values of such a field stores an empty list instead. Treat an empty
 list the way the manual treats null: the rule applies to all values of
 that field.''}
 
-\textbf{The note lifts the other hard tasks.} Before the chain sweep it lifts them by 36.3
-points on \mSol{} (65 tasks to 6; 95\% interval over shapes [$+1.6$,
+\textbf{The note lifts the other hard tasks.} Before the chain sweep it lifts them by 36.3 points on \mSol{} (65 tasks to 6; 95\% interval over shapes [$+1.6$,
 $+67.4$]), by 27.1 on \mLuna{} (52 to 7) and by 26.1 on \mQwen{} (48 to 3;
-16.8 official), and it moves the rule-matching tasks by $+0.7$, $+9.0$ and
-$-2.7$ (\mLuna{}'s $+9.0$ is detectable). The other hard tasks
-fall in only 13 shapes, and only \mSol{}'s lift there is detectable over
-them; the task counts are
-lopsided on all three models. For the chain sweep we predicted this lift on \mLuna{}, and it held over shapes: $+28.1$ (63 tasks to 8; Holm
+16.8 official). It moves the rule-matching tasks by $+0.7$, $+9.0$ and $-2.7$
+respectively (\mLuna{}'s is detectable). The other hard tasks fall in
+only 13 shapes, over which only \mSol{}'s lift is detectable; the task counts
+are lopsided on all three models. For the chain sweep we predicted this lift on \mLuna{}, and it held over shapes: $+28.1$ (63 tasks to 8; Holm
 $p{=}0.031$). On the rule-matching tasks the right rules are
-not enough, since their fees still have to be combined: \mLuna{}'s manual
-with the note trails the contract there by 31 points. Over all 401 tasks,
+not enough, since their fees must still be combined: \mLuna{}'s manual
+with the note trails the contract by 31 points. Over all 401 tasks,
 the measure
 fixed in advance, the note recovers 77\% of the contract's lead over the
-manual on \mSol{}, 41\% on \mQwen{} (end-to-end) and 38\% on \mLuna{}, in
-each model's first run with it (on \mSol{} \armMw{} ran apart from the other two arms); we had predicted \mLuna{}'s share between the
-other two, which failed.
+manual on \mSol{}, 41\% on \mQwen{} (end-to-end) and 38\% on \mLuna{}, in each
+model's first run with it (on \mSol{} \armMw{} ran apart from the other two
+arms). Our prediction that \mLuna{}'s share would lie between the other two
+failed.
 
 \subsection{The second fact: the fees of matching rules add up}
 \label{sec:second-fact}
@@ -116,40 +115,39 @@ it is $+42.7$ end-to-end (112 tasks to 4;
 20 shapes to 0) and $+20.9$ official. There \armMw{} reaches the
 tool-call cap on 27.1\% of rule-matching runs and
 \armMws{} on 3.7\%\ifextended. On the 116 tasks where neither arm ran out the lift is
-$+20.7$; on the other 83, where the arm without the note scores 6.0\%, it is
+$+20.7$; on the other 83, where \armMw{} scores 6.0\%, it is
 $+73.5$ (exploratory)\fi. The cap alone does not produce the lift: at a cap of 80 calls,
 reached in under 9\% of either arm's rule-matching runs, the chain sweep
 gives $+43.0$ (official $+25.3$), against $+45.9$ at 40. On the other hard tasks the
 note adds 3.8 points on \mSol{} and 6.5 on \mQwen{}, neither detectable.
 Without the first note, the second lifts \mLuna{}'s rule-matching tasks by
 25.0 points\ifextended, and there the two
-notes together exceed the sum of their separate lifts by 6.7 ([$-0.5$, $+14.8$];
+notes together exceed the sum of their separate lifts by 6.7 (90\% interval [$-0.5$, $+14.8$];
 exploratory; \appref{app:chain})\fi.
 
 \textbf{A note that states nothing new does not lift.} In \mLuna{}'s chain
-sweep a \emph{neutral} note, three sentences of the manual's own fee text
+sweep a \emph{neutral} note, three sentences of the manual's own fee text and
 as long as the second note, moved \armM{} by $-0.2$ hard-task points (90\%
 interval [$-1.8$, $+1.6$]), inside the predicted bound of 5.
 
 On DABStep's own tasks most of the second note's lift is in the shapes of the tasks we had read.
 \ifextended Without the 34 read tasks it is $+19.2$ on \mLuna{} (64 tasks to 4)
 and $+33.9$ on \mQwen{} (78 to 4). \fi Excluding every question shape a
-read task belongs to leaves 105 tasks, on which the lifts are $+4.1$ on \mLuna{}
+read task belongs to leaves 105 rule-matching tasks, on which the lifts are $+4.1$ on \mLuna{}
 ($+6.3$ in the chain sweep) and $+10.8$ on \mQwen{}.
 
 \textbf{The lift holds on total-fee questions DABStep does not ask.} A
-further experiment asks 120 new total-fee questions: 80 new instances of
+further experiment asks 120 new ones: 80 new instances of
 the shapes we had read and 40 in four shapes DABStep does not have.
 Their golds were computed before any run by the contract's own total-fee
 SQL, which sums as the note says and reproduces DABStep's 45 total-fee
 golds. The experiment therefore tests whether the note makes an agent apply
-the convention; the evidence that the benchmark uses the convention is those
-45 golds. On \mLuna{}, where no run reaches the cap, \armMws{} leads
+the convention; those 45 golds are the evidence that the benchmark uses it. On \mLuna{}, where no run reaches the cap, \armMws{} leads
 \armMw{} by 58 points on the new instances and 68 in the new shapes. On
-\mQwen{} it leads by 93 and 92 end-to-end and by 52 and 45 on the official
-view; there the arm without the note scores 0\%, with 200 of its 360 runs at
-the cap. The four predicted task-level tests hold, and the lift appears
-in every shape. The contract stays 6 to 9 points ahead of \armMws{} end-to-end on both models and both sets, with 90\% intervals that exclude zero\ifextended{} (on \mQwen{}'s official view 1.7 and 8.3 on the two sets, with intervals that span zero)\fi; its SQL produced these golds, so that
+\mQwen{}, where \armMw{} scores 0\% with 200 of its 360 runs at the cap, it
+leads by 93 and 92 end-to-end and by 52 and 45 on the official view. The four predicted task-level tests hold, and the lift appears
+in every shape. The contract stays 6 to 9 points ahead of \armMws{} end-to-end on both models and both sets, with 90\% intervals that exclude zero\ifextended{} (on \mQwen{}'s official view 1.7 and 8.3 on the two sets, with
+intervals that span zero)\fi. The contract's SQL produced these golds, so that
 comparison favours it by construction.
 
 \subsection{With both notes most of the lead closes; on two models the
@@ -158,19 +156,20 @@ noted manual ends ahead}
 
 On the hard tasks, where Section~\ref{sec:decomposition} measured the lead,
 the noted manual ends 4.0 points below the contract on \mLuna{} (73.3\%
-against 77.3\%; 90\% interval [$-12.4$, $+5.0$]), where the manual alone
-had been 40.9 below: the two notes recover 90\% of the lead, over the half
-we had predicted for the chain sweep. It ends above
-the contract on \mSol{} (88.0\% against 79.1\%; shape $p{=}0.036$) and on
+against 77.3\%; 90\% interval [$-12.4$, $+5.0$]). The manual alone had been
+40.9 below, so the two notes recover 90\% of the lead; we had predicted over
+half for the chain sweep. The noted manual ends above the contract on \mSol{} (88.0\% against 79.1\%; shape $p{=}0.036$) and on
 \mQwen{} (78.1\% against 63.3\% end-to-end, $p{=}0.016$; 49.1\% against
-44.2\% official, not detectable). The \mSol{} and \mQwen{} comparisons are exploratory. The two parts of the hard tasks differ.
+44.2\% official, not detectable). The \mSol{} and \mQwen{} comparisons are exploratory. The two parts of the hard
+tasks differ.
 
 \emph{On the rule-matching tasks} the outcome depends on the model and the
 scorer. On \mLuna{} the two arms are level (82.6\% and 82.2\%;
-90\% interval over shapes [$-7.1$, $+8.5$]); in an earlier run the
-prediction that the noted manual is not 5 points below the
-contract failed: its interval reached past $-5$, as this one does. On \mSol{} the noted manual leads by 10.4
-points (95\% interval over shapes [$+0.6$, $+22.0$]; an estimate we committed to report, with no prediction attached; $+5.0$, $p{=}0.09$, if answers must match exactly). On \mQwen{} it leads end-to-end (86.1\%
+90\% interval over shapes [$-7.1$, $+8.5$]). In an earlier run the prediction
+that the noted manual is not 5 points below the contract failed: its interval reached past $-5$, as this one does. On \mSol{} the noted manual leads by 10.4
+points (95\% interval over shapes [$+0.6$, $+22.0$]), an estimate we committed
+to report without a prediction; if answers must match exactly, the lead
+is 5.0 ($p{=}0.09$). On \mQwen{} it leads end-to-end (86.1\%
 against 79.6\%) and trails on the official view (45.6\% against 51.6\%),
 neither detectably.
 
@@ -183,8 +182,8 @@ is weak: 38.8\%, against 59.6\% for the manual with the wildcard note
 alone, although the contract holds that fact
 (Section~\ref{sec:plain}).
 
-\textbf{Where the contract falls behind on \mSol{}.} Nearly all of the 10.4
-points are in four question shapes, 34 tasks, that pose a hypothetical:
+\textbf{Where the contract falls behind on \mSol{}.} Nearly all the 10.4
+rule-matching points are in four question shapes, 34 tasks, that pose a hypothetical:
 which card scheme or authorization indicator would cost a merchant least.
 There the noted manual is right in 58 of 102 runs and the looked-up contract in
 none; on the other 165 rule-matching tasks the two are level. \ifextended On the nine
@@ -211,14 +210,15 @@ reasoning in 103 of its 199 rule-matching runs of \armT{}, against 37 on
 \textbf{Adding the two notes to \mQwen{}'s pasted YAML, which already holds
 both facts, lifts it by 18.9 rule-matching points end-to-end and 15.7 on the official
 view, as predicted.} The cap does not explain the lift: the pasted YAML
-reaches it on about 1\% of runs. On \mLuna{} the notes add 7.4 (31 tasks to 8), and the noted manual and the pasted YAML tie, as predicted. The same shows on \mQwen{}'s other hard tasks: the pasted YAML
-holds the wildcard and scores 10 points below the manual with the wildcard
-note, and the looked-up contract 21 below.
+reaches it on about 1\% of runs. On \mLuna{} the notes add 7.4 (31 tasks to 8), and the noted manual and the pasted YAML tie, as predicted. The
+wildcard shows the same gap on \mQwen{}'s other hard tasks: the pasted YAML
+holds it but scores 10 points below the manual with the wildcard note, and the
+looked-up contract 21 below.
 
 Three things can therefore differ between two arms: what is said, how
 plainly and where it is said, and the route by which it arrives. For the
-contract, which states both facts, wording and place alone
-moved \mQwen{} by 17 to 19 points; we did not separate plainness from place, since
-every note sits at the end of the prompt. A comparison
-of routes has to fix the wording first, which the
+pasted contract, which states both facts, wording and place alone
+moved \mQwen{} by 18 to 19 points; we did not separate plainness from place, since
+every note sits at the end of the prompt. A comparison of routes must fix the
+wording first, which the
 next section does.

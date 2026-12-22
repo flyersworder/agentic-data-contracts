@@ -65,12 +65,12 @@ ruled out; the end-to-end estimates favour the paste.} In the looked-up arm
 the two facts appear only
 inside the reworded contract, so the agent reaches them only by lookup; one
 lookup of the fees domain returns both.
-Against its paste it scores $-2.5$ points on \mLuna{} (90\% interval
+Against its paste the looked-up contract scores $-2.5$ points on \mLuna{} (90\% interval
 [$-8.3$, $+3.1$], shape $p{=}0.61$) and $-5.9$ on \mQwen{} end-to-end
 ([$-12.8$, $-0.4$], shape $p{=}0.077$; at the task level 5 tasks to
 30). After Holm correction the predicted bounds hold: they rule out a lookup lead
-of 5 points or more on both models. They do not show equivalence, and they
-do not rule out a loss: both intervals reach below $-5$. For the chain sweep we predicted the bound again and it held on \mLuna{} ($-0.3$, 90\%
+of 5 points or more on both models. They do not show equivalence or rule out a
+loss: both intervals reach below $-5$. For the chain sweep we predicted the bound again and it held on \mLuna{} ($-0.3$, 90\%
 interval [$-3.3$, $+2.4$]) and on \mSol{} ($-2.0$, [$-5.1$, $+0.6$]).
 
 \textbf{The lost lookup runs had fetched the facts.} On the tasks the
@@ -85,13 +85,13 @@ original wording the looked-up contract led its paste by 10.1 points on
 \mLuna{} ($-0.7$; 15 tasks to 18). We had predicted both outcomes.
 Rewording lifts the looked-up contract by 4.5 points on \mLuna{} and 4.7 on
 \mQwen{}, short of the detectable lift we had predicted for \mQwen{} (shape
-$p{=}0.059$; over tasks 32 to 10), and it lifts the paste more, by 8.5 and
-17.6 points; in the chain sweep the paste's lift on \mLuna{} was 7.4, short
+$p{=}0.059$; over tasks 32 to 10). It lifts the paste more, by 8.5 and 17.6
+points; in the chain sweep the paste's lift on \mLuna{} was 7.4, short
 of the detectable lift we had predicted (90\% interval [$+0.7$, $+14.9$]; Holm $p{=}0.058$). In the run that held both wordings, \mQwen{}'s route contrast is $+7.0$
 with the original and $-5.9$ with the reworded (interaction over shapes
 $p{=}0.016$, exploratory).
 
-\textbf{It also changes with the scorer.} On \mQwen{}'s official view
+\textbf{The sign also changes with the scorer.} On \mQwen{}'s official view
 the reworded contract looked up is ahead of its paste by 7.5 points. Over
 shapes that is not detectable ($p{=}0.19$); over tasks it is (78 to 42,
 $p{=}0.001$). Answer format can produce
@@ -100,19 +100,20 @@ earlier run with notes in both routes the looked-up arm gave the value
 alone in 67\% of its answers that were right end-to-end, and the paste in
 59\%\fi~\cite[``Exact-match sensitivity of the form and route effects'']{record}.
 
-\textbf{On the other hard tasks the route estimates point in opposite directions.}
-On the other 133 hard tasks lookup is ahead of the paste on
-\mLuna{}, by 8.3 points with the reworded contract\ifextended{} (34 tasks to 10)\fi{} and by 8.8 and 8.5 with
+\textbf{On the 133 other hard tasks the route estimates point in opposite
+directions.} Lookup is ahead of the paste on \mLuna{}, by 8.3 points with the reworded contract\ifextended{} (34 tasks to 10)\fi{} and by 8.8 and 8.5 with
 the original in two runs\ifextended{} (34 to 8 and 29 to 12)\fi, and by
 3.8 (reworded) and 2.3 (original) in the chain sweep, where \mSol{}'s routes tie. On \mQwen{}
 it is behind, by 13.5 points end-to-end with the reworded contract\ifextended{} (25 tasks
-to 51)\fi{} and by 11.0 and 9.8 with the original. None is detectable over the 13 shapes (every $p{\geq}0.23$); outside the
-chain sweep each is over tasks ($p{<}0.02$), so we treat them as hypotheses; the bound above covers
+to 51)\fi{} and by 11.0 and 9.8 with the original. None is detectable over the
+13 shapes (every $p{\geq}0.23$), though outside the chain sweep each is over
+tasks ($p{<}0.02$). We therefore treat them as hypotheses; the bound above covers
 the rule-matching tasks only.
 
 In sum, with the wording matched no predicted contrast found lookup ahead on the rule-matching tasks, and on \mQwen{} the estimate changes sign
 with the wording and with the scorer. The comparisons of
 Sections~\ref{sec:gaps}, \ref{sec:lsb-knowledge} and~\ref{sec:scale}, which
-paste and look up one text, find no lookup lead either, the first within one point, the second within 4 and the last near the ceiling.
+paste and look up one text, find no lookup lead either: the first within one
+point, the second within 4, and the last with accuracy near the ceiling.
 These results, from three models, one contract and one bundle of changes,
 do not bound what delivery can do elsewhere.

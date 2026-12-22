@@ -3,12 +3,11 @@
 \section{What Lookup Still Buys}
 \label{sec:buys}
 
-With the knowledge equal, lookup showed no detectable accuracy lead on
+With the knowledge equal and plainly worded, lookup showed no detectable accuracy lead on
 DABStep's rule-matching tasks, the gaps questions or LiveSQLBench
 (Sections~\ref{sec:delivery} and~\ref{sec:authoring}).
 This section measures what else it buys: lower cost and more capacity as
-the contract grows, and a log of what each run fetched (the log analysis
-is exploratory).
+the contract grows, and a log of what each run fetched (its analysis is exploratory).
 
 
 
@@ -72,22 +71,20 @@ at all, fail. This is an easy regime (each question names its
 metric, and the padding is other databases under distinct names), not a
 test of context rot~\cite{nolima,context-rot}.
 
-\textbf{Cost and capacity are where the routes differ.} At one database the
-paste costs no more on the GPT-6 models: its prompt is cached, and it
-takes
-fewer turns\ifextended{} (2.7 and 3.8, against lookup's 5.1)\fi. From 2x on, lookup is
-cheaper on the GPT-6 models. At 4x, as predicted, it is cheaper\ifextended{} on 58 of 60 questions on \mLuna{} and
+\textbf{Cost and capacity are where the routes differ.} On the GPT-6 models
+the paste costs no more at one database: its prompt is cached, and it takes
+fewer turns\ifextended{} (2.7 and 3.8, against lookup's 5.1)\fi. From 2x on,
+lookup is cheaper. At 4x, as predicted, it is cheaper\ifextended{} on 58 of 60 questions on \mLuna{} and
 all 60 on \mSol{} ($p{<}10^{-10}$ on each),\fi{} by a factor
 of 1.7 to
 2.4, and at 22 databases by 6.4 on \mLuna{}. Beyond 4x the pasted
 YAML does not fit \mQwen{}'s window, while its lookup arm scores 100\%
 at 22 databases. At 4x on the GPT-6 models prose is a cheaper paste than
-YAML: the same knowledge as a prose KB costs about 1.1 times what lookup does,
-and
-at 22 databases its prompt, about 99k tokens, still fits \mQwen{}'s
-window. On \mQwen{} at 22 it lost no accuracy\ifextended{} (100\% against 97.2\% at 1x, no run of 180
-lost; upper end of the exact 95\% interval on runs lost 2.0\%)\fi{} and paid in input: 920k
-tokens a run
+YAML: the same knowledge as a prose KB costs about 1.1 times what lookup does.
+At 22 databases the prose prompt, about 99k tokens, still fits \mQwen{}'s
+window. There it lost no accuracy\ifextended{} (100\% against 97.2\% at 1x, no run of 180
+lost; upper end of the exact 95\% interval on runs lost 2.0\%)\fi{} but paid
+in input: 920k tokens a run
 summed over its
 turns, against 133k for lookup, as predicted\ifextended; lookup used fewer on all 60 questions
 ($p{<}10^{-10}$)\fi.\ifextended{} Lookup's cost grows slowly because the padding enters
@@ -102,9 +99,9 @@ records which definitions the agent fetched before it wrote a query: what
 was read, not provenance in the database
 sense~\cite{buneman-provenance}. In the scale experiment the final SQL contains
 a looked-up metric's expression verbatim in 87 to 98\% of the three
-models' lookup runs\ifextended{} (91\% of \mLuna{}'s, 98\% of \mSol{}'s
-and 87\% of \mQwen{}'s; 174 to 180 of each cell's 180 runs kept a
-trace). A departure does
+models' runs that looked a metric up\ifextended{} (91\% of \mLuna{}'s, 98\% of \mSol{}'s
+and 87\% of \mQwen{}'s 485). Another 385 \mQwen{} runs looked up none, and all
+were right; 174 to 180 of each cell's 180 runs kept a trace. A departure does
 not mark a wrong answer: there, every run that departed from its looked-up
 formula was right\fi. The log can point to where an error may come
 from: of the gaps experiment's 175 wrong answers from looked-up contracts,

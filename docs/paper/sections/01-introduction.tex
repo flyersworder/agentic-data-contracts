@@ -21,26 +21,21 @@ fetch it before writing SQL, and a narrowed table surface), and the
 comparison credits the bundle with whatever either part adds. Knowledge is
 written once per domain and often exists already, in a vendor manual or a
 data dictionary; delivery is engineering. A practitioner deciding where
-to spend needs to know which of the two bought the gain.
+to spend must know which of them bought
+the gain.
 
 This paper evaluates one such layer with the knowledge held equal: before
-any comparison, we make the layer and its baseline state the same facts
-in the same words. In the four settings we tested (two public benchmarks
-and two experiments on constructed questions), delivering that knowledge
-through the layer's lookup tools then shows no detectable end-to-end
-accuracy lead (Section~\ref{sec:grading}) over pasting it into the prompt.
-Where we had fixed a bound in advance, a lead of 5 points is ruled out; in
-the other three settings the routes score within 4 points of each other. Plain wording is part of the condition: with our contract's
-original wording, lookup led its paste by 10 points on one model. Lookup
-buys lower cost and more capacity as the knowledge grows, and a
-log of what was fetched. Where
-the knowledge differed, the confound was large. On
-DABStep~\cite{dabstep} our layer leads the benchmark's own documentation by
-20 to 41 points on the hard tasks, and two notes added to that
-documentation, six sentences stating two facts it omits, close 90\% of the
-lead on one model and all of it on two others. That case is one fee
-procedure, and its pattern did not recur on the second benchmark, where the
-missing knowledge seems specific to each task. Prior work has measured the
+comparing routes, we make the layer and its baseline state the same facts
+in the same words. Delivering that knowledge through the layer's lookup
+tools then shows no detectable end-to-end accuracy lead
+(Section~\ref{sec:grading}) over pasting it into the prompt in any of four
+settings: two public benchmarks and two experiments on constructed
+questions. Where the knowledge differed, the confound was large. On
+DABStep~\cite{dabstep}, two notes stating facts that the benchmark's
+documentation omits close most or all of our layer's lead over it. That case
+is one fee procedure, and its pattern did not recur on the second benchmark.
+
+Prior work has measured the
 value of documentation~\cite{bird,kaggledbqa,sequeda-kg} and compared long
 context with retrieval for the same
 material~\cite{chung-long-context,death-schema-linking,rag-or-long-context}
@@ -87,18 +82,18 @@ contract we wrote for DABStep holds both facts; the manual states neither.
 
 Our instrument is a \emph{data contract}: a
 declarative artifact, two YAML files, that keeps a domain's semantics apart
-from the tools that serve and enforce them, so that it can be emptied of
+from the tools that serve and enforce them. It can therefore be emptied of
 its knowledge, given extra facts in fixed words, and delivered in the prompt
 or behind lookup tools (Section~\ref{sec:arms}). On DABStep we ran seven
-models, three of them with three repeats; a last sweep reran every step on
-one of the three and several steps on the other two. On
+models, three of them with three repeats; a last sweep reran the ablation, both notes and
+both route contrasts on one of the three and several of these on the other two. On
 LiveSQLBench~\cite{livesqlbench} and on constructed questions we compare
 the same knowledge pasted and looked up, ask how often documentation leaves
 an answer open, and study authoring and scale. We made 98 predictions, fixing each with its test in a commit before its
 run or analysis, with one exception (Section~\ref{sec:prereg}); 56 held, 30 failed and 12 had other
 outcomes. Below, ``as predicted'' always refers to one of them
 (Table~\ref{tab:predicted}), and ``exploratory'' marks a comparison chosen
-after the data were seen. The account has six steps: 1 to 3 work through the DABStep lead, and 4 to
+after the data were seen. Steps 1 to 3 below work through the DABStep lead; steps 4 to
 6 compare routes with the knowledge equal and ask what holds beyond
 DABStep.
 
@@ -161,7 +156,7 @@ prompt by 20 to 41 points on the benchmark's hard tasks, on the three models
 run three times (Section~\ref{sec:decomposition}). Both describe the same
 domain, so the lead looks like delivery.
 
-\textbf{2. The emptied contract does not reproduce it}
+\textbf{2. The emptied contract does not reproduce the lead}
 (Section~\ref{sec:decomposition}). With its descriptions and SQL
 definitions emptied and its tools, instruction and rules kept, the contract
 scores 26 to 50 hard-task points below the full one on seven models. The
@@ -171,19 +166,18 @@ the rule dropped. Measured from the bare schema instead, the full contract leads
 29 to 45 points.
 
 \textbf{3. Two notes that state facts the manual omits suffice to close
-most of it} (Section~\ref{sec:knowledge}; Figure~\ref{fig:reveal}). Each
-note lifts mainly its own part of the hard tasks (a split that is itself
-exploratory). The wildcard note lifts the 133 outside the
+most of the lead} (Section~\ref{sec:knowledge}; Figure~\ref{fig:reveal}). Each
+note lifts mainly its own part of the hard tasks (an exploratory split). The wildcard note lifts the 133 tasks outside the
 \emph{rule-matching} subset (Section~\ref{sec:benchmarks}) by 26 to 36
 points; the summing note, written after we read 34 failures, lifts the 199
-inside it by 20 to 46, as predicted. Together they close 90\% of \mLuna{}'s lead, where we had
-predicted over half, leaving the noted manual 4 points below the
-contract where the manual had been 41 below. On \mSol{} and \mQwen{} the
+inside it by 20 to 43, as predicted. Together they close 90\% of the lead on \mLuna{}, where we had
+predicted over half, leaving the manual 4 hard-task points below the
+contract instead of 41. On \mSol{} and \mQwen{} the
 noted manual ends above the contract (exploratory; not detectably under DABStep's official scorer on \mQwen{}). Further predictions held. A note of
 the same length that states nothing new moves \mLuna{} by 0.2 points. On 120
-new total-fee questions the summing note lifts \mLuna{} by 58 and 68 points. And
-doubling \mQwen{}'s cap of 40 tool calls, which it often reached without the note,
-moves the note's lift from 46 to 43. Two cautions remain. The notes
+new total-fee questions the summing note lifts \mLuna{} by 58 points on the templates we had read and 68 on new ones. And
+doubling \mQwen{}'s cap of 40 tool calls, which it often reached without the summing note,
+moves that note's lift from 46 to 43 points. Two cautions remain. The notes
 show what suffices, not what the lead consists of: no arm removes the facts
 from the contract. And on DABStep's own tasks most of the summing note's
 lift is in the question templates of the failures we read.
@@ -193,35 +187,35 @@ on the rule-matching tasks} (Sections~\ref{sec:plain}
 and~\ref{sec:delivery}). The
 contract holds both facts, yet on \mQwen{} its YAML pasted into the prompt
 scores 16.6 rule-matching points below the noted manual, and appending the
-two notes to it gains 18.9, as predicted. With the contract reworded to
+two notes to that YAML gains 18.9, as predicted. With the contract reworded to
 state the two facts in the notes' words, the bounds we had predicted hold:
 an end-to-end lookup lead of 5 points or more over pasting is ruled out on
-the rule-matching tasks, on three models, and a loss is not. The result depends on wording and scorer. On \mQwen{} lookup led by 10 points with the
-original wording, as predicted, and with the reworded one DABStep's
-official scorer, which also grades answer format, still puts it ahead in
-estimate. On the other hard tasks the routes differ by up to 14 points, in
+the rule-matching tasks, on three models; a loss is not ruled out. The result depends on wording and scorer. On \mQwen{} lookup led by 10 points with the
+original wording, as predicted. With the reworded one, DABStep's
+official scorer, which also grades answer format, still puts lookup ahead over
+tasks, but not detectably over question shapes. On the other hard tasks the routes differ by up to 14 points, in
 opposite directions on \mLuna{} and \mQwen{} and not detectably.
 
 \textbf{5. Beyond DABStep: no lead where the knowledge was equal, and no
 second pair of facts} (Section~\ref{sec:authoring}). On LiveSQLBench the
 baseline already holds the knowledge: each database ships a knowledge base,
 which lifts two models by 14 to 16 points over the bare schema. A contract
-a model compiled from it adds nothing detectable: looked up, it scores within 4 points of the
-knowledge base pasted (a bound not fixed in advance). The DABStep
+that a model compiled from it adds nothing detectable: looked up, it scores within 4 points of the
+pasted knowledge base (a bound not fixed in advance). The DABStep
 pattern, a few facts shared by many tasks, did not recur. Two model raters
 who saw the reference answers find that LiveSQLBench's documentation leaves the
 answer open on 132 of 302 tasks, but corrections written from 27 tasks did
 not detectably carry to 28 others. In constructed tests an author model
 with the data open recovered most hidden encodings, like DABStep's first
-fact, and never the one hidden convention. Without reference answers,
-disagreement between repeated runs is enriched in the affected tasks.
+fact, but never the one hidden convention. Repeated runs
+disagree more on tasks a missing fact affects, a signal that needs no reference answers.
 
 \textbf{6. What lookup still buys} (Section~\ref{sec:buys}). On constructed
 questions over 1 to 22 databases accuracy does not separate the routes. With
-one database's contract the pasted YAML is as cheap or cheaper on the GPT-6
-models; with four it costs 1.7 to 2.4 times as much as lookup; beyond four
-it no longer fits \mQwen{}'s window, though the same knowledge as prose does;
-and lookups leave a log of which definitions each run fetched.
+one database's contract the pasted YAML is as cheap as lookup or cheaper on the GPT-6
+models; with four it costs 1.7 to 2.4 times as much. Beyond four
+it no longer fits \mQwen{}'s window, though the same knowledge as prose does.
+Lookups also leave a log of which definitions each run fetched.
 
 The study evaluates one contract, ours, in one harness, and its large
 confound is one fee procedure. It does not
@@ -234,11 +228,11 @@ capacity and the log where accuracy does not separate them.
 
 \textbf{Contributions.} (1)~Knowledge-equal comparisons of one context
 layer in four settings: no detectable end-to-end
-accuracy lead for lookup over the same text pasted, bounded at 5 points where we had fixed a bound. (2)~A worked case of the confound: a lead of 20 to 41
-points on DABStep that two stated facts suffice to close. (3)~The protocol:
+accuracy lead for lookup over the same text pasted, with a lead of 5 points ruled out on DABStep's rule-matching tasks. (2)~A worked case of the confound: a lead of 20 to 41
+points on DABStep that two stated facts suffice to close. (3)~The protocol, and where each control fell short:
 a hollow control
 (the layer emptied, its tools kept), facts as notes in fixed words beside a
-note that states nothing new, and the same words pasted or looked up, and where each control fell short. (4)~What DABStep's manual
+note that states nothing new, and the same words pasted or looked up. (4)~What DABStep's manual
 and LiveSQLBench's knowledge bases leave open. (5)~The harness,
 contracts, result rows, predictions and transcripts (all but LiveSQLBench's
-own tasks and correction-arm rows, and 208 runs whose transcripts were lost in a restart).
+own tasks and correction-arm rows, the pilots and leaderboard sweeps, and 208 runs whose transcripts were lost in a restart).

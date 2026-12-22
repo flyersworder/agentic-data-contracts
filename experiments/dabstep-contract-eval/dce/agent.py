@@ -1104,7 +1104,7 @@ def _litellm_anthropic_agent(
     """Build the agent for a `route="litellm_anthropic"` model.
 
     A SECOND WIRE PROTOCOL, NOT A SECOND BASE URL. These models are Anthropic
-    models reached through an enterprise LiteLLM gateway, and they are
+    models reached through a LiteLLM gateway, and they are
     built on `AnthropicModel` (the Messages API) rather than `OpenAIChatModel`.
     The gateway does expose an OpenAI-compatible `/v1/chat/completions` route
     that works, and taking it would have been a one-line change — it was
@@ -1155,11 +1155,11 @@ def _litellm_anthropic_agent(
                 anthropic_client=AsyncAnthropic(
                     api_key=api_key,
                     base_url=base_url,
-                    # The gateway is an internal host behind the enterprise CA,
+                    # The gateway's host is behind a private CA,
                     # which is not in certifi's store — so an unconfigured
                     # client fails with "unable to get local issuer
                     # certificate". `SSL_CERT_FILE` (certifi's bundle
-                    # concatenated with the enterprise root) is the documented
+                    # concatenated with the private root) is the documented
                     # setup; see README. Not disabling verification: this
                     # request carries a live gateway key.
                     #
@@ -1247,7 +1247,7 @@ def _litellm_anthropic_agent(
 #: this set to `false` did the same. Sending `true` overrides the gateway pin
 #: and the reasoning comes back in `reasoning_content` (450/327/329 characters
 #: over three requests, across all three replicas). An earlier note in this
-#: team's records said the gateway overrode request-level `enable_thinking`
+#: repo's records said the gateway overrode request-level `enable_thinking`
 #: outright; that is no longer true, and it was re-measured rather than
 #: inherited.
 #:
@@ -1264,7 +1264,7 @@ def _litellm_openai_agent(*, model: str, system_prompt: str, tools: list, retrie
     """Build the agent for a `route="litellm_openai"` model.
 
     A THIRD ROUTE, AND THE ONE WITH THE FEWEST GUARANTEES. This is the same
-    enterprise LiteLLM gateway `_litellm_anthropic_agent` talks to, but its
+    LiteLLM gateway `_litellm_anthropic_agent` talks to, but its
     OpenAI-compatible `/v1/chat/completions` route, serving a self-hosted vLLM
     deployment. It is the same WIRE PROTOCOL as the OpenRouter path — hence
     `OpenAIChatModel` — reached through a plain `OpenAIProvider` instead, which
@@ -1314,7 +1314,7 @@ def _litellm_openai_agent(*, model: str, system_prompt: str, tools: list, retrie
                 base_url=f"{base_url.rstrip('/')}/v1",
                 api_key=api_key,
                 # Same CA story as the Anthropic route, same fix: the gateway
-                # is an internal host behind the corporate CA, which is not in
+                # is a host behind a private CA, which is not in
                 # certifi's store, and `SSL_CERT_FILE` is what makes httpx see
                 # it. Not disabling verification -- this request carries a live
                 # gateway key. See README.

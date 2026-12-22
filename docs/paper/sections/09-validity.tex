@@ -6,8 +6,7 @@
 \paragraph{One procedure, one warehouse.} Both facts concern one procedure,
 DABStep's fee matching, in one warehouse. The
 constructed questions
-add six pieces of knowledge in three databases, but they are ours, and complete prose carries
-them at the ceiling. On LiveSQLBench open choices are common, but
+add six pieces of knowledge in three databases, but they are ours and, with complete prose, sit at the ceiling. On LiveSQLBench open choices are common, but
 stating them was not shown to recover accuracy beyond the tasks they were
 written from (Section~\ref{sec:lsb-knowledge}). We did not use EntSQL,
 DataSpace or BI-Bench: they give nearly every task its own document, so
@@ -33,20 +32,18 @@ plainly and where it says it (Section~\ref{sec:plain}); the neutral note
 rules out length and place on \mLuna{} only.
 
 \paragraph{The controls are not clean.} The emptied contract keeps a rule
-and the metric names, and \mSol{} abstains under it; dropping the rule lowered the rate by under a third
+and the metric names, and \mSol{} abstains under it; dropping the rule lowered abstention by under a third
 (Section~\ref{sec:decomposition}). The cap on tool
 calls binds on \mQwen{} and three single-run models in arms without the
-contract (Section~\ref{sec:models}). \mQwen{}'s lead and second-note lift
-hold at twice the cap; the single-run models were not rerun.
+contract (Section~\ref{sec:models}). On \mQwen{} the contract's lead and the second note's lift hold at twice the cap; the single-run models were not rerun.
 
 \paragraph{Provenance of the original contract.} The golds existed an
 hour before the contract's first freeze, in the same working tree
 (\appref{app:golds}); we can show the rule against consulting them, not
-that it was kept. The automated compile of
+that it was kept. As a partial check, the automated compile of
 Section~\ref{sec:better-compile}, made without the golds, found the
-wildcard encoding and the overlap of rules in the data, a partial
-check. The development history that records the timeline is available
-to reviewers on request.
+wildcard encoding and the overlap of rules in the data. The development history recording the timeline is available
+on request.
 
 \paragraph{Scoring views and graders.}\label{sec:threats-golds} Three of \mQwen{}'s comparisons
 change sign between the official and end-to-end views: the step from \armS{} to \armH{}
@@ -61,29 +58,30 @@ the gold, and their plan was committed only with the results. Raters from
 two other model families re-rated both label sets under a plan committed
 first. Their agreement with the Opus raters is near the pair's own
 on the rule-matching labels ($\kappa$ 0.84 to 0.93, against 0.89) and lower
-on the open-choice labels (0.64 to 0.75, against 0.79), and the earlier subset results hold on their labels with one exception that keeps its sign~\cite[``Cross-family blind ratings (2026-10-23)'']{record}. A non-author human, blind to the
-labels, rated 20 LiveSQLBench tasks and matched the Opus pair on 14 of the 16 where the pair agrees, and called settled the other two and the four the pair split on (a check not fixed in advance); no human rated the
-rule-matching
-labels.
+on the open-choice labels (0.64 to 0.75, against 0.79). The
+earlier subset results hold on their labels with one exception that keeps its sign~\cite[``Cross-family blind ratings (2026-10-23)'']{record}. A non-author human, blind to the
+labels, rated 20 LiveSQLBench tasks (a check not fixed in advance), matched the Opus pair on 14
+of the 16 where the pair agrees, and called the other six settled, including
+the four the pair split on. No human rated the rule-matching labels.
 
 \paragraph{Dependence, variance and multiplicity.}\label{sec:power}
 The knowledge step, \mSol{}'s deficit with
 the emptied contract and the second note's lift survive clustering by
 question shape; the gaps experiment's gain does not survive clustering by
-gap (Section~\ref{sec:gaps}). The order of the first
-note's shares of the lead and the sign of \mQwen{}'s step from \armS{} to
+gap (Section~\ref{sec:gaps}). The models' order by the first
+note's share of the lead and the sign of \mQwen{}'s step from \armS{} to
 \armH{} are not
 established over shapes. A near-replicate of \mGLM{}'s contract arm
 disagreed with the original on 94 of 401 tasks, so the four single runs
 are read only through paired tests. Beyond the Holm corrections of
-Section~\ref{sec:prereg}, Bonferroni over the 57 predictions made before the reworded-contract experiment keeps every directional prediction that held by a task-level test
+Section~\ref{sec:prereg}, Bonferroni over the 57 predictions before the reworded-contract experiment keeps every directional prediction that held by a task-level test
 but one, which fails marginally\ifextended{} (P22, \appref{app:details})\else{} and is reported only in the extended version\fi. The later
 tests\ifextended{} (the token comparison at 22 databases, the new questions, \mSol{}'s
 second-note lift, the disagreement tests and the chain sweep's tests)\fi{}
 survive Bonferroni over all 98 at the task level.
 Over shapes, \mQwen{}'s lookup lead with the original contract ($p{=}0.02$)
 would not survive it, nor would the chain sweep's first-note lift on
-\mLuna{} ($p{=}0.016$) and lead at 80 calls on \mQwen{} ($p{=}0.004$). \ifextended Exploratory results with $p$ between 0.001 and 0.05 should be read as hypotheses.\fi
+\mLuna{} ($p{=}0.016$) or its contract lead on \mQwen{} at 80 calls ($p{=}0.004$). \ifextended Exploratory results with $p$ between 0.001 and 0.05 are hypotheses.\fi
 
 \paragraph{Scope.} One harness, ours, runs every arm, and both
 benchmarks' schemas fit in a context window; where they do not,
@@ -91,12 +89,11 @@ retrieval is needed and the delivery result may not
 transfer~\cite{death-schema-linking,spider2}. No arm retrieves from the
 original documentation. Every arm writes SQL, so an executable semantic layer's
 pre-computed metrics are untested. \ifextended Temperature is 0 for \mGLM{}, \mDS{} and
-\mQwen{}; the other models' endpoints reject the setting. \fi{}The experiment record reports three harness defects, one of which handicapped \mGLM{}'s lookup arms~\cite[``Two harness defects found by a post-hoc code review''; ``A library defect the transcripts exposed'']{record}, and how often runs wrote to their database copy~\cite[``Governance: the ungoverned arms write to the warehouse'']{record}.
+\mQwen{}; the other models' endpoints reject it. The experiment record reports three defects, two in the harness and one in the library that handicapped \mGLM{}'s lookup arms~\cite[``Two harness defects found by a post-hoc code review''; ``A library defect the transcripts exposed'']{record}, and how often runs wrote to their database copy~\cite[``Governance: the ungoverned arms write to the warehouse'']{record}.\fi
 
 \paragraph{Our interest.} We wrote the library we evaluate, and report
 where it does not help: the noted manual outscores it on the hard
 tasks on \mSol{} and \mQwen{}; lookup shows no end-to-end
 lead on the rule-matching tasks once the contract is reworded; and at one
 database the paste costs no more.
-Both benchmarks are public,
-and we did not measure contamination.
+Both benchmarks are public; we did not measure contamination.

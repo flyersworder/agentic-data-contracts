@@ -1,24 +1,24 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-Context layers are evaluated with and without the layer, which credits
-their delivery with whatever knowledge they add. We held the knowledge
-equal for one layer. In four settings, two benchmarks and two experiments on constructed questions, looking the knowledge up then showed no detectable end-to-end accuracy lead over pasting the same text: a lead of 5 points or more is ruled out on
-DABStep's rule-matching tasks on three models, a loss is not, and on
+Context layers are evaluated with and without the layer, so their
+delivery is credited with whatever knowledge they add. We held the knowledge
+equal for one layer. In four settings, two benchmarks and two experiments on constructed questions, looking the knowledge up showed no detectable end-to-end accuracy lead over pasting the same text. On
+DABStep's rule-matching tasks an end-to-end lead of 5 points or more is ruled out on three models, and a loss is not; on
 LiveSQLBench the compiled contract stayed within 4 points of the
 documentation it came from. As a contract grows, lookup costs less than the
 paste and fits where the pasted YAML does not; at any size it leaves a log
 of what each run fetched. One case shows how large the confound can be. On DABStep our
 contract led the pasted manual by 20 to 41 hard-task points on three models.
-Two facts the manual does not state, an encoding the data shows and a
-convention someone has to decide and state, closed 90\% of the lead on one
-model when added as notes and left the noted manual above the contract on
-the other two (exploratory). Wording counted as well: the contract held both facts, and
+Added as notes, two facts the manual does not state (an encoding the data shows and a
+convention someone has to decide and state) closed 90\% of the lead on one
+model and left the noted manual above the contract on
+the other two (exploratory). Wording also counted: the contract held both facts, and
 two notes appended to its pasted text still gained 19 rule-matching points on one model. The case has limits: it is one fee procedure, and the notes show only what
 suffices, since no arm removes the facts from the contract. The
 pattern did not recur on LiveSQLBench, whose documentation
-leaves the reference answer open on 132 of 302 tasks by two model raters, in ways that seem specific to each task. The protocol, a hollow control,
-facts added as notes in fixed words, and the same words by two routes, can
+leaves the reference answer open on 132 of 302 tasks by two model raters, in ways that seem specific to each task. The protocol (a hollow control,
+facts added as notes in fixed words, and the same words by two routes) can
 be run on other layers.
 
 \ifextended
@@ -44,7 +44,9 @@ DataAgentBench runs are attached to the releases tagged
 SHA-256 digests, and the last three
 are archived as \url{https://doi.org/10.5281/zenodo.23598749}. The
 DataAgentBench transcripts are derived from that benchmark and are not
-covered by the archive's CC~BY~4.0 license. The 2026-12 release holds the
+covered by the archive's CC~BY~4.0 license. Transcripts of smoke and pilot runs and of the two
+leaderboard sweeps (\appref{app:golds}) are not released.
+The 2026-12 release holds the
 three latest runs (the new questions, \mSol{}'s run with both notes and the
 chain sweep). 208 of the 118{,}434 rows in
 the 2026-10, 2026-11 and 2026-12 releases have no transcript, because a pod restart lost the

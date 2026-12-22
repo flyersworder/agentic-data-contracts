@@ -1,8 +1,6 @@
 # Paper 1 — plan
 
-**Status:** in preparation. Focus is Paper 1 and its arXiv preprint. A second
-paper carrying the enterprise-deployment lessons is deferred until quantitative
-disclosure is cleared — see [Paper 2](#paper-2-deferred).
+**Status:** in preparation. Focus is the arXiv preprint.
 
 ## Target
 
@@ -327,8 +325,8 @@ DABStep's documentation-bound difficulty).
 
 ## Panel revision: Qwen 3.8 replaces Qwen 3.6 (2026-09-24)
 
-**Recorded before any Qwen 3.8 run.** The k=3 gateway panel in
-[`paper/README.md`](paper/README.md) named Qwen 3.6 27B. It now names
+**Recorded before any Qwen 3.8 run.** The k=3 panel plan, then in
+`paper/README.md` (commit 034e89b), named Qwen 3.6 27B. It now names
 **Qwen 3.8 27B, k=3, all four arms, three fresh runs.** GPT-5.6 luna is
 dropped from the panel.
 
@@ -652,7 +650,7 @@ like it was patching.
 figures, `make check` clean at 20 pages. The list below is what was done.
 
 A fourth full sweep landed via PR #92: `claudesonnet5`, 401 tasks x 4 arms,
-over an enterprise LiteLLM gateway fronting Bedrock EU, $164.75, zero harness
+over a LiteLLM proxy fronting Bedrock EU, $164.75, zero harness
 failures. `FINDINGS.md` carries it in full as run D. This section records the
 decision on the paper.
 
@@ -790,21 +788,3 @@ experiment because a reviewer asked. If v1 is already up, this is the v2, and
 the PVLDB submission uses it. Either way the FINDINGS integration is done and
 the paper edit is one focused pass over ten sections plus the figure script,
 with `make check` gating the wider tables.
-
-## Paper 2 (deferred)
-
-An experience report on deploying governed agentic SQL against a dialect no
-parser models: the parse/emit asymmetry, template assembly instead of SQL
-generation, honest degradation to `unverified_compliance`, and a framework
-migration forced by operations.
-
-**It becomes a paper only if quantitative disclosure is cleared** (contracts
-in use, tables covered, error-rate change). Without numbers it is an
-architecture description and a reviewer will say so — in which case the
-material belongs in a practitioner talk or a written case study, which reaches
-the adopting audience better anyway and clears far more easily.
-
-Keep the two questions disjoint so neither can be called redundant:
-**Paper 1 asks whether it works and which part does the work; Paper 2 asks
-what it takes to run it.** Paper 2 cites Paper 1 for the mechanism and spends
-its pages on the deployment.

@@ -10,14 +10,14 @@ distinct names: the regime in which long prompts are known to hold up
 
 \paragraph{The scorer's sign and \texttt{DISTINCT}.} \mQwen{} states its working before
 its answer, which the official DABStep scorer marks wrong; we report the
-end-to-end view beside it, and in the second-fact run the order of the arms
+end-to-end view beside the official view, and in the second-fact run the order of the arms
 changes between the two views. The vendored DABStep scorer also ignores the
 sign of a number: on nine fee-change questions with negative golds, 114
 official verdicts and 43 end-to-end ones credit an answer of the wrong
 sign, mostly in \mQwen{}'s baseline arms. Re-grading with the sign enforced
 changes no prediction's outcome; over all tasks it moves \mQwen{}'s
 step from \armS{} to \armH{} from $-4.3$ to $-3.4$ points (official) and from $+0.2$ to
-$+1.2$ (end-to-end), and we keep the official verdicts. LiveSQLBench's official
+$+1.2$ (end-to-end). We keep the official verdicts. LiveSQLBench's official
 rules strip every \texttt{DISTINCT} from both answer and gold, which leans
 against the compiled contracts' \texttt{IS DISTINCT FROM}; grading without
 the stripping moves each arm by under two points and no outcome. DABStep's
@@ -27,14 +27,15 @@ arms of the officially graded pair.
 \paragraph{Multiplicity.} Apart from Holm over four predictions of the reworded-contract
 experiment and Holm within each chain sweep (over its directional
 predictions, five on \mLuna{} and two on \mQwen{}), we apply no multiplicity
-correction across the 98. A
-Bonferroni correction over the 57 predictions of the experiments before the reworded-contract experiment (P1 to P57) keeps every directional one that held by
-a test at the task level, the unit fixed for them, except P22, marginally;
+correction across the 98 predictions. A
+Bonferroni correction over P1 to P57, from the experiments before the
+reworded-contract one, keeps every directional prediction that held by
+a test at the task level, the unit fixed for them, except P22, which fails marginally;
 the gaps experiment's P47 fails it over its five gap clusters. The token
-test P63, the four fresh-question tests, P81, the four disagreement
-tests and the six chain-sweep tests that held survive one over all 98 at
-the task level (largest chain-sweep $p{=}1.0{\times}10^{-11}$);
-over shapes, the unit fixed for them, P89 ($p{=}0.016$) and P98 ($p{=}0.004$)
+test P63, the four new-question tests, P81, the four disagreement
+tests and the six chain-sweep tests that held survive Bonferroni over all 98 at
+the task level (largest chain-sweep $p{=}1.0{\times}10^{-11}$).
+Over shapes, the unit fixed for them, P89 ($p{=}0.016$) and P98 ($p{=}0.004$)
 do not. Over shapes, with the reworded-contract analysis applied
 afterwards (exploratory), \mQwen{}'s second-fact lift P36 survives over the 165
 unread tasks ($p{=}3{\times}10^{-5}$) but not over the 105 in unread shapes
@@ -47,7 +48,7 @@ hypotheses.
 
 \paragraph{Run health.} \mDS{}'s single run lost 29\% of its rows to rate
 limiting and is reported on its complete-case set. In the scale
-experiment, 174 to 180 of each arm-level's 180 runs kept a trace; the rest ran before a pod
+experiment, 174 to 180 of the 180 runs of each arm at each level kept a trace; the rest ran before a pod
 restart. A recorded amendment dropped \mSol{}'s YAML arm at 8x and all 22 databases for
 cost, before any test. The chain sweep's retry
 pass replaced one row on \mLuna{}, none on \mSol{} and 101 on \mQwen{}~\cite[``The chain in one sweep: predictions (60)-(72Q)'']{record}.

@@ -14,7 +14,7 @@ stamps the hollow digest correctly) · **golds**
 | **A** | `z-ai/glm-5.3-flash` (`z-ai` fp8) | 1,604 | 401/401 tasks | $3.26 | `results/glm-full.jsonl` | `traces/glm-full/` |
 | **B** | `deepseek/deepseek-v4-flash-0731` (`baidu` fp8) | 1,604 | **279/401 tasks** | $6.32 | `results/dsflash-full.jsonl` | `traces/dsflash-full/` |
 | **C** | `openai/gpt-5.6-sol` (`openai`) | 1,604 | 401/401 tasks | $72.36 | `results/sol-full.jsonl` | `traces/sol-full/` |
-| **D** | `claudesonnet5` (Claude Sonnet 5, Bedrock EU via an enterprise LiteLLM gateway) | 1,604 | 401/401 tasks | $164.75 | `results/sonnet5-full.jsonl` | `traces/sonnet5-full/` |
+| **D** | `claudesonnet5` (Claude Sonnet 5, Bedrock EU via a LiteLLM proxy) | 1,604 | 401/401 tasks | $164.75 | `results/sonnet5-full.jsonl` | `traces/sonnet5-full/` |
 
 Run A at commit `6836139` (arms A–C) / `d75d269` (arm D); run B at `4d230fa`;
 run C at `04bee43`; run D at `b55c932`.
@@ -33,7 +33,7 @@ Temperature is held at 0 on runs A and B. **Runs C and D do not hold it**:
 is not accepted and run C is at the provider's default; the Bedrock-fronted
 gateway behind run D rejects `temperature` at anything but 1 and rejects
 `seed` outright (both HTTP 400), so run D has neither determinism control
-(see `README.md`, *the enterprise gateway route*). Reasoning effort is
+(see `README.md`, *the LiteLLM proxy route*). Reasoning effort is
 `medium` on all four — on run D as `anthropic_effort=medium` with adaptive
 thinking, a translation of the same scale rather than an invented setting —
 but that is a nominal setting and not an equated one: sol spends 957 reasoning
@@ -4243,7 +4243,9 @@ reasoning effort, provider pin and quantization across all four arms.
 Reconstruction admits an answer into the vote only if DABStep's own grader
 marked that submission correct on that task, then requires a ≥75% plurality
 (median share 0.981). As a direct check, the fee-average template was
-recomputed from the database using the documented matching rule:
+recomputed from the database using the contract's matching rule (null or an
+empty list matches everything; with the manual's null rule alone, 19 of 59
+match):
 **59/59 reconstructed golds reproduce exactly.**
 
 ### The mechanism, on one task (run A)
@@ -6144,7 +6146,7 @@ uv run python -m dce.runner --models deepseek/deepseek-v4-flash-0731 \
 # run C -- see the note on --max-spend below
 uv run python -m dce.runner --models openai/gpt-5.6-sol \
     --workers 6 --max-spend 910 --out results/sol-full.jsonl
-# run D -- the enterprise-gateway route; needs LITELLM_BASE_URL,
+# run D -- the LiteLLM proxy route; needs LITELLM_BASE_URL,
 # LITELLM_MASTER_KEY and SSL_CERT_FILE (README.md), and a --max-spend sized
 # off the per-group reserve, not off expected spend (see below)
 uv run python -m dce.runner --models claudesonnet5 \

@@ -9,15 +9,15 @@ data-analysis questions over a payments warehouse (138{,}236
 transactions, a fee-rule table, merchant reference data) with two
 human-written documents, \texttt{manual.md} and a dataset README. Its
 difficulty is semantic rather than syntactic: the hard split turns on the
-fee-matching rule, in which a null or empty-list field of a rule means
-\emph{applies to every value}, and an agent that reads only the schema
+fee-matching rule, in which a null or empty-list field means
+\emph{applies to every value}. An agent that reads only the schema
 returns a clean,
 wrong number. Its reference answers (\emph{golds}) are withheld and grading
 is centralised~\cite{ladder,leaderboard-illusion}. Its question space is small:
 by our grouping of its templates, 450 test tasks instantiate 113 question
 templates (\emph{shapes}, Section~\ref{sec:benchmarks}), 12 of which cover
 half
-the benchmark, and 294 of the 332 hard tasks we use name fees in the question. The
+the benchmark. Of the 332 hard tasks we use, 294 name fees in the question. The
 benchmark's
 paper reports its strongest agent at 14.55\% on the hard split; later
 leaderboard entries we find credible cluster around 20 to
@@ -31,7 +31,7 @@ single task, rather than concentrated in one procedure. BIRD-Interact builds on
 LiveSQLBench by masking knowledge on purpose~\cite{bird-interact}; we ask
 how much the released KB leaves open with nothing masked. Enterprise
 benchmarks whose schemas exceed a context window~\cite{spider2,beaver} are
-outside our scope; of DataAgentBench, whose datasets span database
+outside our scope. Of DataAgentBench's datasets, which span database
 systems~\cite{dab-berkeley}, we load nine into DuckDB for one
 experiment (Section~\ref{sec:threats}, footnote).
 
@@ -62,8 +62,8 @@ the rules its tools enforce.
 \label{sec:prior}
 
 \textbf{Context layers on DABStep.} Besides the Guides result cited
-above~\cite{motherduck-guides}, a second report finds vector-search
-retrieval ``capped out around 88\%'' and
+above~\cite{motherduck-guides}, a second report finds that vector-search
+retrieval ``capped out around 88\%'' and that
 a hierarchical semantic layer, refined iteratively, reached
 100\%~\cite{motherduck-semantic}. \ifextended The system at the top of the validated
 leaderboard checks its helper functions against the benchmark's
@@ -83,7 +83,7 @@ add decomposition, schema linking and self-correction around the
 model~\cite{din-sql,mac-sql,chess,dail-sql}; we hold the agent loop fixed. Evidence can
 also be generated, by a model trained for it or from the
 data~\cite{knowledge-to-sql,seed}, the precedent for our \ifextended
-compiled and \fi authored contracts. These measure the value of the content.
+compiled and \fi authored contracts. These studies measure the value of the content.
 None combines the two controls on one layer: emptying the content while its
 tools and instructions stay, and holding the content and its wording equal while its delivery varies. Benchmark golds are often wrong or
 ambiguous~\cite{annotation-errors,bird-noise,ambrosia}; our open-choice labels
@@ -95,9 +95,9 @@ put whole in the prompt or retrieved when needed. For NL2SQL, long-context
 models given the full schema, documentation, hints and examples prove
 robust to the extra material~\cite{chung-long-context}, and schema linking
 stops paying
-once the schema fits~\cite{death-schema-linking}; in general, long context
+once the schema fits~\cite{death-schema-linking}. In general, long context
 matches or beats retrieval in accuracy while retrieval is far
-cheaper~\cite{rag-or-long-context}\ifextended, retrieval helps long-context models
+cheaper~\cite{rag-or-long-context}\ifextended. Retrieval helps long-context models
 too~\cite{retrieval-meets-long-context}, loading
 tool descriptions on demand cuts prompt size~\cite{rag-mcp}, and
 practitioner guidance favours loading context just in time over preloading
@@ -105,15 +105,15 @@ it~\cite{anthropic-context}\fi. Long prompts
 do lose accuracy as tasks grow harder and with length and
 position~\cite{nolima,context-rot,ruler,length-alone-hurts,lost-in-the-middle}. Sections~\ref{sec:delivery}
 and~\ref{sec:scale} measure delivery for definitions an agent writes SQL
-from, the second in the easy regime of that literature, where it finds the
-same pattern: accuracy holds and cost differs. \ifextended Retrieving documentation next to where code is written helps code generation~\cite{docprompting}, and a prompt's representation of the same schema moves text-to-SQL accuracy~\cite{dail-sql}, as did an earlier form contrast of ours~\cite[``The facts stated alike: predictions (30)-(31Q)'']{record}. \fi A tool's documentation shapes what an agent does with it~\cite{tool-documentation};
-emptying a component's content while holding its form fixed, our hollow
+from. The scale experiment is in the easy regime of that literature and finds the
+same pattern: accuracy holds and cost differs. \ifextended Retrieving documentation next to where code is written helps code generation~\cite{docprompting}, and a prompt's representation of the same schema moves text-to-SQL accuracy~\cite{dail-sql}, as did an earlier form contrast of ours~\cite[``The facts stated alike: predictions (30)-(31Q)'']{record}. \fi A tool's documentation shapes what an agent does with it~\cite{tool-documentation}.
+Emptying a component's content while holding its form fixed, our hollow
 control, is the move of~\cite{min-demonstrations}, applied there to
 demonstrations.
 
 \ifextended
 \textbf{Governance.} Models break simple stated rules with no adversary
-present~\cite{rules}, and our experiment record counts corrupted database copies by whether the prompt stated the rules~\cite[``Corrupted copies, stratified by whether the rules were stated (m5, W4)'']{record}; capabilities can be
+present~\cite{rules}, and our experiment record counts corrupted database copies by whether the prompt stated the rules~\cite[``Corrupted copies, stratified by whether the rules were stated (m5, W4)'']{record}. Capabilities can be
 enforced outside the
 model~\cite{camel,tau-bench}, and a read-only role removes the hazard
 outright.

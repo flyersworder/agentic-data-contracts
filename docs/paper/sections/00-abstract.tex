@@ -1,18 +1,18 @@
 Evaluations of context layers for analytics agents compare an agent
 with the layer against one without it and report large gains. This confounds what a layer knows with how it delivers it. We evaluate
 one layer, a data contract behind lookup tools, with the knowledge held
-equal: the baseline states the same facts in the same words. In four settings (two benchmarks and two experiments on constructed questions), lookup then shows no detectable end-to-end accuracy lead over pasting the same text. Bounds fixed before the runs rule out a lead of 5 points on DABStep's rule-matching tasks on three models,
+equal: the baseline states the same facts in the same words. In four settings (two benchmarks and two experiments on constructed questions), lookup shows no detectable end-to-end accuracy lead over pasting the same text. Bounds fixed before the runs rule out a lead of 5 points on DABStep's rule-matching tasks on three models,
 and on LiveSQLBench the contract scores within 4 points of the documentation
 it was compiled from. Lookup buys lower cost and more capacity as the contract grows. Where the knowledge differed, the confound was large. On DABStep
 the contract leads the benchmark's manual by 20 to 41 hard-task points on
 three models. The manual omits two facts the contract holds: an empty list
 means ``all'', which the data shows, and the fees of all matching rules add
-up, a convention no data shows. Added to the manual as notes, they close
+up, a convention no data shows. Added to the manual as notes, the two facts close
 90\% of the lead on one model (over half was predicted), and on the other
 two the noted manual scores above the contract (exploratory). A note that
-states nothing new moves the first model by 0.2 points. Wording counts: the contract held both facts, yet notes appended to its pasted text gained 19 rule-matching points on one model, and there lookup led the paste by 10 until the contract was reworded.
+states nothing new moves the first model by 0.2 points. Wording counts: the contract held both facts, yet on one model notes appended to its pasted text gained 19 rule-matching points, and lookup led the paste by 10 until the contract was reworded.
 Emptied of its knowledge with its tools kept, the contract scores 26 to 50
 points below the full one on seven models; one model abstains under it. The
-two-facts pattern did not recur: LiveSQLBench's documentation leaves the
-reference answer open on 132 of 302 tasks by two model raters, but
-those choices seem specific to each task. Of 98 predictions fixed in advance, 56 held.
+two-facts pattern did not recur: two model raters find that LiveSQLBench's documentation leaves the
+reference answer open on 132 of 302 tasks, but
+the open choices seem specific to each task. Of 98 predictions fixed in advance, 56 held.

@@ -4,21 +4,21 @@
 DataAgentBench~\cite{dab-berkeley} asks natural-language questions over
 datasets spread across several database systems. For each dataset its
 builders supply a description and a file of hints that hold for many
-queries, the property Section~\ref{sec:threats} asks for. We used the 40
-leaderboard queries of the nine datasets left once those needing MongoDB
-and the PATENTS dataset are set aside, loaded each
-dataset into one DuckDB session, and graded every answer with the query's
+queries, the property Section~\ref{sec:threats} asks for. Setting aside
+the PATENTS dataset and those needing MongoDB leaves nine datasets, whose 40
+leaderboard queries we used. We loaded each
+dataset into one DuckDB session and graded every answer with the query's
 own validator. We asked the maintainers whether these adaptations, and
 publishing material derived from the data, are acceptable; they had not
 answered at the time of writing.
 
-\textbf{Contracts.} An Opus~5.5 author session per dataset had the
-description, the schema, sample rows and read-only SQL on the data, and
-neither the questions nor the hints (three draws, \emph{A}); one more had
-the hints too (\emph{B}); a control had no data. Before any agent ran, a
+\textbf{Contracts.} For each dataset an Opus~5.5 author session had the
+description, the schema, sample rows and read-only SQL on the data, but
+neither the questions nor the hints (three draws, \emph{A}). One more draw had
+the hints too (\emph{B}), and a control had no data. Before any agent ran, a
 checker that never saw the questions scored, for each hint item, whether a
-draw's contract recovered it. Draw~A recovered 12 of 36 data-discoverable
-item-draws, against a predicted half (P68 fails), and 31 of 57 items of
+draw's contract recovered it. The A~draws recovered 12 of 36 data-discoverable
+item-draws, against a predicted half (P68 fails), and 31 of 57 item-draws of
 the other classes (P70, which predicted fewer, fails). The control without
 data recovered 1 of 12 (P69 holds), so recovery came from the data, not
 from memory of the benchmark.
@@ -59,9 +59,10 @@ on \mLuna{}, failing if any one of four datasets is left out, and
 $p{=}0.40$ on \mQwen{}).
 
 \textbf{Leniency.} A validator accepts an answer that contains the gold,
-however long. Such passes, more than 200 characters longer than the gold,
+however long. Passes more than 200 characters longer than the gold
 are 6.5 to 11.5\% of \mLuna{}'s runs per arm and 30.5 to 41.5\% of
-\mQwen{}'s, which writes out its working. Read without them, as fixed in advance where arms differ by more than 5 points in them, \mQwen{}'s route contrast
+\mQwen{}'s, which writes out its working. As fixed in advance, where arms differ by more than 5 points in such passes
+the contrast is also computed without them. \mQwen{}'s route contrast then
 becomes $-12.4$ points (3 queries to 6), and P79 would fail; as fixed in advance, it is not read.
 
 With 2 to 13 queries per dataset, one dataset moves every test, and the

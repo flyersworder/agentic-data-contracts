@@ -26,16 +26,16 @@ the agent to look them up before writing SQL. The \emph{plain tools} are
 three
 ungoverned ones: list the tables, describe a table, execute SQL.
 
-\textbf{The hollow contract}\label{sec:hollow}, in the text the \emph{emptied} contract, is the control. A script
+\textbf{The hollow contract}\label{sec:hollow}, also called the \emph{emptied} contract, is the control. A script
 generates it from the original contract by emptying every description (of a
 domain, metric, column or relationship) and every SQL expression, and
 keeping every name, type, table list, rule and tool. A domain lookup against
 it returns \emph{``No documentation is available for this domain.''} A
 test asserts that no 6-gram of the manual survives into it, and the
 transcripts confirm the agents still looked things up\ifextended{} (\mGLM{} called the domain lookup on 272 of its 401 tasks)\fi. What differs between \armH{} and
-\armC{} is therefore the knowledge, words and SQL together. The control is not neutral. It keeps the 14 metric names, which outline the
-procedure, and it keeps a rule that fee computations must follow the
-contract's metric definitions, which are now blank
+\armC{} is the knowledge, words and SQL together. The control is not neutral. It keeps the 14 metric names, which outline the
+procedure, and a rule that fee computations must follow the
+contract's metric definitions, now blank
 (Section~\ref{sec:decomposition} reports what one model did with that).\ifextended{}
 Emptying also shortens the system prompt, from 2{,}475 characters to
 1{,}984, and we did not pad it.\fi
@@ -43,7 +43,7 @@ Emptying also shortens the system prompt, from 2{,}475 characters to
 \textbf{The original contract}\label{sec:authoring-paths} for DABStep was
 written in one interactive session on 2026-08-30: a model drafted most of
 it from the manual, the dataset README and the data, under the author's
-direction and under a rule that barred consulting any question, gold or score. Its digest was fixed in a commit before any
+direction and a rule that barred consulting any question, gold or score. Its digest was fixed in a commit before any
 run (\appref{app:golds}; Section~\ref{sec:threats} says what the commits
 cannot show). It states two facts the manual does not. That the
 data stores ``all'' as an empty list was taken from the data and marked as
@@ -100,9 +100,9 @@ so a route arrow changes both. The puzzle is the lead of \armC{} over
 \label{fig:ladder}
 \end{figure}
 
-Within an experiment every arm sees the same tasks, database, model,
+Within an experiment the arms share the tasks, database, model,
 answer-format instruction
-and scorer, and differs in what it knows and how that reaches the agent
+and scorer, and differ in what the agent knows and how that reaches it
 (Figure~\ref{fig:ladder}). \armS{} gives the agent the plain tools and
 the schema. \armM{} adds the benchmark's own documentation to the prompt:
 on DABStep \texttt{manual.md} (22{,}126 characters) and the short dataset
@@ -139,11 +139,11 @@ fees. All 199 are hard. The remaining 133 are the \emph{other hard} tasks;
 all but 8 ask about the fee rules themselves, such as which rules apply to
 given characteristics or what a card scheme would charge on average, with no
 payments to total. We
-defined the subset partway through the study, and every later run on
-DABStep's own tasks, from the first route contrast with the original
-contract (Section~\ref{sec:delivery}) on, fixed it in advance as its primary
-subset;
-outside the chain sweep's predictions, reading the hard tasks in these two
+defined the rule-matching subset partway through the study. From the first
+route contrast with the original contract (Section~\ref{sec:delivery}) on,
+every run on DABStep's own tasks fixed it in advance as its primary
+subset.
+Outside the chain sweep's predictions, reading the hard tasks in these two
 parts is exploratory. A \emph{question
 shape} is a question template with its parameters, such as merchant and
 month, taken out: 25 shapes cover the rule-matching tasks and 13 the other
@@ -154,7 +154,7 @@ questions over 22 databases, each shipped with a KB of 30 to 96 entries.
 We port it from PostgreSQL to DuckDB and use the 302 read-only tasks whose
 gold reproduces exactly there. For experiments that need knowledge
 complete by construction, we added two new pieces of knowledge to the KB of
-each of three of its databases, with 60 \emph{constructed questions};
+each of three of its databases, with 60 \emph{constructed questions} in all;
 separate model sessions drafted them, reimplemented each piece from its text
 and solved every question from the KB alone.
 
@@ -194,28 +194,28 @@ deployment; and \mQwen{}, a self-hosted open-weight model
 (\texttt{gpt-6-sol} and \texttt{gpt-6-luna} at reasoning effort
 \texttt{medium}; \texttt{qwen3.8-27b} at FP8, temperature~0, seed~0).
 Between
-any two repeats of an early run of each, 8 to 14\% of the task-arm verdicts change (official view), so the
+any two repeats of an early run of each model, 8 to 14\% of the task-arm verdicts change (official view), so the
 repeats measure variance on every model. Four more models ran the ablation
 once each: \mGLM{} (\texttt{glm-5.3-flash}), \mDS{}
 (\texttt{deepseek-v4-flash-0731}), \mSON{} and \mGPT{} (\texttt{gpt-5.6-sol});
 \mDS{} lost 29\%
 of its rows to rate limiting~\cite[``Two harness defects found by a post-hoc code review'']{record} and is reported on its 279 complete tasks.
 Within a run everything but the arm is fixed, and arms ran together within
-each repeat except where a table or the text marks a result as coming from a
+each repeat except where a table or the text marks a result as from a
 separate run (\appref{app:system}). Table~\ref{tab:coverage} shows which
 model ran which experiment. A final sweep, the \emph{chain sweep}, reran
-the introduction's chain of steps together on each repeated model: twelve arms on \mLuna{}, the
-schema, both emptied and both reworded-contract arms on \mSol{}'s 332 hard tasks, and four
+the introduction's chain of steps together on each repeated model: twelve arms on \mLuna{}; the
+schema, both emptied and both reworded-contract arms on \mSol{}'s 332 hard tasks; and four
 \mQwen{} arms at caps of 40 and 80 tool calls.
 
 Outside those higher-cap arms a run may make 40 tool calls. One that reaches the cap is asked once
 more, without tools, for its answer.
 The GPT-6 models reach the cap in under 1\% of runs in every arm but
-\mLuna{}'s hollow arm, with and without its rule (13 and 16\% of rule-matching runs), and no model on more than 3\% of runs on the other hard tasks. On the rule-matching
+\mLuna{}'s hollow arm, with and without its rule (13 and 16\% of rule-matching runs). No model reaches it on more than 3\% of runs on the other hard tasks. On the rule-matching
 tasks \mQwen{} reaches it on 26 to 34\% of runs in the ablation's three arms
-without the contract, on 3 to 5\% with both notes and on under 3\% with the contract; \mSON{}, \mGLM{} and \mDS{} reach it on 9\% or more in \armS{} and
+without the contract, on 3 to 5\% with both notes and on under 3\% with the contract. \mGLM{}, \mDS{} and \mSON{} reach it on 9\% or more in \armS{} and
 \armM{} and never with the contract. An agent that lacks
-a fact spends tool calls looking for it, so where the cap binds a lift
+a fact spends tool calls looking for it, so where the cap binds, a lift
 cannot be divided into answers corrected and calls saved.
 
 \subsection{Scoring}
@@ -225,8 +225,8 @@ cannot be divided into answers corrected and calls saved.
 DABStep withholds its test golds. We reconstruct them from the
 leaderboard's published per-task files, taking for each task the answer
 shared by at least 75\% of the submissions graded correct on it\ifextended; excluding
-five such answers that verification showed wrong leaves the 401\fi. Two arms
-submitted to the leaderboard check the reconstruction:
+five such answers that verification showed wrong leaves the 401\fi. We checked the
+reconstruction by submitting two arms to the leaderboard:
 against the withheld golds the contract still leads the manual, by 33.1
 points on the benchmark's 378 hard tasks on \mGLM{}, and
 our golds are 3.0 to 5.7
@@ -235,7 +235,7 @@ scorer grades the agent's whole final message;
 this is the \emph{official} view. \mQwen{} often states its working and then
 the answer as its last paragraph, which the official view marks wrong. The
 \emph{end-to-end} view also accepts an answer when the same scorer accepts
-that last paragraph, and never downgrades. On the GPT-6 models the two
+that last paragraph, and never downgrades. On the GPT-6 models the two views
 agree. On \mQwen{} we give both, and tables are end-to-end unless marked.
 LiveSQLBench answers are
 SQL, graded by the benchmark's own result-table comparison, with three
@@ -265,8 +265,8 @@ In all, we fixed 98 predictions in 22 commits: 56 held\ifextended{} (32 by a
 directional
 significance test, 10 by a count or point estimate, 7 ties and 7 one-sided
 bounds)\fi, 3 held in part, one was read as
-equivalent, 30 failed, and 8 were not read because the check that their
-experiment's treatment had worked failed; one was fixed after two repeats' totals had been seen. \ifextended Table~\ref{tab:ledger} counts them
+equivalent, 30 failed, and 8 were not read because their experiment
+failed its check that the treatment had worked. One prediction was fixed after two repeats' totals had been seen. \ifextended Table~\ref{tab:ledger} counts them
 by family, failures included, and \appref{app:predictions}\else The extended version\fi{} lists each with its commit and outcome.
 
 \begin{table*}[t]
@@ -356,7 +356,7 @@ the constructed procedures, are in \ifextended Appendices~\ref{app:dab} to~\ref{
 
 The unit is the task. With three repeats a task scores 0 to 3 for each
 arm, and a comparison counts the tasks on which each arm scores higher,
-dropping ties; we write ``205 tasks to 12'' and test it with an exact
+dropping ties. We write ``205 tasks to 12'' and test it with an exact
 sign test (McNemar's exact test for the single
 runs~\cite{mcnemar,dietterich}). Tasks are not independent: DABStep's
 fall into question shapes, LiveSQLBench's into databases, the constructed
@@ -372,13 +372,13 @@ to the contrasts run before it, that analysis is exploratory. A predicted \emph{
 the sign test gives $p \geq 0.10$, which does not show equivalence. A
 one-sided \emph{bound} of 5 points holds when the 90\% interval's end on the
 bounded side lies within 5 points. \emph{Shape $p$} is the $p$-value of the
-sign-flip test over shapes; a difference is \emph{detectable} when that
-test, or the test fixed in advance for it, gives $p<0.05$; and an arm leads
+sign-flip test over shapes. A difference is \emph{detectable} when that
+test, or the test fixed in advance for it, gives $p<0.05$. An arm leads
 \emph{in estimate} when the point estimate favours it and no test
 establishes the lead. Differences are computed from
 unrounded accuracies and can differ by 0.1 from the difference of two
 printed cells. $p$-values in the text are two-sided unless marked, and are
 quoted no smaller than $10^{-10}$; a prediction's verdict is read at the sidedness it was fixed with. We apply Holm's correction within the
 reworded-contract experiment (four predictions) and within \mLuna{}'s and
-\mQwen{}'s parts of the chain sweep (the directional ones), where we give a
-Holm-adjusted $p$; there is no other multiplicity correction; Section~\ref{sec:threats} says which results would fail one.
+\mQwen{}'s parts of the chain sweep (the directional predictions), where we give a
+Holm-adjusted $p$. There is no other multiplicity correction; Section~\ref{sec:threats} says which results would fail one.

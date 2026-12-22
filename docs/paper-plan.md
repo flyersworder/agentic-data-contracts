@@ -327,8 +327,8 @@ DABStep's documentation-bound difficulty).
 
 ## Panel revision: Qwen 3.8 replaces Qwen 3.6 (2026-09-24)
 
-**Recorded before any Qwen 3.8 run.** The k=3 gateway panel in
-[`paper/README.md`](paper/README.md) named Qwen 3.6 27B. It now names
+**Recorded before any Qwen 3.8 run.** The k=3 panel plan, then in
+`paper/README.md` (commit 034e89b), named Qwen 3.6 27B. It now names
 **Qwen 3.8 27B, k=3, all four arms, three fresh runs.** GPT-5.6 luna is
 dropped from the panel.
 
@@ -652,7 +652,7 @@ like it was patching.
 figures, `make check` clean at 20 pages. The list below is what was done.
 
 A fourth full sweep landed via PR #92: `claudesonnet5`, 401 tasks x 4 arms,
-over an enterprise LiteLLM gateway fronting Bedrock EU, $164.75, zero harness
+over a LiteLLM proxy fronting Bedrock EU, $164.75, zero harness
 failures. `FINDINGS.md` carries it in full as run D. This section records the
 decision on the paper.
 

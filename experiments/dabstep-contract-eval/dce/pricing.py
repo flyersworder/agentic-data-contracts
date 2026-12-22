@@ -63,7 +63,7 @@ class ModelSpec:
     #: original route (OpenAI-compatible chat completions through
     #: `OpenRouterProvider`, with the endpoint pin in `extra_body`);
     #: `"litellm_anthropic"` is Anthropic's own Messages API fronted by an
-    #: enterprise-internal LiteLLM gateway, which is a different wire protocol,
+    #: LiteLLM gateway, which is a different wire protocol,
     #: not merely a different base URL; `"litellm_openai"` is that same gateway's
     #: OpenAI-compatible route, which IS the same wire protocol as
     #: `"openrouter"` but reached through a different provider and with none of
@@ -176,7 +176,7 @@ MODELS: dict[str, ModelSpec] = {
             role="frontier_subset",
         ),
         # NOT AN OPENROUTER MODEL. Anthropic Claude Sonnet 5 reached through
-        # an enterprise LiteLLM gateway
+        # a LiteLLM gateway
         # (an internal LiteLLM deployment), which fronts Bedrock EU and
         # resolves this alias to `eu.anthropic.claude-sonnet-5`.
         #
@@ -232,8 +232,8 @@ MODELS: dict[str, ModelSpec] = {
             route="litellm_anthropic",
         ),
         # ALSO NOT AN OPENROUTER MODEL, AND NOT THE SAME ROUTE AS THE ONE
-        # ABOVE. Qwen3.6-27B self-hosted on vLLM in-house and reached
-        # through the same production LiteLLM gateway, but over its
+        # ABOVE. Qwen3.6-27B self-hosted on vLLM and reached
+        # through the same LiteLLM gateway, but over its
         # OpenAI-compatible `/v1/chat/completions` route rather than
         # Anthropic's Messages API. Added to answer a question the other five
         # cannot: every model measured so far is a commercial frontier or

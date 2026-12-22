@@ -80,24 +80,24 @@ Never commit a key, and never write one into a file under the repo — the
 sweep also refuses to start on a dirty working tree (see below), so a stray
 `.env` here would block the run as well as leak the key.
 
-### `claudesonnet5` — the enterprise gateway route
+### `claudesonnet5` — the LiteLLM proxy route
 
 One pinned model is not an OpenRouter model. `claudesonnet5` is Anthropic
-Claude Sonnet 5 reached through an enterprise LiteLLM gateway, which
+Claude Sonnet 5 reached through a LiteLLM proxy ("the gateway" below), which
 fronts Bedrock EU. It reads three variables instead of `OPENROUTER_API_KEY`,
 and the same rule applies — keep them outside the repo:
 
 ```
 LITELLM_BASE_URL=https://<your-litellm-gateway>
 LITELLM_MASTER_KEY=<your gateway key>
-SSL_CERT_FILE=<certifi bundle + an enterprise root CA, concatenated>
+SSL_CERT_FILE=<certifi bundle + a private root CA, concatenated>
 ```
 
-`SSL_CERT_FILE` is not optional. The gateway is an internal host behind
-the enterprise CA, which is not in certifi's store, so without it every request
+`SSL_CERT_FILE` is not optional. The gateway's host is behind
+a private CA, which is not in certifi's store, so without it every request
 fails with `unable to get local issuer certificate`. Build the bundle by
 concatenating `python -c "import certifi; print(certifi.where())"` with
-`<your-enterprise-root-ca>.pem`.
+`<your-root-ca>.pem`.
 
 **This model is less reproducible than the other four, and the results say
 so.** Bedrock rejects `temperature` at anything but 1 and rejects `seed`
@@ -144,7 +144,7 @@ one-line route would have written it into the data. See
 
 A second pinned model is not an OpenRouter model either, and it is **not on
 the same route as `claudesonnet5`**. `qwen3.6-27b` is Qwen3.6-27B self-hosted
-on vLLM in-house, reached through the same production LiteLLM gateway
+on vLLM, reached through the same LiteLLM gateway
 over its **OpenAI-compatible `/v1/chat/completions`** route. It reads the same
 three variables as `claudesonnet5` — `LITELLM_BASE_URL`,
 `LITELLM_MASTER_KEY`, `SSL_CERT_FILE` — and `SSL_CERT_FILE` is load-bearing

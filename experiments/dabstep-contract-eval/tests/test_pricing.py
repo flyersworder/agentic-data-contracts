@@ -20,7 +20,7 @@ def test_every_model_is_a_pinned_snapshot():
 
 def test_only_openrouter_models_carry_an_openrouter_endpoint_pin():
     """The gateway models are not OpenRouter models, and the difference is
-    not cosmetic: their `provider_tag` names the upstream the enterprise gateway
+    not cosmetic: their `provider_tag` names the upstream the gateway
     resolves each alias to, and nothing sends that tag on the wire. The
     OpenRouter specs' `provider_tag` IS the pin, enforced per request; theirs
     is a record of what the alias meant when it was read. Asserting the two are

@@ -42,6 +42,13 @@ The paper v3 runs (experiments 5d, 5e and 7) are attached to the release tagged 
 - **Coverage:** every one of those runs' 24,428 rows has a transcript, and `MISSING-2026-11.tsv` is empty. As above, a retried unit's earlier rows (54 here, all Qwen) point at the final attempt's transcript. Across `dabstep-eval-2026-10` and `dabstep-eval-2026-11`, 82,054 of 82,262 rows have one; the 208 without are the ones above. The DataAgentBench pilot gate (`results/dataagentbench/pilot-luna.jsonl`, 80 rows) is not an experiment run, and its transcripts are not released.
 - **DataAgentBench:** the `traces-exp7-*` archives are derived from DataAgentBench and are not covered by the record's CC BY 4.0; see [`contracts-dataagentbench/NOTICE.md`](../contracts-dataagentbench/NOTICE.md).
 
+Experiments 5f, 5g and 8 are attached to the release tagged `dabstep-eval-2026-12`, one archive per run, with digests in `SHA256SUMS-2026-12`. Zenodo archives them as a new version of the same transcript record, [10.5281/zenodo.25518936](https://doi.org/10.5281/zenodo.25518936), and the code at that tag as [10.5281/zenodo.25505266](https://doi.org/10.5281/zenodo.25505266). That record allows 100 files, so there the 18 archives and `MISSING-2026-12.tsv` are one file, `traces-2026-12.tar`; the 97 files of `dabstep-eval-2026-11` are unchanged.
+
+- **Coverage:** every one of those runs' 36,172 rows has a transcript, and `MISSING-2026-12.tsv` is empty. 160 of the rows are earlier attempts of retried units (159 Qwen, 1 gpt-6-luna), and point at the final attempt's transcript. Across the 2026-10, 2026-11 and 2026-12 releases, 118,226 of 118,434 rows have one; the 208 without are the ones above.
+- **File access:** the DuckDB tool did not block it, and one run used it. `fresh-B-006__manual_resolved` in `exp5f-qwen-r3` read the opening of this experiment's `FINDINGS.md` and `README.md`. It saw no answers and is scored incorrect.
+
+"Paper v2" and "paper v3" in the 2026-10 and 2026-11 releases count drafts. arXiv 2609.22259 has version 1 (*Which Part of the Context Layer Does the Work?*) and version 2 (*Two Missing Facts*).
+
 ## Reading one
 
 ```python

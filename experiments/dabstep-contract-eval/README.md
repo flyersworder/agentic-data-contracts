@@ -1,8 +1,11 @@
 # DABStep Contract-Context Eval
 
-A four-arm ablation measuring whether contract-delivered context beats a
-manual-in-prompt baseline and a schema-only floor on the
-[DABStep](https://huggingface.co/datasets/adyen/DABstep) benchmark.
+The harness behind [*Two Missing Facts*](https://arxiv.org/abs/2609.22259)
+(arXiv 2609.22259, version 2). It began as a four-arm ablation on
+[DABStep](https://huggingface.co/datasets/adyen/DABstep), measuring whether a
+contract beats the benchmark's manual in the prompt, and grew to test why, on
+DABStep and [LiveSQLBench](#livesqlbench). [`FINDINGS.md`](FINDINGS.md) records
+every experiment.
 
 The design specs and implementation plans were process scaffolding under
 `docs/superpowers/`, removed once the work shipped. Code and FINDINGS still

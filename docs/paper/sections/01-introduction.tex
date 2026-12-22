@@ -26,23 +26,16 @@ the gain.
 
 This paper evaluates one such layer with the knowledge held equal: before
 comparing routes, we make the layer and its baseline state the same facts
-in the same words. In four settings (two public benchmarks
-and two experiments on constructed questions), delivering that knowledge
-through the layer's lookup tools shows no detectable end-to-end
-accuracy lead (Section~\ref{sec:grading}) over pasting it into the prompt.
-On DABStep's rule-matching tasks our tests rule out a lead of 5 percentage
-points or more, a threshold set before the runs; in the other three settings
-the two routes' accuracies are within 4 points of each other. The result depends on plain wording: with our contract's
-original wording, lookup led its paste by 10 points on one model. Lookup
-buys lower cost and more capacity as the knowledge grows, and a
-log of what was fetched. Where
-the knowledge differed, the confound was large. On
-DABStep~\cite{dabstep} our layer leads the benchmark's own documentation by
-20 to 41 points on the hard tasks, and two notes added to that
-documentation, six sentences stating two facts it omits, close 90\% of the
-lead on one model and all of it on two others. That case is one fee
-procedure, and its pattern did not recur on the second benchmark, where the
-missing knowledge seems specific to each task. Prior work has measured the
+in the same words. Delivering that knowledge through the layer's lookup
+tools then shows no detectable end-to-end accuracy lead
+(Section~\ref{sec:grading}) over pasting it into the prompt in any of four
+settings: two public benchmarks and two experiments on constructed
+questions. Where the knowledge differed, the confound was large. On
+DABStep~\cite{dabstep}, two notes stating facts that the benchmark's
+documentation omits close most or all of our layer's lead over it. That case
+is one fee procedure, and its pattern did not recur on the second benchmark.
+
+Prior work has measured the
 value of documentation~\cite{bird,kaggledbqa,sequeda-kg} and compared long
 context with retrieval for the same
 material~\cite{chung-long-context,death-schema-linking,rag-or-long-context}
@@ -235,7 +228,7 @@ capacity and the log where accuracy does not separate them.
 
 \textbf{Contributions.} (1)~Knowledge-equal comparisons of one context
 layer in four settings: no detectable end-to-end
-accuracy lead for lookup over the same text pasted, bounded at 5 points where we had fixed a bound. (2)~A worked case of the confound: a lead of 20 to 41
+accuracy lead for lookup over the same text pasted, with a lead of 5 points ruled out on DABStep's rule-matching tasks. (2)~A worked case of the confound: a lead of 20 to 41
 points on DABStep that two stated facts suffice to close. (3)~The protocol, and where each control fell short:
 a hollow control
 (the layer emptied, its tools kept), facts as notes in fixed words beside a

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from agentic_data_contracts._json_load import load_json
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic._assembly import AGGREGATIONS, assemble
 from agentic_data_contracts.semantic.base import (
@@ -29,7 +29,7 @@ class DbtSource:
     """Loads metric and table definitions from a dbt manifest.json."""
 
     def __init__(self, path: str | Path, *, _text: str | None = None) -> None:
-        raw = json.loads(
+        raw = load_json(
             _text if _text is not None else Path(path).read_text(encoding="utf-8")
         )
         if not isinstance(raw, dict):

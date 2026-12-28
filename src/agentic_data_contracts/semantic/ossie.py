@@ -51,7 +51,6 @@ as the spec itself accepts any non-empty string.
 from __future__ import annotations
 
 import dataclasses
-import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -60,6 +59,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
+from agentic_data_contracts._json_load import DuplicateKeyError, load_json
 from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic.base import (
@@ -271,7 +271,7 @@ def _table_key(source: str) -> str | None:
     return ".".join(parts[-2:])
 
 
-def _extension_blocks(entries: Any, *, where: str) -> dict[str, Any]:
+def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str, Any]:
     """Each vendor's extension payload, parsed, keyed by vendor.
 
     The current spec's ``nonportable_extensions`` holds ``data`` as an object,
@@ -279,6 +279,7 @@ def _extension_blocks(entries: Any, *, where: str) -> dict[str, Any]:
     *string*, so a neighbouring vendor's malformed block is a real
     possibility. It is carried verbatim rather than raised on: another
     vendor's typo must not stop this library from enforcing a contract.
+    A duplicate key in our own payload makes its meaning ambiguous and fails the load.
 
     The schema does not forbid one vendor twice in a list. The later block
     wins, and the earlier one is named rather than dropped silently.
@@ -291,12 +292,15 @@ def _extension_blocks(entries: Any, *, where: str) -> dict[str, Any]:
         payload: Any = extension.get("data", "")
         if isinstance(payload, str):
             try:
-                payload = json.loads(payload)
-            except ValueError:
+                payload = load_json(payload)
+            except ValueError as exc:
+                if vendor == own_vendor and isinstance(exc, DuplicateKeyError):
+                    raise
                 logger.warning(
                     "OssieSource: the extension payload for vendor %r is"
-                    " not valid JSON; carried verbatim as a string.",
+                    " not valid JSON (%s); carried verbatim as a string.",
                     vendor,
+                    exc,
                 )
         if vendor in blocks:
             logger.warning(
@@ -1150,6 +1154,7 @@ class OssieSource:
         blocks = _extension_blocks(
             self._renamed(model, "nonportable_extensions"),
             where=f"model {model_name!r}",
+            own_vendor=self._vendor,
         )
         payload = blocks.pop(self._vendor, {})
         if blocks:
@@ -1174,7 +1179,9 @@ class OssieSource:
         metric name, so one found here is named rather than half-applied.
         """
         blocks = _extension_blocks(
-            self._renamed(entity, "nonportable_extensions"), where=f"{kind} {name!r}"
+            self._renamed(entity, "nonportable_extensions"),
+            where=f"{kind} {name!r}",
+            own_vendor=self._vendor,
         )
         if blocks.pop(self._vendor, None) is not None:
             logger.warning(

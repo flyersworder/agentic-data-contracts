@@ -59,7 +59,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from agentic_data_contracts._json_load import DuplicateKeyError, load_json
+from agentic_data_contracts._json_load import UnreadableJsonError, load_json
 from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic.base import (
@@ -69,6 +69,7 @@ from agentic_data_contracts.semantic.base import (
     Relationship,
     _apply_convention_default,
     _parse_convention_default,
+    as_mapping,
     as_text,
     build_relationship_index,
     entry_list,
@@ -279,7 +280,8 @@ def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str,
     *string*, so a neighbouring vendor's malformed block is a real
     possibility. It is carried verbatim rather than raised on: another
     vendor's typo must not stop this library from enforcing a contract.
-    A duplicate key in our own payload makes its meaning ambiguous and fails the load.
+    Our own block is the contract, so one that does not parse, or that has no
+    ``data``, fails the load: its metrics' ``filters`` would go missing.
 
     The schema does not forbid one vendor twice in a list. The later block
     wins, and the earlier one is named rather than dropped silently.
@@ -289,13 +291,21 @@ def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str,
         vendor = extension.get("vendor_name")
         if not vendor:
             continue
+        if vendor == own_vendor and "data" not in extension:
+            raise ValueError(
+                f"{where}: our own extension block (vendor {vendor!r}) has no"
+                f" `data`; its keys are {sorted(map(str, extension))}."
+            )
         payload: Any = extension.get("data", "")
         if isinstance(payload, str):
             try:
                 payload = load_json(payload)
             except ValueError as exc:
-                if vendor == own_vendor and isinstance(exc, DuplicateKeyError):
-                    raise
+                if vendor == own_vendor:
+                    raise UnreadableJsonError(
+                        f"{where}: the `data` of our own extension block"
+                        f" (vendor {vendor!r}) is not valid JSON: {exc}"
+                    ) from exc
                 logger.warning(
                     "OssieSource: the extension payload for vendor %r is"
                     " not valid JSON (%s); carried verbatim as a string.",
@@ -1159,14 +1169,19 @@ class OssieSource:
         payload = blocks.pop(self._vendor, {})
         if blocks:
             self._foreign_extensions.setdefault(model_name, {}).update(blocks)
-        if isinstance(payload, dict):
-            return payload
-        logger.warning(
-            "OssieSource: our own extension block (vendor %r) did not"
-            " parse to an object; ignoring it.",
-            self._vendor,
+        if payload is None:
+            logger.warning(
+                "OssieSource: model %r: `data` is empty in our own extension"
+                " block (vendor %r), so nothing is read from it. If it has"
+                " content, check that it is indented under `data`.",
+                model_name,
+                self._vendor,
+            )
+        return as_mapping(
+            payload,
+            where=f"model {model_name!r}: the `data` of our own extension block"
+            f" (vendor {self._vendor!r})",
         )
-        return {}
 
     def _record_entity_extensions(
         self, model_name: str, kind: str, name: str, entity: dict[str, Any]

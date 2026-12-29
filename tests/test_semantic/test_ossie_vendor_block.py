@@ -14,6 +14,10 @@ from typing import Any
 import pytest
 import yaml
 
+from agentic_data_contracts.core.contract import (
+    DataContract,
+    SemanticSourceUnavailableError,
+)
 from agentic_data_contracts.semantic.base import MetricDefinition, Shadow
 from agentic_data_contracts.semantic.ossie import OssieSource
 from agentic_data_contracts.semantic.yaml_source import YamlSource
@@ -283,3 +287,81 @@ def test_a_suggestion_needs_a_close_match(
     [message] = _messages(caplog)
     assert "'convention_operand'" in message
     assert "did you mean" not in message.lower()
+
+
+# --- a block of ours that cannot be read fails the load ---------------------
+#
+# It was ignored with a warning, so a missing brace served every metric without
+# the ``filters`` its author wrote.
+
+
+_OURS = "AGENTIC_DATA_CONTRACTS"
+_CUT_SHORT = '{"metrics": {"order_count": {"filters": ["region = 1"]}}'
+
+
+def _write(tmp_path: Path, key: str, entry: dict[str, Any]) -> Path:
+    doc = _doc({})
+    del doc["nonportable_extensions"]
+    doc[key] = [entry]
+    path = tmp_path / "model.yml"
+    path.write_text(yaml.safe_dump(doc))
+    return path
+
+
+@pytest.mark.parametrize("key", ["custom_extensions", "nonportable_extensions"])
+def test_our_unparseable_block_fails_the_contract_load(
+    tmp_path: Path, key: str
+) -> None:
+    """The error names the block: "line 1" is a line of the string, not the file."""
+    path = _write(tmp_path, key, {"vendor_name": _OURS, "data": _CUT_SHORT})
+    contract = DataContract.from_yaml_string(
+        "version: '1.0'\nname: c\nsemantic:\n  source:\n"
+        f"    type: ossie\n    path: {path}\n"
+    )
+    with pytest.raises(
+        SemanticSourceUnavailableError,
+        match=r"model 'shop'.*AGENTIC_DATA_CONTRACTS.*not valid JSON.*delimiter",
+    ):
+        contract.load_semantic_source()
+
+
+@pytest.mark.parametrize("data", [[1], 3, False, "[1]", '"text"'])
+def test_our_block_that_is_no_object_fails_the_load(tmp_path: Path, data: Any) -> None:
+    path = _write(
+        tmp_path, "nonportable_extensions", {"vendor_name": _OURS, "data": data}
+    )
+    with pytest.raises(
+        ValueError, match=r"model 'shop'.*AGENTIC_DATA_CONTRACTS.*must be a mapping"
+    ):
+        OssieSource(path)
+
+
+def test_our_block_without_data_fails_the_load(tmp_path: Path) -> None:
+    """A misspelt ``data`` would otherwise lose the whole block."""
+    path = _write(
+        tmp_path,
+        "nonportable_extensions",
+        {"vendor_name": _OURS, "dta": {"metrics": {}}},
+    )
+    with pytest.raises(ValueError, match=r"AGENTIC_DATA_CONTRACTS.*has no `data`"):
+        OssieSource(path)
+
+
+def test_our_block_with_empty_data_loads_and_says_so(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A bare ``data:`` holds nothing to lose, unless its keys are mis-indented."""
+    path = _write(
+        tmp_path, "nonportable_extensions", {"vendor_name": _OURS, "data": None}
+    )
+    assert _metric(OssieSource(path)).filters == []
+    assert any(_OURS in m and "`data` is empty" in m for m in _messages(caplog))
+
+
+@pytest.mark.parametrize("data", [_CUT_SHORT, "[1]", [1], None])
+def test_a_neighbours_unreadable_block_still_loads(tmp_path: Path, data: Any) -> None:
+    path = _write(
+        tmp_path, "nonportable_extensions", {"vendor_name": "NEIGHBOUR", "data": data}
+    )
+    carried = OssieSource(path).get_extras()["ossie_custom_extensions"]["shop"]
+    assert carried["NEIGHBOUR"] == ([1] if data == "[1]" else data)

@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.73.0] - 2026-12-29
+
+`OssieSource` reads the table sources that Ossie 0.3.0 adds, and JSON or an extension block of ours that cannot be read now fails the load instead of losing rules without an error.
+
+**Some files that loaded before now fail.** Check for a repeated key in a dbt manifest, and for an `AGENTIC_DATA_CONTRACTS` block in an Ossie model whose `data` is missing, is not an object, or is a string that is not valid JSON. Such a block was ignored, so its metrics had already lost their `filters`.
+
+### Added
+
+- **An Ossie dataset's `source` may be `{kind: table, identifier: [database, schema, table]}`** (apache/ossie#704). It reads as the dotted string does. Before, the dataset registered no table, which was logged only at debug level, and its relationships were skipped. A name with no schema, or with a dot inside the schema or table name, cannot be keyed as `schema.table`: it registers no table, with a warning. Any other `kind` fails the load, as the spec requires.
+- **Ossie `version: "0.3.0"` is read without a warning**, ahead of its release. The supported spec is checked against apache/ossie commit `ea92bb7`.
+
+### Fixed
+
+- **An Ossie extension block of ours that cannot be read fails the load** (#206), in `custom_extensions` and `nonportable_extensions` alike. It was ignored with a warning, and every metric loaded without the `filters`, tier and other settings the block held. A bare `data:` still loads with a warning, and another vendor's unreadable block is still carried verbatim.
+- **A repeated key in a dbt manifest or in our legacy Ossie block fails the load** (#188, #205, thanks to @DX39062). JSON parsing kept the last value and said nothing. In another vendor's block it is named in a warning.
+- **A metric written only in `QLIK_EXPRESSION` is no longer handed to the agent as SQL.** Like the other formula languages in Ossie's registry, it is kept with an empty `sql_expression` and an `untranslated` reason.
+
 ## [0.72.0] - 2026-12-13
 
 Three fixes to how semantic sources load and freeze. Two change what loads: an unknown key directly under `semantic:` is now a load error, and contract and semantic source files are always read as UTF-8.

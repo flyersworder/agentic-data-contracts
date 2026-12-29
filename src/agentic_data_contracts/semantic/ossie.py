@@ -37,15 +37,15 @@ datasets and fields, and translating them to physical SQL is not done here.
 
 Churn
 -----
-The spec is ``0.3.0.dev0`` with no tagged release yet (apache/ossie#102),
-and it has changed shape under this module: the ``semantic_model`` wrapper
-was removed (#383), ``expression.sql`` was added (#617), metrics may sit on a
-dataset (#591), ``Relationship.cardinality`` was added (#794), and
-``expression.dialects`` and ``custom_extensions`` were renamed
-``nonportable_dialects`` (#817) and ``nonportable_extensions`` (#522), the
-latter with object ``data``. Each legacy shape is still read and named once
-per document. ``dialect`` is treated as an opaque string and never validated,
-as the spec itself accepts any non-empty string.
+The spec is ``0.3.0.dev0``, with ``0.3.0`` not yet released, and it has changed
+shape under this module: the ``semantic_model`` wrapper was removed (#383),
+``expression.sql`` was added (#617), metrics may sit on a dataset (#591),
+``Relationship.cardinality`` was added (#794), a dataset ``source`` may be an
+object (#704), and ``expression.dialects`` and ``custom_extensions`` were
+renamed ``nonportable_dialects`` (#817) and ``nonportable_extensions`` (#522),
+the latter with object ``data``. Each legacy shape is still read and named
+once per document. ``dialect`` is treated as an opaque string and never
+validated, as the spec itself accepts any non-empty string.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ _OSSIE_SQL = "OSSIE_SQL_2026"
 #: spelling and the spec's ``OSSIE_SQL_2026`` name one dialect.
 _DEFAULT_DIALECT_PREFERENCE = ("ANSI_SQL", _OSSIE_SQL)
 
-#: Dialects in Ossie's registry (extensions/dialects.md) that are formula or
+#: Dialects in Ossie's registry (extensions/nonportable_dialects.md) that are formula or
 #: query languages rather than SQL. The fallback never picks one: handed over
 #: as SQL, a Tableau or DAX formula is a query the agent would run or "fix".
 #: An unregistered dialect is still a fallback, since a vendor's own name
@@ -132,6 +132,7 @@ _NON_SQL_DIALECTS = frozenset(
         "THOUGHTSPOT",
         "HOLISTICS_AQL",
         "SPARQL",
+        "QLIK_EXPRESSION",
     )
 )
 
@@ -140,11 +141,11 @@ _NON_SQL_DIALECTS = frozenset(
 _QUOTING_DIALECTS = ("bigquery", "tsql")
 
 #: The ``version`` this module reads (``ossie-schema.json`` pins it with
-#: ``const``), and the earlier ones whose shapes it still reads as legacy. The
-#: spec is unreleased, so the version alone does not pin it: the commit this
-#: module was checked against is named in docs/architecture.md.
-_SPEC_VERSION = "0.3.0.dev0"
-_KNOWN_VERSIONS = frozenset({_SPEC_VERSION, "0.2.0.dev0", "0.1.1"})
+#: ``const``), and the earlier ones whose shapes it still reads as legacy.
+#: ``0.3.0`` is accepted ahead of its release, on the ``0.3.0.dev0`` spec: the
+#: commit this module was checked against is named in docs/architecture.md.
+_SPEC_VERSION = "0.3.0"
+_KNOWN_VERSIONS = frozenset({_SPEC_VERSION, "0.3.0.dev0", "0.2.0.dev0", "0.1.1"})
 
 #: Root keys of a legacy ``semantic_model`` document. ``dialects`` and
 #: ``vendors`` were root declarations of the dialects and vendors in use,
@@ -240,7 +241,7 @@ def _normalize_ai_context(value: Any) -> dict[str, Any] | None:
 
 
 def _looks_like_query(source: str) -> bool:
-    """Whether a ``dataset.source`` is a query rather than a table reference.
+    """Whether a string ``dataset.source`` is a query, not a table reference.
 
     Ossie allows either. Whitespace is the discriminator: a table reference is
     a dotted identifier path, and while a quoted identifier *may* contain a
@@ -251,7 +252,7 @@ def _looks_like_query(source: str) -> bool:
 
 
 def _table_key(source: str) -> str | None:
-    """Reduce an Ossie ``dataset.source`` to our two-part ``schema.table`` key.
+    """Reduce a string ``dataset.source`` to our two-part ``schema.table`` key.
 
     Ossie sources are ``database.schema.table`` or a query. Our keys are
     two-part because ``Relationship`` endpoints are ``schema.table.column``
@@ -270,6 +271,36 @@ def _table_key(source: str) -> str | None:
     if len(parts) < 2:
         return None
     return ".".join(parts[-2:])
+
+
+def _structured_table_key(source: dict[str, Any], *, where: str) -> str | None:
+    """:func:`_table_key` for a source written as an object (apache/ossie#704).
+
+    ``table`` is the only kind the spec defines, and it requires a consumer to
+    reject any other. Each identifier part is one name as stored, so a dot in
+    it is no separator. Our keys cannot say that, and a guess could register
+    the columns under another table, so such a name returns None, as does one
+    with no schema.
+    """
+    kind = source.get("kind")
+    if kind != "table":
+        raise ValueError(
+            f"{where}: its source has `kind` {kind!r}; the only kind read is 'table'."
+        )
+    parts = source.get("identifier")
+    if (
+        not isinstance(parts, list)
+        or not parts
+        or not all(isinstance(part, str) and part.strip() for part in parts)
+    ):
+        raise ValueError(
+            f"{where}: the `identifier` of its source must be a non-empty list"
+            f" of non-empty strings, got {parts!r}."
+        )
+    schema_and_table = parts[-2:]
+    if len(schema_and_table) < 2 or any("." in part for part in schema_and_table):
+        return None
+    return ".".join(schema_and_table)
 
 
 def _extension_blocks(
@@ -451,8 +482,8 @@ class OssieSource:
             path: Path to the Ossie YAML (or JSON — YAML is a superset).
             dialect: Preferred expression dialect, matched ignoring case. When
                 a metric or field has no expression in it, selection falls
-                back to ``ANSI_SQL``, then Ossie SQL (``expression.sql`` or an
-                ``OSSIE_SQL_2026`` entry), then the first declared dialect.
+                back to ``ANSI_SQL``, then ``expression.sql``, then the first
+                declared dialect.
             vendor: Extension vendor name to read back as real
                 vocabulary. Everything under any other vendor rides in extras.
         """
@@ -562,21 +593,28 @@ class OssieSource:
                 )
             )
 
-            raw_source = str(dataset.get("source", ""))
-            key = _table_key(raw_source)
+            source = dataset.get("source", "")
+            if isinstance(source, dict):
+                key = _structured_table_key(
+                    source, where=f"Ossie model {model_name!r} dataset {name!r}"
+                )
+                is_query = False
+            else:
+                key = _table_key(str(source))
+                is_query = _looks_like_query(str(source))
             if key is None:
                 # A query-defined dataset legitimately has no table to key on,
-                # so that case stays at debug. A single-part or empty source is
-                # an authoring error worth a warning: an undeclared table makes
-                # `validate_drill_by` soft-skip, so the typo turns column
-                # validation off rather than failing.
-                log = logger.debug if _looks_like_query(raw_source) else logger.warning
+                # so that case stays at debug. A table we cannot key is worth a
+                # warning: an undeclared table makes `validate_drill_by`
+                # soft-skip, so column validation is off rather than failing.
+                log = logger.debug if is_query else logger.warning
                 log(
                     "OssieSource: dataset %r has no resolvable schema.table in"
                     " its source %r, so no table schema is registered for it."
-                    " Expected `database.schema.table` or `schema.table`.",
+                    " Expected `database.schema.table` or `schema.table`, with"
+                    " no dot inside the schema or table name.",
                     name,
-                    raw_source,
+                    source,
                 )
                 continue
             if key in self._tables:
@@ -587,7 +625,7 @@ class OssieSource:
                     " collide. The later dataset wins.",
                     name,
                     key,
-                    dataset.get("source"),
+                    source,
                 )
             name_to_table[name] = key
             self._tables[key] = TableSchema(
@@ -1078,8 +1116,9 @@ class OssieSource:
             for d in dialects
             if d.get("dialect")
         }
-        # `sql` is the spec's primary portable expression, written in Ossie SQL
-        # and authoritative over a `dialects` entry for it (apache/ossie#617).
+        # `sql` is the spec's one portable expression, written in Ossie SQL. The
+        # spec gives an `OSSIE_SQL_2026` entry no meaning (apache/ossie#868),
+        # but earlier versions did, so it stands in when there is no `sql`.
         portable = as_text(expression.get("sql"))
         if portable:
             by_dialect[_OSSIE_SQL.casefold()] = portable

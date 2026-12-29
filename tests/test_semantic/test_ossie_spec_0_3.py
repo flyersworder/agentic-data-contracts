@@ -14,6 +14,8 @@ says:
   ``one_to_one``, which turns the fan-out check off.
 - apache/ossie#691 pinned the root ``version`` to ``0.3.0.dev0``.
 
+A fifth, apache/ossie#704, came later: a source may be an object naming a table.
+
 The legacy spellings are still read, and named as legacy.
 """
 
@@ -167,13 +169,16 @@ def test_the_callers_dialect_beats_sql(tmp_path: Path) -> None:
     assert _get(source, "m").sql_expression == "sum(amount)"
 
 
-def test_a_nonportable_bi_formula_is_kept_as_untranslated(tmp_path: Path) -> None:
+@pytest.mark.parametrize("dialect", ["TABLEAU", "QLIK_EXPRESSION"])
+def test_a_nonportable_bi_formula_is_kept_as_untranslated(
+    tmp_path: Path, dialect: str
+) -> None:
     doc = _doc(
         metrics=[
             _metric(
                 {
                     "nonportable_dialects": [
-                        {"dialect": "TABLEAU", "expression": "SUM([Amount])"}
+                        {"dialect": dialect, "expression": "SUM([Amount])"}
                     ]
                 }
             )
@@ -182,7 +187,7 @@ def test_a_nonportable_bi_formula_is_kept_as_untranslated(tmp_path: Path) -> Non
     metric = _get(_load(tmp_path, doc), "m")
     assert metric.sql_expression == ""
     assert metric.untranslated is not None
-    assert "TABLEAU: SUM([Amount])" in metric.untranslated
+    assert f"{dialect}: SUM([Amount])" in metric.untranslated
 
 
 def test_a_field_written_only_in_nonportable_dialects_is_its_column(
@@ -675,11 +680,11 @@ def test_a_version_this_module_was_not_written_against_is_named(
         _load(tmp_path, _doc(version="0.4.0.dev0"))
     [record] = caplog.records
     assert "0.4.0.dev0" in record.getMessage()
-    assert "0.3.0.dev0" in record.getMessage()
+    assert "reads 0.3.0 and earlier" in record.getMessage()
 
 
-@pytest.mark.parametrize("version", ["0.2.0.dev0", "0.1.1", None])
-def test_an_earlier_or_absent_version_is_read_without_remark(
+@pytest.mark.parametrize("version", ["0.3.0", "0.2.0.dev0", "0.1.1", None])
+def test_a_known_or_absent_version_is_read_without_remark(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, version: str | None
 ) -> None:
     doc = _doc(version=version)
@@ -699,3 +704,97 @@ def test_an_unquoted_numeric_version_is_named_as_written(
     with caplog.at_level(logging.WARNING):
         _load(tmp_path, "version: 0.3\n" + yaml.safe_dump(doc))
     assert any("'0.3'" in r.getMessage() for r in caplog.records)
+
+
+# --- structured table sources (apache/ossie#704) --------------------------
+
+
+def _sourced(source: Any) -> dict[str, Any]:
+    """:func:`_doc` with *source* on ``orders``, and a customer to join to."""
+    doc = _doc(
+        relationships=[
+            {
+                "name": "orders_to_customers",
+                "from": "orders",
+                "to": "customers",
+                "from_columns": ["order_id"],
+                "to_columns": ["customer_id"],
+            }
+        ]
+    )
+    doc["datasets"][0]["source"] = source
+    doc["datasets"].append(
+        {
+            "name": "customers",
+            "source": "analytics.public.customers",
+            "primary_key": ["customer_id"],
+            "fields": [{"name": "customer_id", "expression": {"sql": "customer_id"}}],
+        }
+    )
+    return doc
+
+
+def _table(*identifier: Any) -> dict[str, Any]:
+    return {"kind": "table", "identifier": list(identifier)}
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        ("public", "orders"),
+        ("analytics", "public", "orders"),
+        # Only the schema and table reach the key, so a dot before them is moot.
+        ("example.com:analytics", "public", "orders"),
+    ],
+)
+def test_a_table_named_by_its_parts_reads_as_the_dotted_string(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, identifier: tuple[str, ...]
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        parts = _load(tmp_path, _sourced(_table(*identifier)))
+    assert caplog.records == []
+    dotted = _load(tmp_path, _sourced("analytics.public.orders"))
+    assert parts.get_table_schemas() == dotted.get_table_schemas()
+    assert "public.orders" in parts.get_table_schemas()
+    assert parts.get_relationships() == dotted.get_relationships()
+    assert len(parts.get_relationships()) == 1
+
+
+@pytest.mark.parametrize(
+    "identifier", [("orders",), ("prod", "sales", "eu.orders"), ("a.b", "orders")]
+)
+def test_a_table_our_keys_cannot_name_is_skipped_with_a_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, identifier: tuple[str, ...]
+) -> None:
+    """All valid Ossie: a part is one name as stored, and may contain a dot.
+
+    ``schema.table`` cannot say which dot separates, so guessing could register
+    the columns under another table.
+    """
+    with caplog.at_level(logging.WARNING):
+        source = _load(tmp_path, _sourced(_table(*identifier)))
+    assert list(source.get_table_schemas()) == ["public.customers"]
+    assert any(
+        "'orders' has no resolvable schema.table" in r.getMessage()
+        for r in caplog.records
+    )
+
+
+@pytest.mark.parametrize(
+    "source", [{"kind": "query", "sql": "SELECT 1"}, {"identifier": ["a", "b"]}, {}]
+)
+def test_a_source_of_another_kind_is_rejected(tmp_path: Path, source: Any) -> None:
+    """The spec: a consumer MUST reject a ``kind`` it does not support."""
+    with pytest.raises(ValueError, match=r"dataset 'orders'.*kind"):
+        _load(tmp_path, _sourced(source))
+
+
+@pytest.mark.parametrize(
+    "identifier", [None, [], "public.orders", ["public", ""], ["public", 3]]
+)
+def test_a_table_source_with_a_bad_identifier_is_rejected(
+    tmp_path: Path, identifier: Any
+) -> None:
+    source = {"kind": "table", "identifier": identifier}
+    with pytest.raises(ValueError, match=r"dataset 'orders'.*`identifier`"):
+        _load(tmp_path, _sourced(source))

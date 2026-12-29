@@ -272,7 +272,9 @@ def _table_key(source: str) -> str | None:
     return ".".join(parts[-2:])
 
 
-def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str, Any]:
+def _extension_blocks(
+    entries: Any, *, where: str, own_vendor: str | None = None
+) -> dict[str, Any]:
     """Each vendor's extension payload, parsed, keyed by vendor.
 
     The current spec's ``nonportable_extensions`` holds ``data`` as an object,
@@ -280,17 +282,31 @@ def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str,
     *string*, so a neighbouring vendor's malformed block is a real
     possibility. It is carried verbatim rather than raised on: another
     vendor's typo must not stop this library from enforcing a contract.
-    Our own block is the contract, so one that does not parse, or that has no
-    ``data``, fails the load: its metrics' ``filters`` would go missing.
+
+    *own_vendor*'s block is the contract, so one that does not parse, or that
+    has no ``data``, raises: its metrics' ``filters`` would go missing. Pass it
+    only where that block is read.
 
     The schema does not forbid one vendor twice in a list. The later block
-    wins, and the earlier one is named rather than dropped silently.
+    wins, and the earlier one is named rather than dropped silently. Only the
+    block that wins is parsed.
     """
-    blocks: dict[str, Any] = {}
+    kept: dict[str, dict[str, Any]] = {}
     for extension in entry_list(entries, where=f"{where} extensions"):
         vendor = extension.get("vendor_name")
         if not vendor:
             continue
+        if vendor in kept:
+            logger.warning(
+                "OssieSource: %s declares vendor %r in its extensions more"
+                " than once; the last block is kept and the earlier dropped.",
+                where,
+                vendor,
+            )
+        kept[vendor] = extension
+
+    blocks: dict[str, Any] = {}
+    for vendor, extension in kept.items():
         if vendor == own_vendor and "data" not in extension:
             raise ValueError(
                 f"{where}: our own extension block (vendor {vendor!r}) has no"
@@ -312,13 +328,6 @@ def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str,
                     vendor,
                     exc,
                 )
-        if vendor in blocks:
-            logger.warning(
-                "OssieSource: %s declares vendor %r in its extensions more"
-                " than once; the last block is kept and the earlier dropped.",
-                where,
-                vendor,
-            )
         blocks[vendor] = payload
     return blocks
 
@@ -1194,9 +1203,7 @@ class OssieSource:
         metric name, so one found here is named rather than half-applied.
         """
         blocks = _extension_blocks(
-            self._renamed(entity, "nonportable_extensions"),
-            where=f"{kind} {name!r}",
-            own_vendor=self._vendor,
+            self._renamed(entity, "nonportable_extensions"), where=f"{kind} {name!r}"
         )
         if blocks.pop(self._vendor, None) is not None:
             logger.warning(

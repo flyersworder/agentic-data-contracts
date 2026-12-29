@@ -365,3 +365,39 @@ def test_a_neighbours_unreadable_block_still_loads(tmp_path: Path, data: Any) ->
     )
     carried = OssieSource(path).get_extras()["ossie_custom_extensions"]["shop"]
     assert carried["NEIGHBOUR"] == ([1] if data == "[1]" else data)
+
+
+def test_a_superseded_block_of_ours_need_not_be_readable(tmp_path: Path) -> None:
+    """A producer writing both keys keeps the current block; only it is read."""
+    doc = _doc({"metrics": {"order_count": {"filters": ["region = 1"]}}})
+    doc["custom_extensions"] = [{"vendor_name": _OURS, "data": _CUT_SHORT}]
+    path = tmp_path / "model.yml"
+    path.write_text(yaml.safe_dump(doc))
+    assert _metric(OssieSource(path)).filters == ["region = 1"]
+
+
+def test_the_block_that_wins_must_be_readable(tmp_path: Path) -> None:
+    """Falling back to the block it replaced would serve stale settings."""
+    doc = _doc({})
+    doc["nonportable_extensions"] = [{"vendor_name": _OURS, "data": _CUT_SHORT}]
+    doc["custom_extensions"] = [{"vendor_name": _OURS, "data": "{}"}]
+    path = tmp_path / "model.yml"
+    path.write_text(yaml.safe_dump(doc))
+    with pytest.raises(ValueError, match="not valid JSON"):
+        OssieSource(path)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [{"data": _CUT_SHORT}, {"data": '{"a": 1, "a": 2}'}, {"data": [1]}, {}],
+)
+def test_our_block_on_an_entity_is_ignored_whatever_it_holds(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, entry: dict[str, Any]
+) -> None:
+    """It is never read there, so the author needs to hear it is misplaced."""
+    doc = _doc({})
+    doc["metrics"][0]["nonportable_extensions"] = [{"vendor_name": _OURS, **entry}]
+    path = tmp_path / "model.yml"
+    path.write_text(yaml.safe_dump(doc))
+    assert _metric(OssieSource(path)).filters == []
+    assert any("read only at the model level" in m for m in _messages(caplog))

@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 `OssieSource` reads the table sources that Ossie 0.3.0 adds, and JSON or an extension block of ours that cannot be read now fails the load instead of losing rules without an error.
 
-**Some files that loaded before now fail.** Check for a repeated key in a dbt manifest, and for an `AGENTIC_DATA_CONTRACTS` block in an Ossie model whose `data` is missing, is not an object, or is a string that is not valid JSON. Such a block was ignored, so its metrics had already lost their `filters`.
+**Some files that loaded before now fail.** Check for a repeated key in a dbt manifest, and for a model-level `AGENTIC_DATA_CONTRACTS` block in an Ossie model whose `data` is missing, is not an object, or is a string that is not valid JSON. Such a block was ignored, so its metrics had already lost their `filters`.
 
 ### Added
 
@@ -15,7 +15,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- **An Ossie extension block of ours that cannot be read fails the load** (#206), in `custom_extensions` and `nonportable_extensions` alike. It was ignored with a warning, and every metric loaded without the `filters`, tier and other settings the block held. A bare `data:` still loads with a warning, and another vendor's unreadable block is still carried verbatim.
+- **A model-level Ossie extension block of ours that cannot be read fails the load** (#206), in `custom_extensions` and `nonportable_extensions` alike. It was ignored with a warning, and every metric loaded without the `filters`, tier and other settings the block held. A bare `data:` still loads with a warning, and another vendor's unreadable block is still carried verbatim.
 - **A repeated key in a dbt manifest or in our legacy Ossie block fails the load** (#188, #205, thanks to @DX39062). JSON parsing kept the last value and said nothing. In another vendor's block it is named in a warning.
 - **A metric written only in `QLIK_EXPRESSION` is no longer handed to the agent as SQL.** Like the other formula languages in Ossie's registry, it is kept with an empty `sql_expression` and an `untranslated` reason.
 

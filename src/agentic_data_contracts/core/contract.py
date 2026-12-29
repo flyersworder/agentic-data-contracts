@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from agentic_data_contracts._json_load import DuplicateKeyError
+from agentic_data_contracts._json_load import UnreadableJsonError
 from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.core.pinning import digest_bytes, normalize_newlines
 from agentic_data_contracts.core.principal import principal_in_scope
@@ -342,9 +342,9 @@ class DataContract:
 
         # Wrap read and parse failures so callers cannot mistake a missing
         # source for a routine file error and proceed without its rules.
-        # Duplicate JSON keys in a dbt manifest or our own Ossie payload
-        # are parse errors. Content errors after parsing (such as a missing
-        # metric name) still propagate with their original type.
+        # Duplicate JSON keys in a dbt manifest, and any JSON error in our own
+        # Ossie payload, are parse errors. Content errors after parsing (such
+        # as a missing metric name) still propagate with their original type.
         #
         # A pinned entry is read once: the bytes that are hashed are the bytes
         # that are parsed, so the file cannot change between check and use.
@@ -382,7 +382,7 @@ class DataContract:
             OSError,
             yaml.YAMLError,
             json.JSONDecodeError,
-            DuplicateKeyError,
+            UnreadableJsonError,
             UnicodeDecodeError,
         ) as exc:
             raise self._unavailable(where, path, label, exc) from exc

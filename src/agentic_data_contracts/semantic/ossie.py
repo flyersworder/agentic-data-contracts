@@ -59,7 +59,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from agentic_data_contracts._json_load import DuplicateKeyError, load_json
+from agentic_data_contracts._json_load import UnreadableJsonError, load_json
 from agentic_data_contracts._yaml_load import load_yaml
 from agentic_data_contracts.adapters.base import Column, TableSchema
 from agentic_data_contracts.semantic.base import (
@@ -69,6 +69,7 @@ from agentic_data_contracts.semantic.base import (
     Relationship,
     _apply_convention_default,
     _parse_convention_default,
+    as_mapping,
     as_text,
     build_relationship_index,
     entry_list,
@@ -302,7 +303,9 @@ def _structured_table_key(source: dict[str, Any], *, where: str) -> str | None:
     return ".".join(schema_and_table)
 
 
-def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str, Any]:
+def _extension_blocks(
+    entries: Any, *, where: str, own_vendor: str | None = None
+) -> dict[str, Any]:
     """Each vendor's extension payload, parsed, keyed by vendor.
 
     The current spec's ``nonportable_extensions`` holds ``data`` as an object,
@@ -310,36 +313,52 @@ def _extension_blocks(entries: Any, *, where: str, own_vendor: str) -> dict[str,
     *string*, so a neighbouring vendor's malformed block is a real
     possibility. It is carried verbatim rather than raised on: another
     vendor's typo must not stop this library from enforcing a contract.
-    A duplicate key in our own payload makes its meaning ambiguous and fails the load.
+
+    *own_vendor*'s block is the contract, so one that does not parse, or that
+    has no ``data``, raises: its metrics' ``filters`` would go missing. Pass it
+    only where that block is read.
 
     The schema does not forbid one vendor twice in a list. The later block
-    wins, and the earlier one is named rather than dropped silently.
+    wins, and the earlier one is named rather than dropped silently. Only the
+    block that wins is parsed.
     """
-    blocks: dict[str, Any] = {}
+    kept: dict[str, dict[str, Any]] = {}
     for extension in entry_list(entries, where=f"{where} extensions"):
         vendor = extension.get("vendor_name")
         if not vendor:
             continue
-        payload: Any = extension.get("data", "")
-        if isinstance(payload, str):
-            try:
-                payload = load_json(payload)
-            except ValueError as exc:
-                if vendor == own_vendor and isinstance(exc, DuplicateKeyError):
-                    raise
-                logger.warning(
-                    "OssieSource: the extension payload for vendor %r is"
-                    " not valid JSON (%s); carried verbatim as a string.",
-                    vendor,
-                    exc,
-                )
-        if vendor in blocks:
+        if vendor in kept:
             logger.warning(
                 "OssieSource: %s declares vendor %r in its extensions more"
                 " than once; the last block is kept and the earlier dropped.",
                 where,
                 vendor,
             )
+        kept[vendor] = extension
+
+    blocks: dict[str, Any] = {}
+    for vendor, extension in kept.items():
+        if vendor == own_vendor and "data" not in extension:
+            raise ValueError(
+                f"{where}: our own extension block (vendor {vendor!r}) has no"
+                f" `data`; its keys are {sorted(map(str, extension))}."
+            )
+        payload: Any = extension.get("data", "")
+        if isinstance(payload, str):
+            try:
+                payload = load_json(payload)
+            except ValueError as exc:
+                if vendor == own_vendor:
+                    raise UnreadableJsonError(
+                        f"{where}: the `data` of our own extension block"
+                        f" (vendor {vendor!r}) is not valid JSON: {exc}"
+                    ) from exc
+                logger.warning(
+                    "OssieSource: the extension payload for vendor %r is"
+                    " not valid JSON (%s); carried verbatim as a string.",
+                    vendor,
+                    exc,
+                )
         blocks[vendor] = payload
     return blocks
 
@@ -1198,14 +1217,19 @@ class OssieSource:
         payload = blocks.pop(self._vendor, {})
         if blocks:
             self._foreign_extensions.setdefault(model_name, {}).update(blocks)
-        if isinstance(payload, dict):
-            return payload
-        logger.warning(
-            "OssieSource: our own extension block (vendor %r) did not"
-            " parse to an object; ignoring it.",
-            self._vendor,
+        if payload is None:
+            logger.warning(
+                "OssieSource: model %r: `data` is empty in our own extension"
+                " block (vendor %r), so nothing is read from it. If it has"
+                " content, check that it is indented under `data`.",
+                model_name,
+                self._vendor,
+            )
+        return as_mapping(
+            payload,
+            where=f"model {model_name!r}: the `data` of our own extension block"
+            f" (vendor {self._vendor!r})",
         )
-        return {}
 
     def _record_entity_extensions(
         self, model_name: str, kind: str, name: str, entity: dict[str, Any]
@@ -1218,9 +1242,7 @@ class OssieSource:
         metric name, so one found here is named rather than half-applied.
         """
         blocks = _extension_blocks(
-            self._renamed(entity, "nonportable_extensions"),
-            where=f"{kind} {name!r}",
-            own_vendor=self._vendor,
+            self._renamed(entity, "nonportable_extensions"), where=f"{kind} {name!r}"
         )
         if blocks.pop(self._vendor, None) is not None:
             logger.warning(

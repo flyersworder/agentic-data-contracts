@@ -4,15 +4,15 @@ import json
 from typing import Any
 
 
-class DuplicateKeyError(ValueError):
-    """A key occurs more than once in a single JSON object."""
+class UnreadableJsonError(ValueError):
+    """JSON the library must read and cannot, such as one with a repeated key."""
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            raise DuplicateKeyError(f"duplicate key {key!r}")
+            raise UnreadableJsonError(f"duplicate key {key!r}")
         result[key] = value
     return result
 
